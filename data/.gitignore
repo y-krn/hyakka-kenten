@@ -1,0 +1,12 @@
+# 作ってできる記事データは Git に入れない（Releases の包みにある。data.lock と tools/getdata.sh を参照）
+# ここに残すのは、手で直す表だけ：exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/
+/a/
+/t/
+/g/
+/fam/
+/bd/
+/l/
+/dg/
+/meta.json
+/norand.json
+/manifest.json

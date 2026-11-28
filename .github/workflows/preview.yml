@@ -34,19 +34,8 @@ jobs:
         run: |
           mkdir -p public
           cp ../index.html ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
-          # 記事データ：data.lock に包みの名前（Releases の data-…）が書いてあれば、その包みを取り出して配る（百科ダンジョンのつながりとお題も入っている）
-          #   なければ Git の data/ と、いちばん新しい links-… を配る（移行前）
-          if [ -s ../data.lock ]; then
-            tag=$(head -1 ../data.lock | tr -d '[:space:]')
-            gh release download "$tag" -R ${{ github.repository }} -p data.tar -D /tmp/pk && tar -C public -xf /tmp/pk/data.tar
-            test -f public/data/manifest.json && echo "包み $tag を配る（$(find public/data -type f | wc -l) ファイル）"
-            # 画面が遊ぶときに読む手で直す表は、Git のものを上に重ねる（直したらすぐ届く。索引に関わる unhold.json などは、包みを作り直す）
-            for f in exclude.json fix.json movedex.json playerdex.json fixa pref; do [ -e ../data/$f ] && cp -r ../data/$f public/data/; done
-          else
-            cp -r ../data public/data
-            tag=$(gh release list -R ${{ github.repository }} --limit 50 --json tagName -q '[.[].tagName|select(startswith("links-"))]|sort|last')
-            if [ -n "$tag" ]; then gh release download "$tag" -R ${{ github.repository }} -p links.tar -D /tmp/lk && tar -C public/data -xf /tmp/lk/links.tar && echo "$tag を配る"; fi
-          fi
+          # 記事データ：Git には入れず、data.lock に書いた包み（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
+          (cd .. && sh tools/getdata.sh worker/public/data)
           echo "配るファイル $(find public -type f | wc -l)"
       - name: プレビュー用URLに上げる（本番には出さない）
         run: npx wrangler versions upload --preview-alias preview
