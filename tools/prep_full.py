@@ -74,7 +74,7 @@ for i in range(0, len(qs), 50000):
 print('main', len(qs), 'typeCnt', len(typeCnt), 'works(search)', len(works), 'localW', len(localW), flush=True)
 # 本文データの補助（extract_all.py の3つ目の出力）：履歴保存の「/log」ページの作成日、パンくず（Pathnav）の親
 LOGCT = {}; PNAV = {}
-for f in glob.glob(os.path.join(D, 'all/extra_*.jsonl')):
+for f in sorted(glob.glob(os.path.join(D, 'all/extra_*.jsonl'))):
     for l in open(f):
         x = json.loads(l)
         if 'log' in x and x.get('ct'): LOGCT[x['log']] = min(LOGCT.get(x['log'], '9999'), x['ct'])

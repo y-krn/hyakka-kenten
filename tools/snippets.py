@@ -68,7 +68,7 @@ def names(r, title):
     return out[:8]
 def load_targets(D):
     T = {}
-    for f in glob.glob(os.path.join(D, 'a', '*.json.gz')):
+    for f in sorted(glob.glob(os.path.join(D, 'a', '*.json.gz'))):
         for t, r in json.load(gzip.open(f)).items():
             pv = next((e[5] for e in r.get('ext') or [] if e[0] == '_m' and len(e) > 5), 0)
             if pv >= PV_MIN:
@@ -98,10 +98,10 @@ elif sys.argv[1] == 'apply':
     D = sys.argv[2]; R = {}
     for f in sys.argv[3:]: R.update(json.load(open(f)))
     k = 0
-    for f in glob.glob(os.path.join(D, 'a', '*.json.gz')):
+    for f in sorted(glob.glob(os.path.join(D, 'a', '*.json.gz'))):
         o = json.load(gzip.open(f)); ch = False
         for t in o:
             if t in R: o[t]['sn'] = R[t]; ch = True; k += 1
         if ch:
-            with gzip.open(f, 'wt', encoding='utf-8', compresslevel=9) as w: json.dump(o, w, ensure_ascii=False, separators=(',', ':'))
+            open(f, 'wb').write(gzip.compress(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode(), 9, mtime=0))   # 時刻を入れない（同じ中身なら同じバイト）
     print('1文を入れた記事', k, file=sys.stderr)

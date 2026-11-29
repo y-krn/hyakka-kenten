@@ -1,6 +1,8 @@
-# 記事を指定して追加する
+# 記事を指定して追加する（受け付け）
 #  - Issue（記事の追加リクエスト）に、管理者が「追加OK」ラベルを付けると動く
 #  - 手動でも実行できる（Actions → 記事の追加 → Run workflow で記事名を入れる）
+#  - Wikipedia と Wikidata から材料を集め、いま配っている包みに足せるか確かめて、材料を Releases の adds に置く
+#    実際に入るのは、次に「配る記事データを作る（正本から）」で包みを作り直したとき（材料を足して作る。Git には書かない）
 name: 記事の追加
 on:
   issues:
@@ -13,7 +15,6 @@ on:
 permissions:
   contents: write
   issues: write
-  actions: write
 concurrency:
   group: add-articles
   cancel-in-progress: false
@@ -62,28 +63,36 @@ jobs:
           PY
       - name: WikipediaとWikidataから集める
         run: node tools/add/fetch_one.js /tmp/w @/tmp/titles.json
-      - name: 能力値を作って書き足す
+      - name: いま配っている包みに足せるか確かめる（能力値を作る。包みは書き換えない）
         run: |
+          sh tools/getdata.sh data
           python3 tools/extract_all.py /tmp/w/arts.jsonl /tmp/w/meta.jsonl < /tmp/w/cirrus.jsonl
+          tar -I 'zstd -T0 -12' -cf /tmp/add.tar.zst -C /tmp/w .   # 材料（集めたものと取り出した記事データ）を固める。確かめる前に固めて、作ったものは入れない
           python3 tools/add/add_prep.py /tmp/w .
-          python3 tools/norand.py data      # ランダムに出さない記事の一覧を作り直す
-          python3 tools/build_fam.py data   # 仲間図鑑を作り直す
-      - name: 公開する
+          cat /tmp/w/report.json
+      - name: 材料を置く（次に包みを作るときに足す）
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data
-          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
-          git commit -m "記事を追加（$(python3 -c "import json;r=json.load(open('/tmp/w/report.json'));print(sum(1 for v in r.values() if v[0].endswith('追加')))")件）${{ github.event.issue.number && format(' #{0}', github.event.issue.number) || '' }}"
-          git pull --rebase -q && git push
-          gh workflow run deploy-api.yml   # bot の push では自動デプロイが動かないので、ここで呼ぶ
+          n=$(python3 -c "import json;r=json.load(open('/tmp/w/report.json'));print(sum(1 for v in r.values() if v[0].endswith('追加')))")
+          echo "足せる記事 $n"
+          [ "$n" -gt 0 ] || exit 0
+          gh release view adds >/dev/null 2>&1 || gh release create adds --title "あとから足す記事" --notes "「記事の追加」で受け付けた記事の材料（add-実行ID.tar.zst）。包みを作るとき（配る記事データを作る）に足す。正本にその記事が入ったら、足さずに済む（「すでにある」になる）。" --latest=false
+          f=/tmp/add-${{ github.run_id }}.tar.zst && mv /tmp/add.tar.zst $f && gh release upload adds $f
+      - name: 結果を実行結果ページに書く
+        run: |
+          python3 - <<'PY' >> $GITHUB_STEP_SUMMARY
+          import json
+          r = json.load(open('/tmp/w/report.json'))
+          print('| 記事名 | 結果 | 詳しく |\n|---|---|---|')
+          for k, (a, b) in r.items(): print(f'| {k} | {a} | {b} |')
+          print('\n「追加」の記事は、次に包みを作り直したとき（配る記事データを作る）に入ります。')
+          PY
       - name: 結果をIssueに書く
         if: github.event_name == 'issues'
         run: |
           python3 - <<'PY' > /tmp/comment.md
           import json
           r = json.load(open('/tmp/w/report.json'))
-          print('取り込みの結果です。反映まで数分かかります。\n')
+          print('取り込みの確認の結果です。「追加」の記事は、次に記事データを作り直したときに入ります。\n')
           print('| 記事名 | 結果 | 詳しく |\n|---|---|---|')
           for k, (a, b) in r.items(): print(f'| {k} | {a} | {b} |')
           PY

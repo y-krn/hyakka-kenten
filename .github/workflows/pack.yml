@@ -1,8 +1,11 @@
 # 配る記事データを作る（正本から1本で）：正本（Releases の src-時点）と、Git にある手で直す表から、配るデータ一式を毎回ゼロから作る
 #   手順：mkdb → prep_full（区画ごと）→ rv_global → build_full → 脚注の1文（正本の本文から）→ 召喚相手の差し替え（artist_summon）
-#         → 付随データ（norand・仲間・題名・検索・誕生年）→ 百科ダンジョンのつながりとお題（正本のリンクから）
+#         → あとから足した記事（Releases の adds：「記事の追加」で受け付けた材料）→ 付随データ（norand・仲間・題名・検索）
+#         → 代表戦の索引（誕生年・誕生日・出身地。正本の Wikidata から）→ 百科ダンジョンのつながりとお題（正本のリンクから）
 #   できたものは、包み（Releases の data-時点-実行ID、data.tar と目録）にする。Git には入れない
-#   比べる：作ったものと、いまの main の data/ を突き合わせ、違うファイルの数と例を出す（切り替えの前の確かめ）
+#   比べる：作ったものと、いま配っている包み（data.lock）を突き合わせ、違うファイルの数と例を出す（切り替えの前の確かめ）
+#   包みを配るのに切り替えるときは、できた包みの名前（data-時点-実行ID）を data.lock に書く
+#   お題だけ作り直すとき（only_dg）：いまの包みを取り出し、data/l と data/dg だけ作り直して新しい包みにする（記事データの作り直しを飛ばすので速い）
 #   手で直す表（Git）：data/exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/ と tools/ の決まり
 name: 配る記事データを作る（正本から）
 on:
@@ -18,14 +21,20 @@ on:
         description: 包みを Releases に置く
         type: boolean
         default: false
+      only_dg:
+        description: 百科ダンジョンのつながりとお題だけ作り直す（いま配っている包みの記事データはそのまま。お題の作り方を直したとき・お題の期間を延ばすとき。速い）
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: read
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   GH_REPO: ${{ github.repository }}
+  PYTHONHASHSEED: '0'   # 集合の並びを毎回同じにする（同じ正本からは、同じバイトの包みができるように）
 jobs:
   db:
+    if: ${{ !inputs.only_dg }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     outputs:
@@ -101,6 +110,9 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: 受け取る
         run: |
           mkdir -p /tmp/w/full/gen
@@ -108,11 +120,10 @@ jobs:
           gh run download "${{ github.run_id }}" -p 'gen-*' -D /tmp/dl
           for f in /tmp/dl/*/gen-*.tar.zst; do tar -I zstd -xf $f -C /tmp/w/full/gen; done
           rm -rf /tmp/dl && ls /tmp/w/full/gen
-      - name: いまの data/ を、比べる用に取っておく
+      - name: いま配っている包み（data.lock）を、比べる用に取っておく
         run: |
-          mv data /tmp/old && mkdir data
-          for f in exclude.json fix.json unhold.json movedex.json playerdex.json fixa pref bd; do   # bd は誕生日・出身地の索引（Wikidata に問い合わせて作る分）を引き継ぐ。生まれた年の索引は作り直す
-          [ -e /tmp/old/$f ] && cp -r /tmp/old/$f data/; done
+          cp -r data /tmp/hand   # Git の data/ にあるのは手で直す表だけ
+          sh tools/getdata.sh data && mv data /tmp/old && cp -r /tmp/hand data
           ls data
       - name: 因縁を全体で作る
         run: python3 tools/rv_global.py /tmp/w
@@ -125,6 +136,15 @@ jobs:
           python3 tools/snippets.py apply data /tmp/sn_*.json
       - name: 召喚相手の差し替え（アルバム一覧 → 歌手本人）
         run: python3 tools/artist_summon.py
+      - name: あとから足した記事（「記事の追加」で受け付けた材料。正本にまだない新しい記事）を足す
+        run: |
+          mkdir -p /tmp/adds
+          gh release download adds -p 'add-*.tar.zst' -D /tmp/adds 2>/dev/null || echo "足した記事はない"
+          for f in /tmp/adds/add-*.tar.zst; do
+            [ -e "$f" ] || continue
+            d=/tmp/addw/$(basename "$f" .tar.zst); mkdir -p "$d" && tar -I zstd -xf "$f" -C "$d"
+            python3 tools/add/add_prep.py "$d" . && echo "$(basename "$f") $(cat "$d/report.json")"
+          done
       - name: 付随データを作る
         run: |
           python3 tools/norand.py data
@@ -138,24 +158,33 @@ jobs:
           python3 tools/build_fam.py data
           python3 tools/build_titles.py data
           python3 tools/build_ngram.py data
-          python3 tools/build_bd.py
           du -sh data/*
+      - name: 正本のリンクと Wikidata を受け取る
+        run: |
+          mkdir -p /tmp/lk /tmp/rw && gh release download "${{ inputs.tag }}" -p 'links-*.tsv.zst' -p 'red-*.tsv.zst' -D /tmp/lk
+          gh release download "${{ inputs.tag }}" -p raw.tar.zst -D /tmp/rw && tar -I zstd -xf /tmp/rw/raw.tar.zst -C /tmp && rm -rf /tmp/rw && ls /tmp/R
+      - name: 代表戦の索引（生まれた年・誕生日・出身地。正本の Wikidata と記事名の対応から）
+        env:
+          HK_ASOF: ${{ needs.db.outputs.asof }}
+        run: |
+          python3 tools/build_bd.py --raw /tmp/R --links /tmp/lk && rm -rf /tmp/R && du -sh data/bd
       - name: 百科ダンジョンのつながりとお題（正本のリンクから）
         run: |
           pip install -q numpy
-          mkdir -p /tmp/lk && gh release download "${{ inputs.tag }}" -p 'links-*.tsv.zst' -p 'red-*.tsv.zst' -D /tmp/lk
           cd /tmp/lk && for f in links-*.tsv.zst; do n=${f#links-}; n=${n%.tsv.zst}; zstd -dc $f | cut -f1,3- | gzip -1 > links_$n.tsv.gz; rm $f; done
           for f in red-*.tsv.zst; do n=${f#red-}; n=${n%.tsv.zst}; zstd -dc $f | gzip -1 > red_$n.tsv.gz; rm $f; done
           cd $GITHUB_WORKSPACE && python3 tools/links_build.py /tmp/lk data && du -sh data/l data/dg
       - name: いまの data/ と比べる
         run: |
           python3 - <<'PY'
-          import os, hashlib, collections
+          import os, hashlib, collections, gzip
           def walk(r):
               out = {}
               for d, _, fs in os.walk(r):
                   for f in fs:
-                      p = os.path.join(d, f); out[os.path.relpath(p, r)] = hashlib.sha1(open(p, 'rb').read()).hexdigest()
+                      p = os.path.join(d, f); b = open(p, 'rb').read()
+                      if p.endswith('.gz'): b = gzip.decompress(b)   # 中身で比べる（gzip の見出しの違いは数えない）
+                      out[os.path.relpath(p, r)] = hashlib.sha1(b).hexdigest()
               return out
           a, b = walk('/tmp/old'), walk('data')
           top = lambda p: p.split('/')[0] if '/' in p else p
@@ -194,7 +223,10 @@ jobs:
               for p in sorted(ps):
                   if not os.path.exists('/tmp/old/' + p) or open('/tmp/old/' + p, 'rb').read() == open('data/' + p, 'rb').read(): continue
                   A, B = ld('/tmp/old/' + p), ld('data/' + p)
-                  if isinstance(A, dict) and isinstance(B, dict):
+                  if isinstance(A, list) and isinstance(B, list):   # 一覧（norand.json など）は、増えた・減った記事を出す
+                      ad, rm = sorted(set(B) - set(A)), sorted(set(A) - set(B))
+                      print(p, '増えた', len(ad), json.dumps(ad[:300], ensure_ascii=False), '減った', len(rm), json.dumps(rm[:50], ensure_ascii=False))
+                  elif isinstance(A, dict) and isinstance(B, dict):
                       ks = [k for k in set(A) | set(B) if A.get(k) != B.get(k)]
                       print(p, '違うキー', len(ks), json.dumps({k: (A.get(k), B.get(k)) for k in ks[:3]}, ensure_ascii=False)[:500])
                   else: print(p, '型', type(A).__name__, type(B).__name__, json.dumps(A, ensure_ascii=False)[:200] if A is not None else '', '→', json.dumps(B, ensure_ascii=False)[:200] if B is not None else '')
@@ -223,3 +255,69 @@ jobs:
         run: |
           tag="data-${{ needs.db.outputs.asof }}-${{ github.run_id }}"
           gh release create "$tag" /tmp/data.tar data/manifest.json --title "$tag" --notes "百科拳典の配る記事データ一式（正本 ${{ inputs.tag }}、commit ${{ github.sha }}）。デプロイのときに取り出して配る。Git には入れない。" --latest=false
+  dg:
+    if: ${{ inputs.only_dg }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: いま配っている包みを取り出す
+        run: |
+          sh tools/getdata.sh data
+          src=$(python3 -c "import json;print(json.load(open('data/manifest.json'))['src'])")
+          [ "$src" = "${{ inputs.tag }}" ] || { echo "いまの包みは正本 $src から作ったもの。正本 ${{ inputs.tag }} のリンクと記事の番号が合わないので、同じ正本を指定する"; exit 1; }
+          cp -r data /tmp/old
+      - name: 百科ダンジョンのつながりとお題（正本のリンクから）
+        run: |
+          pip install -q numpy
+          mkdir -p /tmp/lk && gh release download "${{ inputs.tag }}" -p 'links-*.tsv.zst' -p 'red-*.tsv.zst' -D /tmp/lk
+          cd /tmp/lk && for f in links-*.tsv.zst; do n=${f#links-}; n=${n%.tsv.zst}; zstd -dc $f | cut -f1,3- | gzip -1 > links_$n.tsv.gz; rm $f; done
+          for f in red-*.tsv.zst; do n=${f#red-}; n=${n%.tsv.zst}; zstd -dc $f | gzip -1 > red_$n.tsv.gz; rm $f; done
+          cd $GITHUB_WORKSPACE && rm -rf data/l data/dg && python3 tools/links_build.py /tmp/lk data && du -sh data/l data/dg
+      - name: いまの包みと比べる
+        run: |
+          python3 - <<'PY'
+          import os, hashlib, collections, gzip
+          def walk(r):
+              out = {}
+              for d, _, fs in os.walk(r):
+                  for f in fs:
+                      p = os.path.join(d, f); b = open(p, 'rb').read()
+                      if p.endswith('.gz'): b = gzip.decompress(b)
+                      out[os.path.relpath(p, r)] = hashlib.sha1(b).hexdigest()
+              return out
+          a, b = walk('/tmp/old'), walk('data')
+          top = lambda p: p.split('/')[0] if '/' in p else p
+          c = collections.defaultdict(lambda: [0, 0, 0, 0])
+          for p in set(a) | set(b):
+              k = c[top(p)]
+              if p not in b: k[1] += 1
+              elif p not in a: k[2] += 1
+              elif a[p] != b[p]: k[3] += 1
+              else: k[0] += 1
+          print('場所\t同じ\tなくなった\t増えた\t違う')
+          for k in sorted(c): print(k, *c[k], sep='\t')
+          PY
+      - name: 包みにする
+        env:
+          LOCK: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, json, hashlib
+          m = json.load(open('data/manifest.json')); prev = m.get('run')
+          fs = {}
+          for d, _, names in os.walk('data'):
+              for f in names:
+                  if f == 'manifest.json' and d == 'data': continue
+                  p = os.path.join(d, f); fs[os.path.relpath(p, 'data')] = hashlib.sha1(open(p, 'rb').read()).hexdigest()
+          m.update({'commit': os.environ['GITHUB_SHA'], 'run': os.environ['GITHUB_RUN_ID'], 'dg_from': prev, 'files': len(fs) + 1, 'sha1': fs})
+          json.dump(m, open('data/manifest.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+          print({k: v for k, v in m.items() if k != 'sha1'})
+          PY
+          tar -cf /tmp/data.tar data && ls -la /tmp/data.tar
+      - name: Releases に置く
+        if: ${{ inputs.release }}
+        run: |
+          asof=$(python3 -c "import json;print(json.load(open('data/manifest.json'))['asof'])")
+          tag="data-$asof-${{ github.run_id }}"
+          gh release create "$tag" /tmp/data.tar data/manifest.json --title "$tag" --notes "百科拳典の配る記事データ一式（ダンジョンのつながりとお題だけ作り直し。もとの包みの実行 $(python3 -c "import json;print(json.load(open('data/manifest.json'))['dg_from'])")、正本 ${{ inputs.tag }}、commit ${{ github.sha }}）。デプロイのときに取り出して配る。Git には入れない。" --latest=false
