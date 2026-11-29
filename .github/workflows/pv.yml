@@ -1,0 +1,63 @@
+# 正本の材料（3）：1年間の閲覧数を取り出す
+#   Wikimedia の月ごとの閲覧数ダンプ（pageview complete、人が見た分）から、日本語版の記事ごとの閲覧数を取り出し、12か月分を足して正本（Releases の src-時点）に pv.tsv.zst として足す
+#   記事の番号（page_id）で足すので、途中で記事名が変わっても数え漏らさない。記事名は、いちばん新しい月のもの
+#   配布データを作るとき（配る記事データを作る）に、検索用ダンプの人気度の代わりに使う（人気度は数週間の人気を1年分に引き伸ばした値で、一時的に注目された記事が大きく出る）
+#   probe：ファイルの有無・大きさと、先頭の数行だけを見る（形を確かめる）
+name: 正本の材料（3）：1年間の閲覧数を取り出す
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 足す先の正本（例 src-2026-11-19）
+        required: true
+      end:
+        description: 数える最後の月（YYYY-MM。空なら正本の時点の前の月）
+        default: ''
+      probe:
+        description: 試し（ファイルの有無と形を見るだけ）
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_REPO: ${{ github.repository }}
+  UA: 'hyakka-kenten data rebuild (https://github.com/y-krn)'
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      months: ${{ steps.m.outputs.months }}
+    steps:
+      - id: m
+        env:
+          END: ${{ inputs.end }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY' >> $GITHUB_OUTPUT
+          import os, json, datetime
+          e = os.environ['END'] or os.environ['TAG'][4:11]
+          y, m = map(int, e.split('-')[:2])
+          if not os.environ['END']: m -= 1
+          out = []
+          for k in range(12):
+              yy, mm = y, m - k
+              while mm <= 0: mm += 12; yy -= 1
+              out.append(f'{yy:04d}-{mm:02d}')
+          print('months=' + json.dumps(sorted(out)))
+          PY
+          cat $GITHUB_OUTPUT
+      - name: ファイルの有無と大きさ
+        run: |
+          for ym in $(echo '${{ steps.m.outputs.months }}' | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin)))"); do
+            y=${ym%-*}; u="https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/pageviews-${ym/-/}-user.bz2"
+            echo "$ym $(curl -sSI -A "$UA" "$u" | grep -iE '^(HTTP|content-length)' | tr -d '\r' | tr '\n' ' ')"
+          done
+      - name: 先頭の数行（形を確かめる）
+        if: ${{ inputs.probe }}
+        run: |
+          sudo apt-get install -y -qq lbzip2 >/dev/null
+          ym=$(echo '${{ steps.m.outputs.months }}' | python3 -c "import json,sys;print(json.load(sys.stdin)[-1])"); y=${ym%-*}
+          curl -sS -A "$UA" -r 0-3000000 "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/pageviews-${ym/-/}-user.bz2" | bzip2 -dc 2>/dev/null | head -8 | cut -c1-300 || true
+          curl -sSI -A "$UA" "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/" | head -3
+          curl -sS -A "$UA" "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/" | grep -o 'href="[^"]*"' | head -20
