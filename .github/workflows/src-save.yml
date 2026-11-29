@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       raw_run:
-        description: Wikidataを取り終えた実行のID（作り直し：Wikidataを取り直す）
+        description: Wikidataを取り終えた実行のID（正本の材料（1）：Wikidataを取り直す）
         required: true
       cirrus_run:
-        description: 記事本文データを取り出した実行のID（作り直し：記事本文データを取り出す）
+        description: 記事本文データを取り出した実行のID（正本の材料（2）：記事本文データを取り出す）
         required: true
       asof:
         description: データの時点（YYYY-MM-DD）

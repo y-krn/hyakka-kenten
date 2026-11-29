@@ -267,6 +267,19 @@ async function askImage(env, info) {
     return r.status;
   } catch (e) { return String(e); }
 }
+// 今日の一戦の共有画像：その日の分（表 today_og）がまだなければ、GitHub に作らせる（1時間ごとの定期処理から。0時台に作られ、失敗しても次の時間にまた頼む）
+//   GitHub の予定実行は混むと数時間遅れるので、サーバーから呼ぶ
+async function todayAsk(env) {
+  if (!env.GH_DISPATCH_TOKEN) return null;
+  const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  try { if (await env.DB.prepare('SELECT day FROM today_og WHERE day = ?').bind(day).first()) return 'あり'; } catch (_) { return null; }
+  try {
+    const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: 'today-og', client_payload: { day, sent: now() } }) });
+    return r.status;
+  } catch (e) { return String(e); }
+}
 async function ogPending(env, req) {
   if (!isAdmin(env, req)) return json(env, req, { error: 'forbidden' }, 403);
   // 画像待ちを探すのは、いちばん新しい画像の50件前から先だけ（毎回すべての記録を読むと、読み取り行数が記録の数に比例して増えるため）
@@ -547,7 +560,7 @@ async function cleanup(env) {
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(cleanup(env)); },   // 1時間ごとの片付け（wrangler.toml の triggers）
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.all([cleanup(env), todayAsk(env)])); },   // 1時間ごとの片付けと、今日の一戦の共有画像の頼み（wrangler.toml の triggers）
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.hostname === 'www.hyakkakenten.com') return Response.redirect(SITE + u.pathname + u.search, 301);

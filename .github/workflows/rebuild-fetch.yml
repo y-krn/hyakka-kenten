@@ -1,8 +1,9 @@
-# データの作り直し（1）：Wikidata から、収録記事とそのつながる項目を取り直す
+# 正本の材料（1）：Wikidata から、収録記事とそのつながる項目を取り直す
+#   作り直しの手順：（1）Wikidataを取り直す →（2）記事本文データを取り出す →「正本を保存する」→「正本にダンプからの取り出しを足す」→「配る記事データを作る（正本から）」
 #   約138万件あるので1回では終わらない。決めた時間だけ取って、途中のデータを固めて残し、自分で続きを呼ぶ
 #   取り方は tools/fetch_all.js（束ごとに区切り、続きから進める）。問い合わせは同時3本まで、連絡先付き（tools/wm_vm.js）
 #   取り終わったデータは、最後の実行の「wikidata-raw」に残る（30日）
-name: 作り直し：Wikidataを取り直す
+name: 正本の材料（1）：Wikidataを取り直す
 on:
   workflow_dispatch:
     inputs:
@@ -49,6 +50,7 @@ jobs:
             tar -I zstd -xf /tmp/dl/raw.tar.zst -C /tmp
           else
             mkdir -p $R/batches $R/ents
+            sh tools/getdata.sh data   # 収録している記事の一覧は、いま配っている包み（data.lock）から読む（記事データは Git に入っていない）
             python3 - <<'PY'
           import json, gzip, os
           D = 'data/a'; qs = set()
