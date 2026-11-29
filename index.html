@@ -71,6 +71,12 @@ h1{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,6vw,44px);l
 .hl-rec dt{color:var(--muted);font-size:12px;padding-top:2px}.hl-rec dd{margin:0;overflow-wrap:anywhere}
 .hl-all{margin:6px 0 10px}
 .hl-his{margin:0;padding-left:2.6em;list-style:decimal;font-size:14px}.hl-his li{margin:2px 0}.hl-his .who{font-size:12px;color:var(--muted)}
+.hl-row{border-bottom:1px solid var(--line);padding:7px 0}
+.hl-row summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;font-size:15px}
+.hl-row summary .nm{flex:1;font-weight:700;overflow-wrap:anywhere}
+.hl-row summary .dn{font-size:13px;color:var(--muted);white-space:nowrap}
+.hl-row .sub{font-size:12px;color:var(--muted);margin:4px 0 0}
+.hl-row .lk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:13px}
 .hl-none{font-size:13px;color:var(--muted);margin:0 0 10px}
 .hl-plq.leg{border:3px solid #c9a227;padding:14px 14px 12px;background:linear-gradient(135deg,rgba(255,215,64,.55),rgba(201,162,39,.22) 60%,rgba(255,236,150,.45));box-shadow:0 0 0 1px rgba(201,162,39,.35),0 6px 22px rgba(201,162,39,.35)}
 .hl-plq.leg .nm{font-size:28px}
@@ -2101,6 +2107,9 @@ async function openHall(){ const dlg=$('#famdlg'); if(!dlg) return; let d;
   const plq=x=>`<div class="hl-plq${x.defenses>=HALL_LEG?' leg':''}"><div class="sub">${x.defenses>=HALL_LEG?'<span class="bdg">👑 伝説の王者</span>':''}第${x.id}代王者${x.ended_at?'':'・在位中'}</div><div class="nm">${esc(x.display)}</div>
     <div class="sub">防衛 <b>${x.defenses}</b>回 ／ 在位 ${esc(span(x.started_at,end(x)))}（${esc(ymd(x.started_at))}〜${x.ended_at?esc(ymd(x.ended_at)):''}） ／ 王座を取った人：${esc(x.holder)}</div>
     <div class="lk">${rp(x.cid,'王座を取った試合 ▶')}${x.ended_by?(x.lostcid?rp(x.lostcid,esc(x.ended_by)+'に敗れた試合 ▶'):'<span>'+esc(x.ended_by)+'に敗れる</span>'):''}</div></div>`;
+  const row=x=>`<details class="hl-row"><summary><span class="nm">${esc(x.display)}</span><span class="dn">防衛 <b>${x.defenses}</b>回</span></summary>
+    <div class="sub">第${x.id}代王者${x.ended_at?'':'・在位中'} ／ 在位 ${esc(span(x.started_at,end(x)))}（${esc(ymd(x.started_at))}〜${x.ended_at?esc(ymd(x.ended_at)):''}） ／ 王座を取った人：${esc(x.holder)}</div>
+    <div class="lk">${rp(x.cid,'王座を取った試合 ▶')}${x.ended_by?(x.lostcid?rp(x.lostcid,esc(x.ended_by)+'に敗れた試合 ▶'):'<span>'+esc(x.ended_by)+'に敗れる</span>'):''}</div></details>`;
   const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];
   const long=[...R].sort((a,b)=>(new Date(end(b))-new Date(b.started_at))-(new Date(end(a))-new Date(a.started_at))||a.id-b.id)[0];
   const k=d.killer&&d.killer[0], mo=d.most&&d.most[0];
@@ -2111,7 +2120,7 @@ async function openHall(){ const dlg=$('#famdlg'); if(!dlg) return; let d;
   const left=cur?(cur.defenses<HALL_MIN?HALL_MIN:HALL_LEG)-cur.defenses:0;
   dlg.setAttribute('aria-label','王者の殿堂');
   dlg.innerHTML=`<div class="fhead"><div><h3>王者の殿堂</h3><div class="hl-sub">防衛${HALL_MIN}回で殿堂入り🏛、${HALL_LEG}回で伝説の王者👑</div></div><button type="button" class="btn small" id="famx" autofocus>閉じる</button></div>
-  ${leg.length?`<div class="hl-sec"><h4 class="leg">👑 伝説の王者</h4>${leg.map(plq).join('')}</div>`:''}<div class="hl-sec"><h4>🏛 殿堂入り</h4>${fame.map(plq).join('')||`<p class="hl-none">${leg.length?'防衛5〜9回の王者はいません。':'まだ殿堂入りした王者はいません。'}</p>`}
+  ${leg.length?`<div class="hl-sec"><h4 class="leg">👑 伝説の王者</h4>${leg.map(plq).join('')}</div>`:''}<div class="hl-sec"><h4>🏛 殿堂入り</h4>${fame.map(row).join('')||`<p class="hl-none">${leg.length?'防衛5〜9回の王者はいません。':'まだ殿堂入りした王者はいません。'}</p>`}
     ${cur&&left>0?`<p class="hl-none">いまの王者 <b>${esc(cur.display)}</b> は、あと${left}回防衛すれば${cur.defenses<HALL_MIN?'殿堂入り':'伝説の王者'}。</p>`:''}</div>
   ${rec.length?`<div class="hl-sec"><h4>記録</h4><dl class="hl-rec">${rec.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`:''}
   <div class="hl-sec"><h4>歴代王者</h4><ol class="hl-his">${R.map((x,i)=>`<li value="${x.id}"${i>=HIS_N?' hidden':''}>${x.cid?rp(x.cid,nm(x)):nm(x)}${x.defenses>=HALL_LEG?' 👑':x.defenses>=HALL_MIN?' 🏛':''} <span class="who">防衛${x.defenses}回・${esc(span(x.started_at,end(x)))}${x.ended_at?'':'・在位中'}${x.ended_by?' ／ '+(x.lostcid?rp(x.lostcid,esc(x.ended_by)+'に敗れる'):esc(x.ended_by)+'に敗れる'):''}</span></li>`).join('')}</ol>${R.length>HIS_N?`<div class="hl-all"><button type="button" class="btn small" id="hlall">すべて見る（${R.length}代）</button></div>`:''}</div>
