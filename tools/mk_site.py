@@ -2787,6 +2787,25 @@ repall("""async function todayPair(day){ const nr=await Promise.all(""",
     const a=await one(j.a), b=await one(j.b); return a>=0&&b>=0&&a!==b?{day,a,b}:null; }catch(_){ return null; } }
 async function todayPair(day){ const sv=await todaySaved(day); if(sv) return sv; const nr=await Promise.all(""")
 
+# ---- 155. 王者の殿堂：歴代王者は直近20代だけ出し、残りは「すべて見る」で開く（2026-11-29）
+#   王者が200代を超え、一覧が長くなりすぎたため。殿堂入り・伝説の条件は変えない
+rep(".hl-his{margin:0;", ".hl-all{margin:6px 0 10px}\n.hl-his{margin:0;")
+rep("""${R.map(x=>`<li value="${x.id}">""", """${R.map((x,i)=>`<li value="${x.id}"${i>=HIS_N?' hidden':''}>""")
+rep("""</ol></div>
+  <div class="fnote">試合の名前を押すと、その試合を見られます。🏛""", """</ol>${R.length>HIS_N?`<div class="hl-all"><button type="button" class="btn small" id="hlall">すべて見る（${R.length}代）</button></div>`:''}</div>
+  <div class="fnote">試合の名前を押すと、その試合を見られます。🏛""")
+rep("""dlg.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); dlg.close(); replayChallenge(+a.dataset.c); });""",
+    """dlg.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); dlg.close(); replayChallenge(+a.dataset.c); });
+  const ha=dlg.querySelector('#hlall'); if(ha) ha.onclick=()=>{ dlg.querySelectorAll('.hl-his li[hidden]').forEach(li=>li.hidden=false); ha.parentNode.remove(); };""")
+rep("const HALL_MIN=5, HALL_LEG=10;", "const HALL_MIN=5, HALL_LEG=10, HIS_N=20;   /* 歴代王者は直近20代だけ最初に出す */")
+#   殿堂入り（防衛5〜9回）は札をやめ、1行ずつ（記事名と防衛回数）に並べる。押すと在位・王座を取った試合などを開く。伝説の王者は札のまま
+rep(".hl-none{font-size:13px;", ".hl-row{border-bottom:1px solid var(--line);padding:7px 0}\n.hl-row summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;font-size:15px}\n.hl-row summary .nm{flex:1;font-weight:700;overflow-wrap:anywhere}\n.hl-row summary .dn{font-size:13px;color:var(--muted);white-space:nowrap}\n.hl-row summary{list-style:none}.hl-row summary::-webkit-details-marker{display:none}.hl-row summary .dn::after{content:' ▸'}.hl-row[open] summary .dn::after{content:' ▾'}\n.hl-row .sub{font-size:12px;color:var(--muted);margin:4px 0 0}\n.hl-row .lk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:13px}\n.hl-none{font-size:13px;")
+rep("""  const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""", """  const row=x=>`<details class="hl-row"><summary><span class="nm">${esc(x.display)}</span><span class="dn">防衛 <b>${x.defenses}</b>回</span></summary>
+    <div class="sub">第${x.id}代王者${x.ended_at?'':'・在位中'} ／ 在位 ${esc(span(x.started_at,end(x)))}（${esc(ymd(x.started_at))}〜${x.ended_at?esc(ymd(x.ended_at)):''}） ／ 王座を取った人：${esc(x.holder)}</div>
+    <div class="lk">${rp(x.cid,'王座を取った試合 ▶')}${x.ended_by?(x.lostcid?rp(x.lostcid,esc(x.ended_by)+'に敗れた試合 ▶'):'<span>'+esc(x.ended_by)+'に敗れる</span>'):''}</div></details>`;
+  const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""")
+rep("${fame.map(plq).join('')", "${fame.map(row).join('')")
+
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
 open(dst, 'w', encoding='utf-8').write(s)
