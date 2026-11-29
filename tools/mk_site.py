@@ -3038,6 +3038,18 @@ repall("""async function todayPair(day){ const nr=await Promise.all(""",
     const a=await one(j.a), b=await one(j.b); return a>=0&&b>=0&&a!==b?{day,a,b}:null; }catch(_){ return null; } }
 async function todayPair(day){ const sv=await todaySaved(day); if(sv) return sv; const nr=await Promise.all(""")
 
+# ---- 155. 王者の殿堂：歴代王者は直近20代だけ出し、残りは「すべて見る」で開く（2026-11-29）
+#   王者が200代を超え、一覧が長くなりすぎたため。殿堂入り・伝説の条件は変えない
+rep(".hl-his{margin:0;", ".hl-all{margin:6px 0 10px}\n.hl-his{margin:0;")
+rep("""${R.map(x=>`<li value="${x.id}">""", """${R.map((x,i)=>`<li value="${x.id}"${i>=HIS_N?' hidden':''}>""")
+rep("""</ol></div>
+  <div class="fnote">試合の名前を押すと、その試合を見られます。🏛""", """</ol>${R.length>HIS_N?`<div class="hl-all"><button type="button" class="btn small" id="hlall">すべて見る（${R.length}代）</button></div>`:''}</div>
+  <div class="fnote">試合の名前を押すと、その試合を見られます。🏛""")
+rep("""dlg.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); dlg.close(); replayChallenge(+a.dataset.c); });""",
+    """dlg.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); dlg.close(); replayChallenge(+a.dataset.c); });
+  const ha=dlg.querySelector('#hlall'); if(ha) ha.onclick=()=>{ dlg.querySelectorAll('.hl-his li[hidden]').forEach(li=>li.hidden=false); ha.parentNode.remove(); };""")
+rep("const HALL_MIN=5, HALL_LEG=10;", "const HALL_MIN=5, HALL_LEG=10, HIS_N=20;   /* 歴代王者は直近20代だけ最初に出す */")
+
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
 open(dst, 'w', encoding='utf-8').write(s)
