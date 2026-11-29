@@ -84,13 +84,28 @@ def lj(q):
     l = ((get(q) or {}).get('l') or {}).get('ja')
     return l if l and JP.search(l) and not re.search(r'一覧|ウィキメディア', l) else None
 def dj(q): return (((get(q) or {}).get('d') or {}).get('ja') or '')[:30]
+# 1年間の閲覧数：正本の pv.tsv（月ごとの閲覧数ダンプの12か月分。HK_PV にその場所）があれば、検索用ダンプの人気度の代わりに使う
+#   gen_v2.js は「人気度 × pvScale」を閲覧数として扱うので、ここでは 閲覧数 ÷ pvScale を人気度に入れておく（記事の番号で引く。ないものは0回）
+PVM = None
+if os.environ.get('HK_PV'):
+    PVM = {}
+    for l in open(os.environ['HK_PV'], encoding='utf-8'):
+        if l.startswith('#'): continue
+        pid, _, v = l.rstrip('\n').split('\t'); PVM[int(pid)] = int(v)
+    print('1年間の閲覧数', len(PVM), flush=True)
+PVSCALE = 1.3e10   # aux.json の pvScale と同じ
+PVWATCH = {'富士山', '日本', 'VIVANT', '前田真剣佑', '新田真剣佑', '熊谷正寿', '小泉八雲', '大谷翔平', 'メインページ', '徳川家康'}   # 記録に値を出して確かめる記事
 for sh in (only or shards):
     out = os.path.join(D, 'full/gen', sh); os.makedirs(out, exist_ok=True)
     if os.path.exists(os.path.join(out, 'big_v2.json')): continue
     CACHE.clear()
     A = []; M = {}
     for l in open(os.path.join(D, f'all/arts_{sh}.jsonl')):
-        a = json.loads(l); a['cats'] = [c for c in a['cats'] if not HID.search(c) or c == '存命人物']; a['grp'] = 'shard' + sh; a.pop('open', None); A.append(a)
+        a = json.loads(l); a['cats'] = [c for c in a['cats'] if not HID.search(c) or c == '存命人物']; a['grp'] = 'shard' + sh; a.pop('open', None)
+        if PVM is not None:
+            if a['t'] in PVWATCH: print('閲覧数の確かめ', a['t'], a.get('pid'), '人気度からの値', round(a.get('pop', 0) * PVSCALE), '→ 実際', PVM.get(a.get('pid'), 0), flush=True)
+            a['pop'] = PVM.get(a.get('pid'), 0) / PVSCALE
+        A.append(a)
     for l in open(os.path.join(D, f'all/meta_{sh}.jsonl')):
         m = json.loads(l); M[m['q']] = m
     main = [a['q'] for a in A]
