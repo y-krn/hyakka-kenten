@@ -2946,9 +2946,10 @@ repall("""<title>百科拳典（ひゃっかけんてん）</title>""", """<titl
 
 # ---- 153. 百科ダンジョンを「目的地へのリンクたどり＋目的地で決戦」にする（試作。2026-11-28）
 #   毎日、入口と目的地をお題にする（同じ日なら誰でも同じ）。お題とリンクのつながりは前もって作ってある（tools/links_build.py。Releases から配る）。遊ぶときに Wikipedia には問い合わせない
-#   道中は戦わない。いまいる記事のリンク先から扉を6つ出す（目的地か道のりの記事がリンク先にあれば必ず入れる）。目的地にリンクしている扉には 🔭 を付ける（扉ぶんを1回の問い合わせで確かめる）
+#   道中は戦わない。いまいる記事のリンク先から扉を6つ出す（目的地がリンク先にあれば必ず入れる）。扉は全部のリンク先からくじで選ぶ（日・記事ごとに決まる）
+#   （2026-11-30：🔭（目的地にリンクしている扉の目印）は外した。扉ごとにリンクのつながりを読むので重く、答えが見えすぎる）
 #   くぐった記事を「相棒」にできる（何度でも替えられる。決戦の下馬評を優勢／互角／劣勢で見せる）。目的地に着いたら、相棒と目的地の記事で1回だけ試合をする
-#   お題は、入口のままでは勝てず、道中のどれかの記事が目的地に勝てるものだけにする。道のりの扉（助け舟）は3リンク目から、扉に🔭が無いときだけ足す
+#   お題は、入口のままでは勝てず、道中のどれかの記事が目的地に勝てるものだけにする。道のりの扉（助け舟）は3リンク目から、扉の中に道のりの記事がなければ足す
 #   10手で着けなければ終わり。記録は hk-dg2（この端末だけ）
 repall("""async function dgInit0(){ const box=$('#dgbox'); if(!box) return;""",
        """/* ---- 目的地へのリンクたどり ---- */
@@ -2978,7 +2979,7 @@ async function dg2Puzzle(day){ const j=await fetch('data/dg/'+day.slice(0,7)+'.j
       const wins=i=>analyze(i,gi,true).r.w===i; if(!wins(i0)&&ids.slice(1,-1).some(wins)) return {i0,gi,walk:p}; } }
   return null; }
 async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=new Set(ids);
-  const must=[]; if(S.has(DG2.gid)) must.push(DG2.goal); let help=null; if(!must.length&&dg2Hops(DG2.path)>=2){ for(let j=DG2.wid.length-2;j>=1;j--) if(S.has(DG2.wid[j])){ help=DG2.walk[j]; break; } }   /* 道のりの扉（助け舟）は3リンク目から。扉に🔭がなければ足す */
+  const must=[]; if(S.has(DG2.gid)) must.push(DG2.goal); let help=null; if(!must.length&&dg2Hops(DG2.path)>=2){ for(let j=DG2.wid.length-2;j>=1;j--) if(S.has(DG2.wid[j])){ help=DG2.walk[j]; break; } }   /* 道のりの扉（助け舟）は3リンク目から。扉の中になければ足す */
   const key=new Map(ids.map(x=>[x,hash('dg2/'+DG2.day+'/'+here+'/'+x)])), cand=ids.filter(x=>x!==DG2.gid).sort((a,b)=>key.get(a)-key.get(b)).slice(0,60);
   const ts=(await Promise.all(cand.map(x=>idTitle(x).catch(()=>null)))).filter(t=>t&&!DG_NG.test(t)&&!DG2.seen.has(t));
   const P=new Set(POPULAR), A=ts.filter(t=>P.has(t)), B=ts.filter(t=>!P.has(t)), order=[];
@@ -2986,8 +2987,7 @@ async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=
   const out=[]; for(const t of must){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)) out.push(i); }
   for(let k=0;k<order.length&&k<36&&out.length<DG2_DOORS;k+=12){ const L=await Promise.all(order.slice(k,k+12).map(t=>loadTitle(t).catch(()=>-1)));
     for(const i of L){ if(out.length>=DG2_DOORS) break; if(i<0||BLOCK.has(i)||isChamp(i)||NORAND.has(F[i][1])||out.includes(i)) continue; out.push(i); } }
-  await Promise.all(out.map(async i=>{ try{ if((await linkIds(F[i][1])).includes(DG2.gid)) DG2.near.add(F[i][1]); }catch(_){} }));   /* 🔭：扉の記事から目的地へのリンクがあるか */
-  if(help&&!out.some(i=>F[i][1]===help||DG2.near.has(F[i][1]))){ const hi=await loadTitle(help).catch(()=>-1); if(hi>=0&&!BLOCK.has(hi)){ if(out.length>=DG2_DOORS) out[out.length-1]=hi; else out.push(hi); } }
+  if(help&&!out.some(i=>F[i][1]===help)){ const hi=await loadTitle(help).catch(()=>-1); if(hi>=0&&!BLOCK.has(hi)){ if(out.length>=DG2_DOORS) out[out.length-1]=hi; else out.push(hi); } }
   return out.sort((a,b)=>hash('dg2-door/'+DG2.day+'/'+F[a][1])-hash('dg2-door/'+DG2.day+'/'+F[b][1])); }
 /* 決戦の下馬評（試合前の見込み。番狂わせはありうる）：優勢／互角／劣勢 */
 const dg2Odds=i=>{ try{ const b=analyze(i,DG2.gi).baseW; return b===i?'優勢':b===null||b===undefined?'互角':'劣勢'; }catch(_){ return ''; } };
@@ -2999,7 +2999,7 @@ async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgs
   if(!doors){ box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgres">扉を開けませんでした（通信を確かめてください）</div><button type="button" class="btn big dgin" id="dgretry">もう一度</button>`; $('#dgretry').onclick=()=>dg2Floor(); return; }
   if(!doors.length){ dg2End('quit','🧱 この先に扉がない'); return; }
   const canTake=DG2.pos!==DG2.me;
-  box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgq">どの扉に進む？</div><div class="dgdoors">${doors.map((d,k)=>`<button type="button" class="btn dgd" data-k="${k}"><span>${F[d][1]===DG2.goal?'🏆':DG2.near.has(F[d][1])?'🔭':'🚪'} <b>${esc(F[d][0])}</b><br>${dgClue(d)}</span></button>`).join('')}</div><div class="dgst">🔭 は、その先から目的地が見える扉</div><div class="trow">${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}<button type="button" class="btn small" id="dgquit">引き返す</button></div>`;
+  box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgq">どの扉に進む？</div><div class="dgdoors">${doors.map((d,k)=>`<button type="button" class="btn dgd" data-k="${k}"><span>${F[d][1]===DG2.goal?'🏆':'🚪'} <b>${esc(F[d][0])}</b><br>${dgClue(d)}</span></button>`).join('')}</div><div class="trow">${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}<button type="button" class="btn small" id="dgquit">引き返す</button></div>`;
   box.querySelectorAll('.dgd').forEach(b=>b.onclick=()=>dg2Go(doors[+b.dataset.k]));
   if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };
   $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }
