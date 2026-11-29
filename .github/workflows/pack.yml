@@ -2,10 +2,10 @@
 #   手順：mkdb → prep_full（区画ごと）→ rv_global → build_full → 脚注の1文（正本の本文から）→ 召喚相手の差し替え（artist_summon）
 #         → あとから足した記事（Releases の adds：「記事の追加」で受け付けた材料）→ 付随データ（norand・仲間・題名・検索）
 #         → 代表戦の索引（誕生年・誕生日・出身地。正本の Wikidata から）→ 百科ダンジョンのつながりとお題（正本のリンクから）
-#   できたものは、包み（Releases の data-時点-実行ID、data.tar と目録）にする。Git には入れない
-#   比べる：作ったものと、いま配っている包み（data.lock）を突き合わせ、違うファイルの数と例を出す（切り替えの前の確かめ）
-#   包みを配るのに切り替えるときは、できた包みの名前（data-時点-実行ID）を data.lock に書く
-#   お題だけ作り直すとき（only_dg）：いまの包みを取り出し、data/l と data/dg だけ作り直して新しい包みにする（記事データの作り直しを飛ばすので速い）
+#   できたものは、配布データ（Releases の data-時点-実行ID、data.tar と目録）にする。Git には入れない
+#   比べる：作ったものと、いま配っている配布データ（data.lock）を突き合わせ、違うファイルの数と例を出す（切り替えの前の確かめ）
+#   配布データを配るのに切り替えるときは、できた配布データの名前（data-時点-実行ID）を data.lock に書く
+#   お題だけ作り直すとき（only_dg）：いまの配布データを取り出し、data/l と data/dg だけ作り直して新しい配布データにまとめる（記事データの作り直しを飛ばすので速い）
 #   手で直す表（Git）：data/exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/ と tools/ の決まり
 name: 配る記事データを作る（正本から）
 on:
@@ -15,14 +15,14 @@ on:
         description: 使う正本（例 src-2026-11-19）
         required: true
       only:
-        description: 試しに作る区画（例：00003。空なら全部。試しのときは包みを作らない）
+        description: 試しに作る区画（例：00003。空なら全部。試しのときは配布データを作らない）
         default: ''
       release:
-        description: 包みを Releases に置く
+        description: 配布データを Releases に置く
         type: boolean
         default: false
       only_dg:
-        description: 百科ダンジョンのつながりとお題だけ作り直す（いま配っている包みの記事データはそのまま。お題の作り方を直したとき・お題の期間を延ばすとき。速い）
+        description: 百科ダンジョンのつながりとお題だけ作り直す（いま配っている配布データの記事データはそのまま。お題の作り方を直したとき・お題の期間を延ばすとき。速い）
         type: boolean
         default: false
 permissions:
@@ -31,7 +31,7 @@ permissions:
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   GH_REPO: ${{ github.repository }}
-  PYTHONHASHSEED: '0'   # 集合の並びを毎回同じにする（同じ正本からは、同じバイトの包みができるように）
+  PYTHONHASHSEED: '0'   # 集合の並びを毎回同じにする（同じ正本からは、同じバイトの配布データができるように）
 jobs:
   db:
     if: ${{ !inputs.only_dg }}
@@ -120,7 +120,7 @@ jobs:
           gh run download "${{ github.run_id }}" -p 'gen-*' -D /tmp/dl
           for f in /tmp/dl/*/gen-*.tar.zst; do tar -I zstd -xf $f -C /tmp/w/full/gen; done
           rm -rf /tmp/dl && ls /tmp/w/full/gen
-      - name: いま配っている包み（data.lock）を、比べる用に取っておく
+      - name: いま配っている配布データ（data.lock）を、比べる用に取っておく
         run: |
           cp -r data /tmp/hand   # Git の data/ にあるのは手で直す表だけ
           sh tools/getdata.sh data && mv data /tmp/old && cp -r /tmp/hand data
@@ -233,7 +233,7 @@ jobs:
                   shown += 1
                   if shown >= 3: break
           PY
-      - name: 包みにする
+      - name: 配布データにまとめる
         env:
           TAG: ${{ inputs.tag }}
           ASOF: ${{ needs.db.outputs.asof }}
@@ -261,11 +261,11 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: いま配っている包みを取り出す
+      - name: いま配っている配布データを取り出す
         run: |
           sh tools/getdata.sh data
           src=$(python3 -c "import json;print(json.load(open('data/manifest.json'))['src'])")
-          [ "$src" = "${{ inputs.tag }}" ] || { echo "いまの包みは正本 $src から作ったもの。正本 ${{ inputs.tag }} のリンクと記事の番号が合わないので、同じ正本を指定する"; exit 1; }
+          [ "$src" = "${{ inputs.tag }}" ] || { echo "いまの配布データは正本 $src から作ったもの。正本 ${{ inputs.tag }} のリンクと記事の番号が合わないので、同じ正本を指定する"; exit 1; }
           cp -r data /tmp/old
       - name: 百科ダンジョンのつながりとお題（正本のリンクから）
         run: |
@@ -274,7 +274,7 @@ jobs:
           cd /tmp/lk && for f in links-*.tsv.zst; do n=${f#links-}; n=${n%.tsv.zst}; zstd -dc $f | cut -f1,3- | gzip -1 > links_$n.tsv.gz; rm $f; done
           for f in red-*.tsv.zst; do n=${f#red-}; n=${n%.tsv.zst}; zstd -dc $f | gzip -1 > red_$n.tsv.gz; rm $f; done
           cd $GITHUB_WORKSPACE && rm -rf data/l data/dg && python3 tools/links_build.py /tmp/lk data && du -sh data/l data/dg
-      - name: いまの包みと比べる
+      - name: いまの配布データと比べる
         run: |
           python3 - <<'PY'
           import os, hashlib, collections, gzip
@@ -298,7 +298,7 @@ jobs:
           print('場所\t同じ\tなくなった\t増えた\t違う')
           for k in sorted(c): print(k, *c[k], sep='\t')
           PY
-      - name: 包みにする
+      - name: 配布データにまとめる
         env:
           LOCK: ${{ github.sha }}
         run: |
@@ -320,4 +320,4 @@ jobs:
         run: |
           asof=$(python3 -c "import json;print(json.load(open('data/manifest.json'))['asof'])")
           tag="data-$asof-${{ github.run_id }}"
-          gh release create "$tag" /tmp/data.tar data/manifest.json --title "$tag" --notes "百科拳典の配る記事データ一式（ダンジョンのつながりとお題だけ作り直し。もとの包みの実行 $(python3 -c "import json;print(json.load(open('data/manifest.json'))['dg_from'])")、正本 ${{ inputs.tag }}、commit ${{ github.sha }}）。デプロイのときに取り出して配る。Git には入れない。" --latest=false
+          gh release create "$tag" /tmp/data.tar data/manifest.json --title "$tag" --notes "百科拳典の配る記事データ一式（ダンジョンのつながりとお題だけ作り直し。もとの配布データの実行 $(python3 -c "import json;print(json.load(open('data/manifest.json'))['dg_from'])")、正本 ${{ inputs.tag }}、commit ${{ github.sha }}）。デプロイのときに取り出して配る。Git には入れない。" --latest=false

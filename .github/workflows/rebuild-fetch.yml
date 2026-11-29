@@ -50,7 +50,7 @@ jobs:
             tar -I zstd -xf /tmp/dl/raw.tar.zst -C /tmp
           else
             mkdir -p $R/batches $R/ents
-            sh tools/getdata.sh data   # 収録している記事の一覧は、いま配っている包み（data.lock）から読む（記事データは Git に入っていない）
+            sh tools/getdata.sh data   # 収録している記事の一覧は、いま配っている配布データ（data.lock）から読む（記事データは Git に入っていない）
             python3 - <<'PY'
           import json, gzip, os
           D = 'data/a'; qs = set()

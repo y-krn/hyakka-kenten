@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: 記事データを取り出す（Git には入れず、data.lock に書いた包みにある）
+      - name: 記事データを取り出す（Git には入れず、data.lock に書いた配布データにある）
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: sh tools/getdata.sh data
