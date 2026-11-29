@@ -3057,6 +3057,10 @@ rep("""  const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""",
   const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""")
 rep("${fame.map(plq).join('')", "${fame.map(row).join('')")
 
+# ---- 156. 百科ダンジョン：扉に出さない記事に「◯◯年の…」と元号（昭和・平成など）も足す（2026-11-29）
+#   お題を作る tools/links_build.py の HUB と同じ決まり。お題の道筋も、扉に出る記事だけで作る
+rep(r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世紀$|一覧|^日本$|^日本語$|^英語$|^アメリカ合衆国$|^東京都$|^ウィキ|^Wikipedia|^ISBN|^国際標準|^バーチャル国際典拠|^典拠管理|^世界の国/;""", r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世紀$|一覧|^日本$|^日本語$|^英語$|^アメリカ合衆国$|^東京都$|^ウィキ|^Wikipedia|^ISBN|^国際標準|^バーチャル国際典拠|^典拠管理|^世界の国|^\d+年の|^(昭和|平成|令和|大正|明治)$/;   /* tools/links_build.py の HUB と同じ */""")
+
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
 open(dst, 'w', encoding='utf-8').write(s)
