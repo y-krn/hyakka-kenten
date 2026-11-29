@@ -34,7 +34,7 @@ jobs:
         run: |
           mkdir -p public
           cp ../index.html ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
-          # 記事データ：Git には入れず、data.lock に書いた包み（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
+          # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
           (cd .. && sh tools/getdata.sh worker/public/data)
           echo "配るファイル $(find public -type f | wc -l)"
       - name: プレビュー用URLに上げる（本番には出さない）
