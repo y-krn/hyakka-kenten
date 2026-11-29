@@ -75,6 +75,7 @@ h1{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,6vw,44px);l
 .hl-row summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;font-size:15px}
 .hl-row summary .nm{flex:1;font-weight:700;overflow-wrap:anywhere}
 .hl-row summary .dn{font-size:13px;color:var(--muted);white-space:nowrap}
+.hl-row summary{list-style:none}.hl-row summary::-webkit-details-marker{display:none}.hl-row summary .dn::after{content:' ▸'}.hl-row[open] summary .dn::after{content:' ▾'}
 .hl-row .sub{font-size:12px;color:var(--muted);margin:4px 0 0}
 .hl-row .lk{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:13px}
 .hl-none{font-size:13px;color:var(--muted);margin:0 0 10px}
