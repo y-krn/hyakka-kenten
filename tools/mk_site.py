@@ -3063,6 +3063,15 @@ rep(r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世�
 
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
+# ---- 県対抗の順位を「勝ち越し数（勝ち−負け）」の順にする。同じなら勝ち数の多い順（2026-11-30）
+#   これまでの均した勝率（(勝ち+5)÷(試合+10)）は表に出ない数字で、勝ち数の多い県が下に見えて分かりにくかった。表と共有の文の順位を同じ決まりにする
+#   表は上位10県と自分の県。間が空くときは「…」の行を入れる
+repall(".map(x=>({...x,s:(x.w+5)/(x.w+x.l+10)})).sort((a,b)=>b.s-a.s||b.w-a.w)", ".map(x=>({...x,s:x.w-x.l})).sort((a,b)=>b.s-a.s||b.w-a.w||(a.p<b.p?-1:a.p>b.p?1:0))")
+rep('<small class="fsub">（勝率順）</small>', '<small class="fsub">（勝ち越し順）</small>')
+rep("const T=S.slice(0,10); if(rk>=10) T.push(S[rk]);", "const T=S.slice(0,10); if(rk>=10){ if(rk>10) T.push(null); T.push(S[rk]); }   /* 間が空くときは「…」 */")
+rep("T.map(x=>{ const i=S.indexOf(x);", "T.map(x=>{ if(!x) return '<li class=\"pgap\" aria-hidden=\"true\">…</li>'; const i=S.indexOf(x);")
+rep("<span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>", "<em>${x.s>0?'+'+x.s:x.s<0?'−'+(-x.s):'±0'}</em><span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>")
+rep(".pbd li.me b{color:var(--a)}", ".pbd li.me b{color:var(--a)}.pbd li em{font-style:normal;font-weight:700;font-size:14px;min-width:2.6em;text-align:right}.pbd li.pgap{justify-content:center;color:var(--muted);padding:0;line-height:1.2}")
 # ---- 試し（プレビューだけ。本番には写さない）：県対抗の表を仮の成績で見る（2026-11-30）
 #   プレビューの URL に ?prefdemo=none（試合なし）・early（月初めに数試合）・mid（月の半ば、18県）・full（47県すべて）を付けると、
 #   /api/pref を読まずに仮の成績で県対抗の表と共有の文の順位を作る。データベースは本番と同じなので、仮の成績は書き込まない
