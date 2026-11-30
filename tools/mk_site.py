@@ -3063,6 +3063,18 @@ rep(r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世�
 
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
+# ---- 試し（プレビューだけ。本番には写さない）：県対抗の表を仮の成績で見る（2026-11-30）
+#   プレビューの URL に ?prefdemo=none（試合なし）・early（月初めに数試合）・mid（月の半ば、18県）・full（47県すべて）を付けると、
+#   /api/pref を読まずに仮の成績で県対抗の表と共有の文の順位を作る。データベースは本番と同じなので、仮の成績は書き込まない
+#   本番に写しても動かないように、プレビューの URL（preview- で始まるホスト）のときだけ効く
+repall("p:fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)", "p:prefDemo()||fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)")
+rep("function prefFetch(){", """function prefDemo(){ let k=''; try{ k=location.hostname.startsWith('preview-')?(new URLSearchParams(location.search).get('prefdemo')||''):''; }catch(_){} if(!k) return null;
+  const m=jstDay().slice(0,7), R=(a)=>a.map(([p,w,l,c])=>({p,w,l,c}));
+  const D={none:[], early:R([['東京都',2,0,2],['岡山県',1,1,2],['大阪府',0,1,1],['北海道',0,1,0]]),
+    mid:R([['東京都',38,22,41],['大阪府',30,19,33],['北海道',24,13,25],['福岡県',19,12,22],['愛知県',21,17,20],['神奈川県',17,15,18],['京都府',12,7,13],['沖縄県',9,5,10],['広島県',11,10,12],['兵庫県',10,11,11],['宮城県',6,6,7],['静岡県',5,7,6],['長野県',4,4,5],['岡山県',7,10,9],['千葉県',6,9,7],['鹿児島県',3,5,4],['新潟県',2,4,3],['埼玉県',5,12,6]]),
+    full:PREFS.map((p,i)=>{ const h=hash('prefdemo/'+p), g=8+h%40, w=Math.round(g*(0.3+(h>>>8)%40/100)); return {p,w,l:g-w,c:Math.round(g*0.8)}; })};
+  return D[k]?Promise.resolve({m,rows:D[k]}):null; }
+function prefFetch(){""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")

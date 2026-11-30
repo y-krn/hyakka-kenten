@@ -1328,7 +1328,13 @@ function prefDraw(){ const box=$('#pref'); if(!box) return; const o=prefGet(), n
   $('#pgo').onclick=prefGo; }
 function prefEv(k,p){ try{ if(!API||NOSTAT||!PREFS.includes(p)) return; fetch(API+'/api/pref/ev',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k,p}),keepalive:true}).catch(()=>{}); }catch(_){} }
 let PBD=null, PBIO=null, PBDJ=null;
-function prefFetch(){ if(!API) return null; if(!PBD||Date.now()-PBD.t>60000){ PBD={t:Date.now(),p:fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); } return PBD.p; }
+function prefDemo(){ let k=''; try{ k=location.hostname.startsWith('preview-')?(new URLSearchParams(location.search).get('prefdemo')||''):''; }catch(_){} if(!k) return null;
+  const m=jstDay().slice(0,7), R=(a)=>a.map(([p,w,l,c])=>({p,w,l,c}));
+  const D={none:[], early:R([['東京都',2,0,2],['岡山県',1,1,2],['大阪府',0,1,1],['北海道',0,1,0]]),
+    mid:R([['東京都',38,22,41],['大阪府',30,19,33],['北海道',24,13,25],['福岡県',19,12,22],['愛知県',21,17,20],['神奈川県',17,15,18],['京都府',12,7,13],['沖縄県',9,5,10],['広島県',11,10,12],['兵庫県',10,11,11],['宮城県',6,6,7],['静岡県',5,7,6],['長野県',4,4,5],['岡山県',7,10,9],['千葉県',6,9,7],['鹿児島県',3,5,4],['新潟県',2,4,3],['埼玉県',5,12,6]]),
+    full:PREFS.map((p,i)=>{ const h=hash('prefdemo/'+p), g=8+h%40, w=Math.round(g*(0.3+(h>>>8)%40/100)); return {p,w,l:g-w,c:Math.round(g*0.8)}; })};
+  return D[k]?Promise.resolve({m,rows:D[k]}):null; }
+function prefFetch(){ if(!API) return null; if(!PBD||Date.now()-PBD.t>60000){ PBD={t:Date.now(),p:prefDemo()||fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); } return PBD.p; }
 // 共有の文の最後：県の勝ち負けと、その月の成績・順位（3県以上が試合をしていれば）
 function prefTail(O,won){ const p=O.p; let t=won===null?`${p}は引き分け。`:won?`${p}の勝ち！`:`${p}、惜しくも敗れた。`;
   try{ const j=PBDJ; if(j&&Array.isArray(j.rows)){ const rows=j.rows.map(x=>({...x})); let me=rows.find(x=>x.p===p); if(!me){ me={p,w:0,l:0,c:0}; rows.push(me); } if(won===true) me.w++; else if(won===false) me.l++;
