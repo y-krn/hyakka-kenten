@@ -1583,6 +1583,8 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
     const tl=(base.match(/(第\d+代王者に。|王者は\d+度目の防衛。)$/)||[''])[0], short=PRF?PRT:(w===null?'引き分け。':F[w][0]+'の勝ち。')+tl, x=SC[scI];
     const LN=[x.t,x.s], TL=[body,short], ORD=PRF?TL.flatMap(tl=>LN.map(ln=>[ln,tl])):LN.flatMap(ln=>TL.map(tl=>[ln,tl]));   /* 県の応援は、県の名前と #◯◯を応援 を名場面の長さより優先する */
     for(const [ln,tail] of ORD){ const t=vs+'\n'+ln+'\n'+tail; if(xlen(t)<=room) return t+'\n'+DISC; }
+    if(PRF){ const fx=vs+'\n\n'+body; let s=x.s; if(xlen(fx+s)>room){ while(s.length>2&&xlen(fx+s+'…」')>room) s=s.slice(0,-1); s=s.length>2?s+'…」':''; }   /* 名場面を縮める。入らなければ名場面なし */
+      return (s?vs+'\n'+s+'\n'+body:vs+'\n'+body)+'\n'+DISC; }
     return fitPost(vs+'\n'+x.s+'\n'+short)+'\n'+DISC; };
   share=mkShare();
   const sh1=!TDY&&!M&&!current.orig&&LAND==='battle'&&!SH1_DONE; if(sh1) SH1_DONE=true;

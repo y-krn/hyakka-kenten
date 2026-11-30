@@ -2984,6 +2984,11 @@ rep("const T=S.slice(0,10); if(rk>=10) T.push(S[rk]);", "const T=S.slice(0,10); 
 rep("T.map(x=>{ const i=S.indexOf(x);", "T.map(x=>{ if(!x) return '<li class=\"pgap\" aria-hidden=\"true\">…</li>'; const i=S.indexOf(x);")
 rep("<span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>", "<em>${x.s>0?'+'+x.s:x.s<0?'−'+(-x.s):'±0'}</em><span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>")
 rep(".pbd li.me b{color:var(--a)}", ".pbd li.me b{color:var(--a)}.pbd li em{font-style:normal;font-weight:700;font-size:14px;min-width:2.6em;text-align:right}.pbd li.pgap{justify-content:center;color:var(--muted);padding:0;line-height:1.2}")
+# ---- 県の応援の共有の文：名場面の1行が長いときは、名場面を縮めて「#◯◯を応援」を必ず残す（2026-12-01）
+#   これまでは名場面が長いと、文字数に収めるため #◯◯を応援 のほうを落としていた
+rep("    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };", """    if(PRF){ const fx=vs+'\\n\\n'+body; let s=x.s; if(xlen(fx+s)>room){ while(s.length>2&&xlen(fx+s+'…」')>room) s=s.slice(0,-1); s=s.length>2?s+'…」':''; }   /* 名場面を縮める。入らなければ名場面なし */
+      return (s?vs+'\\n'+s+'\\n'+body:vs+'\\n'+body)+'\\n'+DISC; }
+    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
