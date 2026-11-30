@@ -3084,6 +3084,11 @@ rep("function prefFetch(){", """function prefDemo(){ let k=''; try{ k=location.h
     full:PREFS.map((p,i)=>{ const h=hash('prefdemo/'+p), g=8+h%40, w=Math.round(g*(0.3+(h>>>8)%40/100)); return {p,w,l:g-w,c:Math.round(g*0.8)}; })};
   return D[k]?Promise.resolve({m,rows:D[k]}):null; }
 function prefFetch(){""")
+# ---- 県の応援の共有の文：名場面の1行が長いときは、名場面を縮めて「#◯◯を応援」を必ず残す（2026-12-01）
+#   これまでは名場面が長いと、文字数に収めるため #◯◯を応援 のほうを落としていた
+rep("    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };", """    if(PRF){ const fx=vs+'\\n\\n'+body; let s=x.s; if(xlen(fx+s)>room){ while(s.length>2&&xlen(fx+s+'…」')>room) s=s.slice(0,-1); s=s.length>2?s+'…」':''; }   /* 名場面を縮める。入らなければ名場面なし */
+      return (s?vs+'\\n'+s+'\\n'+body:vs+'\\n'+body)+'\\n'+DISC; }
+    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
