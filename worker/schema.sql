@@ -49,10 +49,14 @@ CREATE INDEX IF NOT EXISTS rep_ip ON reports(iphash, at);
 -- ページを開いたブラウザ（1日1回。client は plays と同じ変換をした番号。ref は来た元のサイト名だけ）
 CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, client TEXT NOT NULL, at TEXT NOT NULL, ref TEXT, mob INTEGER NOT NULL DEFAULT 0, fresh INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, client));
 CREATE INDEX IF NOT EXISTS visits_at ON visits(at);
+-- visits.land（どこから入ったか）は worker/fixes/2026-11-22-visits-land.sql で足す（ALTER TABLE は IF NOT EXISTS が使えないため、ここには書かない）
+-- 都道府県の応援：県対抗の月ごとの集計（month は日本時間の YYYY-MM。w・l は県の代表の記事が勝った・負けた数、c は応援試合の数）
+CREATE TABLE IF NOT EXISTS pref_month (month TEXT NOT NULL, pref TEXT NOT NULL, w INTEGER NOT NULL DEFAULT 0, l INTEGER NOT NULL DEFAULT 0, c INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (month, pref));
+-- 都道府県の応援：効果を測る（day は日本時間の YYYY-MM-DD。k = in：?pref=県名 のURLから来た、sh：応援試合の結果を共有した、pb：応援試合）
+CREATE TABLE IF NOT EXISTS pref_ev (day TEXT NOT NULL, pref TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, pref, k));
 -- 今日の一戦の共有画像（日付ごとに1枚。GitHub Actions が毎日0時すぎに作って預ける）
 CREATE TABLE IF NOT EXISTS today_og (day TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, img BLOB NOT NULL, at TEXT NOT NULL);
 -- 遊ばれ方の日ごとの合計（誰のものかは持たない）。サーバーが受け取った時点で足す（src/index.js の bump）
---   ev：visit 来訪（k＝new 初めて／d1 前日も／w 1週間以内／long 久しぶり、x＝入口）・ref 来た元のサイト（k＝サイト名）
---       play 対戦（k＝t 今日の一戦／m 代表戦／f 図鑑から／d ダンジョン／free）・reach その日の節目（k＝1・2・4・10試合目）
+--   ev：visit 来訪（k＝初めて new／前日も d1／1週間以内 w／久しぶり long、x＝入口）・ref 来た元のサイト（k＝サイト名）・play 対戦（k＝t 今日の一戦／m 代表戦／f 図鑑から／d ダンジョン／free）・reach その日の節目（k＝1・2・4・10試合目）
 --   dev：m スマホ／d パソコン、src：来た元の種類（mugen・x・search・direct・other）
 CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, ev TEXT NOT NULL, k TEXT NOT NULL, dev TEXT NOT NULL DEFAULT '', src TEXT NOT NULL DEFAULT '', x TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (day, ev, k, dev, src, x));
