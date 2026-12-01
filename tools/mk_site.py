@@ -3091,6 +3091,8 @@ rep("    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };", """    if(PRF
     return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };""")
 #   名場面の2つの長さ（短い言い方・長い言い方）で収まらないときは、#◯◯を応援 を落とした形を使わず、名場面を縮める
 rep("ORD=PRF?TL.flatMap(tl=>LN.map(ln=>[ln,tl])):", "ORD=PRF?LN.map(ln=>[ln,body]):")
+# ---- 入場の演出：入力欄にカーソルが残ったまま試合が始まると（王座戦の挑戦のあとなど）、スマホのキーボードのせいで全面の演出が画面の一部にしか出ない。始める前にカーソルを外す（2026-12-02）
+rep("  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.className='intro';", "  try{ const ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); }catch(_){}\n  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.className='intro';")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
