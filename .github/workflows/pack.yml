@@ -1,7 +1,8 @@
 # 配る記事データを作る（正本から1本で）：正本（Releases の src-時点）と、Git にある手で直す表から、配るデータ一式を毎回ゼロから作る
 #   手順：mkdb → prep_full（区画ごと）→ rv_global → build_full → 脚注の1文（正本の本文から）→ 召喚相手の差し替え（artist_summon）
 #         → あとから足した記事（Releases の adds：「記事の追加」で受け付けた材料）→ 付随データ（norand・仲間・題名・検索）
-#         → 代表戦の索引（誕生年・誕生日・出身地。正本の Wikidata から）→ 百科ダンジョンのつながりとお題（正本のリンクから）
+#         → 代表戦の索引（誕生年・誕生日・出身地。正本の Wikidata から）→ 都道府県の応援の代表（正本の Wikidata ＋ 手直しの表 data/pref/fix.json・ng.json）と県ごとの共有画像
+#         → 百科ダンジョンのつながりとお題（正本のリンクから）
 #   できたものは、配布データ（Releases の data-時点-実行ID、data.tar と目録）にする。Git には入れない
 #   比べる：作ったものと、いま配っている配布データ（data.lock）を突き合わせ、違うファイルの数と例を出す（切り替えの前の確かめ）
 #   配布データを配るのに切り替えるときは、できた配布データの名前（data-時点-実行ID）を data.lock に書く
@@ -11,7 +12,7 @@
 #       足した記事は、次にゼロから作るまでつながりがない（扉に出ない）。使えなくなった記事が入った道は外す。お題の残りが60日を切ったら作り直す
 #     使い回せないとき（正本や作り方が変わった、前の配布データに結果がない）は、ゼロから作る。ゼロから作りたいときは reuse を外す
 #   お題だけ作り直すとき（only_dg）：いまの配布データを取り出し、data/l と data/dg だけ作り直して新しい配布データにまとめる（記事データの作り直しを飛ばすので速い）
-#   手で直す表（Git）：data/exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/ と tools/ の決まり
+#   手で直す表（Git）：data/exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/fix.json・pref/ng.json と tools/ の決まり
 name: 配る記事データを作る（正本から）
 on:
   workflow_dispatch:
@@ -206,7 +207,12 @@ jobs:
         env:
           HK_ASOF: ${{ needs.db.outputs.asof }}
         run: |
-          python3 tools/build_bd.py --raw /tmp/R --links /tmp/lk && rm -rf /tmp/R && du -sh data/bd
+          python3 tools/build_bd.py --raw /tmp/R --links /tmp/lk && du -sh data/bd
+      - name: 都道府県の応援の代表（正本の Wikidata と、いま作った記事データ・ランダムに出さない記事から。手直しは data/pref/fix.json・ng.json）
+        run: |
+          rm -rf data/pref/map data/pref/og data/pref/roster.json data/pref/card.json && mkdir -p data/pref/map
+          python3 tools/pref_roster.py /tmp/R && rm -rf /tmp/R
+          cd tools/og && npm ci --silent && node render_pref.mjs ../../data/pref/roster.json ../../data/pref/og && ls ../../data/pref/og | wc -l
       - name: 百科ダンジョンのつながりとお題（使い回せるなら前の配布データから、だめなら正本のリンクから）
         env:
           REUSE: ${{ inputs.reuse }}
@@ -267,7 +273,7 @@ jobs:
               b = open(p, 'rb').read()
               try: return json.loads(gzip.decompress(b) if p.endswith('.gz') else b)
               except Exception: return None
-          for d in ('fam', 'g', 'bd', 'meta.json', 'norand.json'):
+          for d in ('fam', 'g', 'bd', 'meta.json', 'norand.json', 'pref/card.json'):
               ps = [os.path.relpath(p, 'data') for p in glob.glob('data/' + d + ('/**/*' if '.' not in d else ''), recursive=True) if os.path.isfile(p)]
               shown = 0
               for p in sorted(ps):
