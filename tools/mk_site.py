@@ -2993,6 +2993,11 @@ rep("    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };", """    if(PRF
 rep("ORD=PRF?TL.flatMap(tl=>LN.map(ln=>[ln,tl])):", "ORD=PRF?LN.map(ln=>[ln,body]):")
 # ---- 入場の演出：入力欄にカーソルが残ったまま試合が始まると（王座戦の挑戦のあとなど）、スマホのキーボードのせいで全面の演出が画面の一部にしか出ない。始める前にカーソルを外す（2026-12-02）
 rep("  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.className='intro';", "  try{ const ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); }catch(_){}\n  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.className='intro';")
+# ---- 泥仕合：技が5つより多いときも、決着の一撃（最後の技）は必ず実況に出す。間を省いたことも1行で書く（2026-12-02）
+#   これまでは最初の4つだけを出していたので、決め手が出ず、体力が急に0になったように見えた
+rep("midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m));", """if(moves.length>5){ midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m)); const pre=moves[moves.length-2], n=moves.length-5;
+      log.push(sys('（このあとも技の応酬が'+n+'手続いた）',pre.hp)); log.push(moves[moves.length-1]); }   /* 決着の一撃 */
+    else midKai(moves,K0,ai,bi).forEach(m=>log.push(m));""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
