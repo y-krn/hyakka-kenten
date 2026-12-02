@@ -231,16 +231,7 @@ jobs:
             cd $GITHUB_WORKSPACE && rm -rf data/l data/dg && python3 tools/links_build.py /tmp/lk data
           fi
           du -sh data/l data/dg
-          python3 - <<'PY'   # 向こう30日分のお題（入口と、いちばん目の候補の目的地）を記録に出す。目で確かめて、気になる記事があれば ng などに足す
-          import json, glob, datetime
-          today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=9)).date()
-          D = {}
-          for f in sorted(glob.glob('data/dg/*.json')): D.update(json.load(open(f)))
-          print('## 向こう30日分のお題（入口 → 目的地の候補）')
-          for k in range(30):
-            d = (today + datetime.timedelta(days=k)).isoformat()
-            print(d, ' / '.join(o['s'] + ' → ' + '・'.join(sorted({w[-1] for w in o['g']})) for o in D.get(d, [])[:2]))
-          PY
+          node tools/dg_win.mjs worker/src/engine.mjs data   # 決戦で勝てる相棒がいない道を外し、向こう30日分のお題を記録に出す（目で確かめて、気になる記事があれば ng などに足す）
       - name: いまの data/ と比べる
         run: |
           python3 - <<'PY'
@@ -334,6 +325,9 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: いま配っている配布データを取り出す
         run: |
           sh tools/getdata.sh data
@@ -347,6 +341,7 @@ jobs:
           cd /tmp/lk && for f in links-*.tsv.zst; do n=${f#links-}; n=${n%.tsv.zst}; zstd -dc $f | cut -f1,3- | gzip -1 > links_$n.tsv.gz; rm $f; done
           for f in red-*.tsv.zst; do n=${f#red-}; n=${n%.tsv.zst}; zstd -dc $f | gzip -1 > red_$n.tsv.gz; rm $f; done
           cd $GITHUB_WORKSPACE && rm -rf data/l data/dg && python3 tools/links_build.py /tmp/lk data && du -sh data/l data/dg
+          node tools/dg_win.mjs worker/src/engine.mjs data   # 決戦で勝てる相棒がいない道を外す
       - name: いまの配布データと比べる
         run: |
           python3 - <<'PY'

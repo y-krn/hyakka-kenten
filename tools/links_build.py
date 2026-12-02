@@ -126,14 +126,14 @@ DAYL = [(jst + datetime.timedelta(days=k)).strftime('%Y-%m-%d') for k in range(D
 startof = lambda day, a: POP[H(f'dg-start/{day}/{a}') % len(POP)]
 # 先に、各日の入口のくじの最初の PRE 本ぶんを、CPU の数だけ並べて探しておく（たいていの日はこれで足りる。足りない日は、あとでその場で探す）
 import multiprocessing as mp
-PRE = 4; jobs = sorted({(day, startof(day, a)) for day in DAYL for a in range(PRE)})
+PRE = 6; jobs = sorted({(day, startof(day, a)) for day in DAYL for a in range(PRE)})
 with mp.get_context('fork').Pool(os.cpu_count() or 1) as pool: CACHE = dict(pool.map(cand, jobs, chunksize=4))
 print('先に探した入口', len(jobs), 'CPU', os.cpu_count(), flush=True)
 for k, day in enumerate(DAYL):
     opts = []
     fresh = lambda t: k - used.get(t, -GAP) >= GAP
     for a in range(12):
-        if len(opts) >= 2: break
+        if len(opts) >= 4: break   # 入口は4つまで（あとで tools/dg_win.mjs が、決戦で勝てる相棒がいない道を外す。外しても残るように多めに）
         s = startof(day, a)
         if any(o['s'] == s for o in opts) or not fresh(s): continue
         if (day, s) not in CACHE: CACHE[(day, s)] = cand((day, s))[1]
