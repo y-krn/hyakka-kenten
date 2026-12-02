@@ -2992,6 +2992,12 @@ rep("  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.c
 rep("midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m));", """if(moves.length>5){ midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m)); const pre=moves[moves.length-2], n=moves.length-5;
       log.push(sys('（このあとも技の応酬が'+n+'手続いた）',pre.hp)); log.push(moves[moves.length-1]); }   /* 決着の一撃 */
     else midKai(moves,K0,ai,bi).forEach(m=>log.push(m));""")
+# ---- 158. 入場の演出：画面を押したら演出を飛ばして試合を始める（2026-12-02）
+#   これまでは演出が押した指を素通しにしていたので、押すと下の画面（前の画面のボタンや何もない所）に当たり、
+#   （押した指が離れたとき＝click で進める。押した瞬間に消すと、離したときの click が下の画面に当たるため）
+#   「何も出ずに元の画面に戻った」「何もない所を押した」ように感じた。演出が押した指を受け止め、すぐ試合に進める
+repall(".intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;", ".intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;")
+repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
