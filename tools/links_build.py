@@ -66,6 +66,8 @@ print('つながりのファイル', NB // 4, '個', tot, 'バイト', flush=Tru
 #   目的地は、日本語版でリンクされている数が GOAL_INL 以上の記事のうち、閲覧数が上位 GOAL_TOP のものから選ぶ。入口も START_INL 以上にする
 #     （閲覧数は検索用ダンプの人気度から作った値で、一時的に跳ね上がる記事がある。リンクされている数は跳ね上がらない）
 #   同じ目的地・同じ入口は GAP 日のあいだ使わない
+#   入口と目的地は「何であるか（Wikidata の分類）」がはっきりした具体的なものにする（2026-12-02）。分類のない記事（性的興奮・裸・縊死など）と、
+#     体の部位・病気・死に方・文字などの抽象的な分類（ABSTRACT）は使わない。道筋の途中は今までどおり（ランダムに出さない記事などだけ通さない）
 indptr = np.zeros(N + 1, dtype=np.int64); cnt = np.zeros(N, dtype=np.int64)
 for s, L in adj.items(): cnt[idmap[s]] = len(L)
 indptr[1:] = np.cumsum(cnt); indices = np.zeros(int(indptr[-1]), dtype=np.int32)
@@ -77,6 +79,7 @@ GOAL_TOP, GOAL_INL, START_INL, GAP = 5000, 300, 100, 30
 HUB = re.compile(r'^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世紀$|一覧|^日本$|^日本語$|^英語$|^アメリカ合衆国$|^東京都$|^ウィキ|^Wikipedia|^ISBN|^国際標準|^バーチャル国際典拠|^典拠管理|^世界の国|^\d+年の|^(昭和|平成|令和|大正|明治)$')
 THEME = re.compile(r'政治家|議員|首相|大臣|大統領|政党|選挙|犯罪|事件|テロ|殺人|死刑|カルト|オウム真理教|新宗教|宗教団体|暴力団|戦争犯罪|強制収容所|ナチ')
 SWEAR = re.compile(r'(?i)fuck|shit|bitch|クソ|死ね')
+ABSTRACT = re.compile(r'解剖学|病気|疾患|症状|徴候|自殺|死因|字母|アルファベット|発音記号|時間の単位|性行為|性行動|性的指向|複数のトピックが混合')
 meta = json.load(open('data/meta.json'))
 ng = set(json.load(open('data/norand.json'))) | set(json.load(open('data/exclude.json')))
 CLS, PV, INL, BADT = {}, {}, {}, set()
@@ -85,12 +88,12 @@ for f in sorted(glob.glob('data/a/*.json.gz')):
         if r.get('hold'): ng.add(t)
         g = r.get('gen') or {}; CLS[t] = g.get('c', '')
         m = next((e for e in (r.get('ext') or []) if e[0] == '_m' and len(e) > 5), None); PV[t] = (m[5] or 0) if m else 0; INL[t] = (m[3] or 0) if m else 0   # 閲覧数と、リンクされている数（500で頭打ち）
-        if THEME.search(' '.join([g.get('c') or '', *(g.get('cc') or [])])) or SWEAR.search(t): BADT.add(t)
+        if THEME.search(' '.join([g.get('c') or '', *(g.get('cc') or [])])) or SWEAR.search(t) or not g.get('c') or ABSTRACT.search(g.get('c') or ''): BADT.add(t)   # 入口と目的地に使わない
 ok_end = lambda t: t in ID and t not in ng and t not in BADT and not HUB.search(t)
 POP = [t for t in meta.get('popular', []) if ok_end(t) and INL.get(t, 0) >= START_INL]
 GOALS = sorted((t for t in PV if ok_end(t) and INL.get(t, 0) >= GOAL_INL), key=lambda t: (-PV[t], t))[:GOAL_TOP]; GOALD = {int(idmap[ID[t]]) for t in GOALS}
 NGD = np.array(sorted({int(idmap[ID[t]]) for t in ng if t in ID} | {int(idmap[ID[t]]) for t in ID if HUB.search(t)}), dtype=np.int64)
-print('入口の候補', len(POP), '目的地の候補', len(GOALS), '道筋に通さない記事', len(NGD), '題材で外した記事', len(BADT), flush=True)
+print('入口の候補', len(POP), '目的地の候補', len(GOALS), '道筋に通さない記事', len(NGD), '題材・分類で外した記事', len(BADT), flush=True)
 title = lambda d: T[order[d] >> 10][order[d] & 1023]
 H = lambda s: int(hashlib.sha1(s.encode()).hexdigest()[:8], 16)
 def bfs(src, maxd=4):
