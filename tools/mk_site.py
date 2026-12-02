@@ -3142,6 +3142,12 @@ repall(".dgres.lose{border-color:var(--red,#c33)}", """.dgres.lose{border-color:
 #   「何も出ずに元の画面に戻った」「何もない所を押した」ように感じた。演出が押した指を受け止め、すぐ試合に進める
 repall(".intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;", ".intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;")
 repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }")
+# ---- 159. 百科ダンジョン：決戦の下馬評を出さない（2026-12-03）
+#   下馬評は技を使わない基本の強さだけの見込みで、「優勢」でも負けることがあり紛らわしかった。
+#   お題は「道の途中に勝てる相棒がいる」ものだけになった（tools/dg_win.mjs）ので、誰が勝てるかは遊ぶ人が見抜く
+repall("${DG2.pos!==DG2.me?`<br><span class=\"dgc\">相棒にしたときの決戦の下馬評：${dg2Odds(DG2.pos)}</span>`:''}", "")
+repall("<b>${esc(F[DG2.me][0])}</b>　<span class=\"dgc\">決戦の下馬評：${dg2Odds(DG2.me)}</span></div>", "<b>${esc(F[DG2.me][0])}</b></div>")
+repall("${i===DG2.me?'（いまの相棒）':''}<br><span class=\"dgc\">決戦の下馬評：${dg2Odds(i)}</span></span>", "${i===DG2.me?'（いまの相棒）':''}</span>")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
