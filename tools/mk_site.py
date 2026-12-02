@@ -3092,6 +3092,56 @@ rep("  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.c
 rep("midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m));", """if(moves.length>5){ midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m)); const pre=moves[moves.length-2], n=moves.length-5;
       log.push(sys('（このあとも技の応酬が'+n+'手続いた）',pre.hp)); log.push(moves[moves.length-1]); }   /* 決着の一撃 */
     else midKai(moves,K0,ai,bi).forEach(m=>log.push(m));""")
+# ---- 157. 百科ダンジョン：目的地に着いたら、到着を祝う場面を出してから、相棒を選んで決戦を観戦する（試作。2026-12-02）
+#   これまでは着いた瞬間に決戦の結果まで1枚の札で出て、着いた喜びより「敗れた」が先に目に入った。決戦も自動で済み、観戦は押したときだけだった
+#   1) 到着の場面：🏆 到着！ 目的地の名前、リンク数（最短の道と比べる）、たどった道
+#   2) 決戦：通ってきた記事から相棒を選ぶと、入場の演出から決戦が始まる（試合の結果の札に「ダンジョンに戻る」）
+#   3) 結果の札と共有の文は2段：先に到着（リンク数・道のり）、後に決戦の勝ち負け。決戦に負けても赤い枠にしない
+repall("if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Final(d); return; }",
+       "if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Arrive(d); return; }")
+repall("function dg2Final(g){", """/* 到着の場面：着いたことを祝ってから、決戦の相棒を選ぶ */
+async function dg2Arrive(g){ dg2Save(''); const box=$('#dgbox'), n=dg2Hops(DG2.path), best=Math.max(1,DG2.walk.length-1);
+  const names=[...new Set(DG2.path.filter(p=>p.ev!=='goal').map(p=>p.t))], ids=[];
+  for(const t of names){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)&&!ids.includes(i)) ids.push(i); }
+  if(!ids.includes(DG2.me)) ids.unshift(DG2.me);
+  box.innerHTML=`<div class="dgarr"><div class="dgtro" aria-hidden="true">🏆</div><div class="dgfl">到着！</div><div class="dgq">${esc(F[g][0])}</div><div class="dgst">${n<=best?'<b>最短ルート！</b> ':''}${n}リンクで到着${n>best?`（最短は${best}リンク）`:''}</div></div><div class="dgpath">${dg2Path(DG2.path)}</div><div class="dgq">決戦の相棒を選ぶ</div><div class="dgdoors">${ids.map(i=>`<button type="button" class="btn dgd dgme" data-i="${i}"><span><b>${esc(F[i][0])}</b>${i===DG2.me?'（いまの相棒）':''}<br><span class="dgc">決戦の下馬評：${dg2Odds(i)}</span></span></button>`).join('')}</div>`;
+  box.querySelectorAll('.dgme').forEach(b=>b.onclick=()=>{ DG2.me=+b.dataset.i; dg2Final(g); });
+  try{ box.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){} }
+function dg2Final(g){""")
+# 決戦は結果を先に記録してから、入場の演出つきで観戦する
+repall("""  dg2End(end, end==='win'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が勝った！<div class="dgc">${esc(how)}${key}</div>`:end==='draw'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦は引き分け`:`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が敗れた…<div class="dgc">相手の${esc(how)}${key}</div>`, [me,g]); }""",
+       """  const n=dg2Hops(DG2.path), arr=`<div class="dgres1">🏆 <b>${esc(F[g][0])}</b>に到着（${n}リンク）</div>`;
+  dg2End(end, arr+(end==='win'?`<div>決戦：相棒の<b>${esc(F[me][0])}</b>が勝利！<div class="dgc">${esc(how)}${key}</div></div>`:end==='draw'?`<div>決戦：引き分け</div>`:`<div>決戦：相棒の<b>${esc(F[me][0])}</b>は惜しくも敗れた<div class="dgc">相手の${esc(how)}${key}</div></div>`), [me,g]);
+  MODE=null; ORIG={k:'dg',live:1}; startBattle([me,g]); }""")
+repall("""const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着、決戦に勝利`:o.end==='lose'?`${n}リンクで到着、決戦に敗れた`:o.end==='draw'?`${n}リンクで到着、決戦は引き分け`:""",
+       """const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着！ 決戦も勝利`:o.end==='lose'?`${n}リンクで到着！ 決戦は惜しくも敗れた`:o.end==='draw'?`${n}リンクで到着！ 決戦は引き分け`:""")
+# 共有の文：先に到着と道のり、後に決戦
+repall("""function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''); return `百科ダンジョン ${md}\n${o.s} から ${o.goal} へ：${dg2Line(o)}${o.me&&o.end&&o.end!=='quit'&&o.end!=='over'?`（相棒：${o.me}）`:''}\n${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}\n${o.path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }""",
+       """function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''), n=dg2Hops(o.path), arr=['win','lose','draw'].includes(o.end);
+  const head=arr?`${o.s} から ${o.goal} へ：${n}リンクで到着！`:`${o.s} から ${o.goal} へ：${dg2Line(o)}`;
+  const fin=arr?`\n決戦：${o.end==='win'?'勝利':o.end==='draw'?'引き分け':'惜しくも敗れた'}（相棒：${o.me}）`:'';
+  return `百科ダンジョン ${md}\n${head}\n${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}\n${o.path.map(p=>p.t).join(' → ')}${fin}\n${location.origin}/`; }""")
+repall("""${msg?`<div class="dgres${end==='lose'?' lose':''}">${msg}</div>`""", """${msg?`<div class="dgres${end==='over'||end==='quit'?' lose':''}">${msg}</div>`""")
+repall("const noIntro=reduce||(current.orig&&current.orig.k==='dg');", "const noIntro=reduce||(current.orig&&current.orig.k==='dg'&&!current.orig.live);   /* ダンジョンの決戦は、着いてすぐの1回目だけ入場の演出から */")
+repall("current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):", """current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):current.orig&&current.orig.k==='dg'?'<button type="button" class="btn big" id="todg">ダンジョンに戻る</button>':""")
+repall("{ const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }",
+       "{ const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }\n  if($('#todg')) $('#todg').onclick=()=>{ const d=$('#dg'); if(!d) return; const m=d.closest('details'); if(m) m.open=true; d.scrollIntoView({block:'start'}); };")
+repall(".dgres.lose{border-color:var(--red,#c33)}", """.dgres.lose{border-color:var(--red,#c33)}
+.dgres1{font-weight:700;margin-bottom:4px}
+.dgarr{text-align:center;padding:4px 0 2px}
+.dgarr .dgfl{font-size:28px}
+.dgtro{font-size:52px;line-height:1.1;animation:dgpop .7s cubic-bezier(.2,1.6,.4,1) both}
+.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:dgup .5s ease-out both}
+.dgarr .dgq{animation-delay:.15s;font-size:18px}.dgarr .dgst{animation-delay:.3s}
+@keyframes dgpop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes dgup{0%{transform:translateY(8px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.dgtro,.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:none}}""")
+# ---- 158. 入場の演出：画面を押したら演出を飛ばして試合を始める（2026-12-02）
+#   これまでは演出が押した指を素通しにしていたので、押すと下の画面（前の画面のボタンや何もない所）に当たり、
+#   （押した指が離れたとき＝click で進める。押した瞬間に消すと、離したときの click が下の画面に当たるため）
+#   「何も出ずに元の画面に戻った」「何もない所を押した」ように感じた。演出が押した指を受け止め、すぐ試合に進める
+repall(".intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;", ".intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;")
+repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")

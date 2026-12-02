@@ -148,7 +148,7 @@ footer .record{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bo
 .scoreboard{overflow:visible}.scoreboard .sb{position:relative}
 .fxbar{position:relative}.fxbar>i{position:relative;z-index:1}.fxbar .hptr{position:absolute;top:0;bottom:0;background:#fff;opacity:.85;transition:width .5s ease-out;z-index:0}.sb.A .hptr{left:0}.sb.B .hptr{right:0}
 .ring{position:relative}
-.intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;background:#05081a;animation:inOut 1.9s ease both}
+.intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;background:#05081a;animation:inOut 1.9s ease both}
 .inwrap{position:absolute;inset:0;animation:inShake .4s .62s ease-out both}
 .inbg{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.09) 0 3deg,transparent 3deg 11deg);animation:inSpin 5s linear infinite}
 .inA,.inB{position:absolute;left:0;right:0;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 22px;color:#fff}
@@ -536,7 +536,16 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 footer{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:4px}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{overflow-x:clip;max-width:100%}
-input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>.btn,.fgo>.btn{display:inline-flex;align-items:center;justify-content:center}#dg .dgbox{display:flex;flex-direction:column;gap:10px}#dg .dgst{font-size:13px;color:var(--muted);line-height:1.6}#dg .dgst b{color:var(--ink)}#dg .dgq{font-weight:700}#dg .dgn{font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}#dg .dgfl{font-size:22px;font-weight:800;color:var(--ink)}#dg .dgin{width:100%;box-sizing:border-box}#dg .dgpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dg .dgpair .btn{box-sizing:border-box}#dg .dgsub{display:flex;gap:8px}#dg .dgres .dgc{display:block;margin-top:2px}#dg .dgdoors{display:flex;flex-direction:column;gap:8px}#dg #dgpin{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}#dg .dgd{justify-content:flex-start;text-align:left;white-space:normal;line-height:1.5;padding:10px 12px}#dg .dgc{font-size:12px;font-weight:normal;color:var(--muted)}#dg .dgres{border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.6}#dg .dgres.lose{border-color:var(--red,#c33)}#dg .dgpath{font-size:13px;line-height:1.7}#dg .dgshare{white-space:pre-wrap;font-size:13px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px}   /* iPhoneは16px未満の入力欄に触れると画面を拡大し、横にずれる */
+input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>.btn,.fgo>.btn{display:inline-flex;align-items:center;justify-content:center}#dg .dgbox{display:flex;flex-direction:column;gap:10px}#dg .dgst{font-size:13px;color:var(--muted);line-height:1.6}#dg .dgst b{color:var(--ink)}#dg .dgq{font-weight:700}#dg .dgn{font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}#dg .dgfl{font-size:22px;font-weight:800;color:var(--ink)}#dg .dgin{width:100%;box-sizing:border-box}#dg .dgpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}#dg .dgpair .btn{box-sizing:border-box}#dg .dgsub{display:flex;gap:8px}#dg .dgres .dgc{display:block;margin-top:2px}#dg .dgdoors{display:flex;flex-direction:column;gap:8px}#dg #dgpin{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}#dg .dgd{justify-content:flex-start;text-align:left;white-space:normal;line-height:1.5;padding:10px 12px}#dg .dgc{font-size:12px;font-weight:normal;color:var(--muted)}#dg .dgres{border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.6}#dg .dgres.lose{border-color:var(--red,#c33)}
+.dgres1{font-weight:700;margin-bottom:4px}
+.dgarr{text-align:center;padding:4px 0 2px}
+.dgarr .dgfl{font-size:28px}
+.dgtro{font-size:52px;line-height:1.1;animation:dgpop .7s cubic-bezier(.2,1.6,.4,1) both}
+.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:dgup .5s ease-out both}
+.dgarr .dgq{animation-delay:.15s;font-size:18px}.dgarr .dgst{animation-delay:.3s}
+@keyframes dgpop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes dgup{0%{transform:translateY(8px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.dgtro,.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:none}}#dg .dgpath{font-size:13px;line-height:1.7}#dg .dgshare{white-space:pre-wrap;font-size:13px;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px}   /* iPhoneは16px未満の入力欄に触れると画面を拡大し、横にずれる */
 .fxhaste{position:absolute;top:-26px;z-index:8;display:flex;flex-direction:column;align-items:center;font-family:var(--f-display);font-size:22px;line-height:1.1;color:#fff;background:#00a6c8;border:3px solid #111;border-radius:6px;padding:3px 12px;box-shadow:4px 4px 0 #111;white-space:nowrap;pointer-events:none;-webkit-text-stroke:1px #111;paint-order:stroke fill;animation:hasteIn 1.3s cubic-bezier(.2,1.2,.4,1) both}
 .fxhaste i{font-style:normal;font-size:12px;letter-spacing:.15em;color:#d8f8ff;-webkit-text-stroke:0}.sb.A .fxhaste{left:10%}.sb.B .fxhaste{right:10%;animation-name:hasteInB}
 @keyframes hasteIn{0%{transform:translateX(-60px) skewX(-25deg);opacity:0}20%{transform:translateX(6px) skewX(-12deg);opacity:1}32%,78%{transform:translateX(0) skewX(-8deg);opacity:1}100%{transform:translateX(70px) skewX(-25deg);opacity:0}}
@@ -1509,14 +1518,14 @@ function startBattle(pair){
     if(k>=items.length){ clearInterval(timer); stamp(); showResult(); if(follow) setTimeout(()=>{ const rs=$('#res'); if(rs) rs.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); },700); return; }   /* 最後まで自動で追っていたら、決着の判を見せてから結果へ送る */ items[k].classList.remove('hide'); items[k].classList.add('pop'); setHP(k); trSync(k); { const nw=dexRec(k); if(nw){ const b=items[k].querySelector('.bub'); if(b) b.insertAdjacentHTML('afterbegin','<span class="dexnewl">はじめて見た技</span>'); } fxHit(k,nw); } fxKind(k); if(follow&&k) items[k].scrollIntoView({block:'nearest',behavior:'smooth'}); k++; };
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let follow=true; const unf=()=>{ follow=false; }; ['wheel','touchmove','keydown'].forEach(ev=>addEventListener(ev,unf,{once:true,passive:true}));
-  const noIntro=reduce||(current.orig&&current.orig.k==='dg');
+  const noIntro=reduce||(current.orig&&current.orig.k==='dg'&&!current.orig.live);   /* ダンジョンの決戦は、着いてすぐの1回目だけ入場の演出から */
   const subOf=i=>{ const c=(GEN[i]||{}).c||''; return c==='ヒト'?'人物':c; };
   let introT=null; const begin=()=>{ introT=null; document.querySelectorAll('.intro').forEach(o=>o.remove()); step(); window.__fnStep=step; window.__fnIv=reduce?350:1000; timer=setInterval(step,window.__fnIv); };
   try{ const ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); }catch(_){}
   if(noIntro) begin();
   else { const o=document.createElement('div'); o.className='intro';
     o.innerHTML=`<div class="inwrap"><div class="inbg"></div><div class="inA"><span class="cn">青コーナー</span><b>${esc(F[ai][0])}</b>${subOf(ai)?`<small>${esc(subOf(ai))}</small>`:''}</div><div class="inB"><span class="cn">赤コーナー</span><b>${esc(F[bi][0])}</b>${subOf(bi)?`<small>${esc(subOf(bi))}</small>`:''}</div><div class="inslash"></div><div class="inring"></div><div class="invs">VS</div><div class="inflash"></div></div>`;
-    document.body.append(o); introT=setTimeout(begin,1900); }
+    o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }
   $('#skip').onclick=()=>{ if(introT){ clearTimeout(introT); introT=null; document.querySelectorAll('.intro').forEach(o=>o.remove()); } clearInterval(timer); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); showResult(); { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
 }
 function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>{ if(!nw.length) return; const box=$('#ring .result'); if(!box||box.querySelector('.plnew')) return;
@@ -1620,7 +1629,7 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
       <div style="flex-basis:100%"><button type="button" class="btn small" id="tdback">今日の一戦の戦績表へ</button></div>`:M?`
       ${M.replay?`<div class="sub" style="flex-basis:100%">${esc(dt(M.res.at))}の試合の再生です。${THRONE&&THRONE.champ?'いまの王者は'+esc(THRONE.champ.display)+'。':''}</div>`:''}
       <button type="button" class="btn big" id="thr">${M.replay?'いまの王者に挑む':M.res.result==='win'?'新王者に挑む':'別の記事で挑む'}</button>
-      <button type="button" class="btn" id="tofree">自由対戦へ</button>`:current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):`
+      <button type="button" class="btn" id="tofree">自由対戦へ</button>`:current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):current.orig&&current.orig.k==='dg'?'<button type="button" class="btn big" id="todg">ダンジョンに戻る</button>':`
       ${sh1?`<div class="sub" style="flex-basis:100%">${esc(F[w!==null?w:bi][0])}に、好きな記事で挑もう</div><button type="button" class="btn big" id="mychal">記事を選ぶ</button>`:w!==null?`<button type="button" class="btn big" id="cont">${esc(F[w][0])}に次の挑戦者</button>`:''}
       <button type="button" class="btn" id="again">別の組み合わせ</button>
       ${sh1?'':'<button type="button" class="btn" id="back">選び直す</button>'}
@@ -1678,6 +1687,7 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
   if($('#topref')) $('#topref').onclick=()=>{ const p=$('#pref'); if(p) p.scrollIntoView({behavior:'smooth',block:'start'}); };
   if($('#tdback')) $('#tdback').onclick=()=>{ const c=$('#today .tdcal'); if(c) c.open=true; const t=c||$('#today'); t.scrollIntoView({block:'start'}); settleTo(t); };
   { const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }
+  if($('#todg')) $('#todg').onclick=()=>{ const d=$('#dg'); if(!d) return; const m=d.closest('details'); if(m) m.open=true; d.scrollIntoView({block:'start'}); };
   if(current.orig&&current.orig.k==='pref'){ const O=current.orig;
     if($('#pwin')) $('#pwin').onclick=()=>prefBattle({a:ai,c:O.c,n:O.n+1});
     if($('#prev')) $('#prev').onclick=()=>prefBattle({b:bi,q:O.q,c:O.c,n:0,rev:F[ai][0],f:[...(O.f||[]),ai]});   // f：この相手に敗れた代表（仇討ちに二度は出さない）
@@ -2284,11 +2294,15 @@ const dg2Save=(end)=>{ if(!DG2) return; try{ localStorage.setItem('hk-dg2',JSON.
 const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal').length;
 const DG2E={start:'🏁',step:'🚪',goal:'🏆'};
 const dg2Path=path=>path.map((p,k)=>`${k?`<span class="dgn">${k}</span>`:''}${DG2E[p.ev]||'🚪'}${esc(p.t)}`).join(' → ');
-const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着、決戦に勝利`:o.end==='lose'?`${n}リンクで到着、決戦に敗れた`:o.end==='draw'?`${n}リンクで到着、決戦は引き分け`:o.end==='over'?`${DG2_MAX}リンクで届かず`:`${n}リンクで引き返した`; };
-function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''); return `百科ダンジョン ${md}
-${o.s} から ${o.goal} へ：${dg2Line(o)}${o.me&&o.end&&o.end!=='quit'&&o.end!=='over'?`（相棒：${o.me}）`:''}
+const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着！ 決戦も勝利`:o.end==='lose'?`${n}リンクで到着！ 決戦は惜しくも敗れた`:o.end==='draw'?`${n}リンクで到着！ 決戦は引き分け`:o.end==='over'?`${DG2_MAX}リンクで届かず`:`${n}リンクで引き返した`; };
+function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''), n=dg2Hops(o.path), arr=['win','lose','draw'].includes(o.end);
+  const head=arr?`${o.s} から ${o.goal} へ：${n}リンクで到着！`:`${o.s} から ${o.goal} へ：${dg2Line(o)}`;
+  const fin=arr?`
+決戦：${o.end==='win'?'勝利':o.end==='draw'?'引き分け':'惜しくも敗れた'}（相棒：${o.me}）`:'';
+  return `百科ダンジョン ${md}
+${head}
 ${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}
-${o.path.map(p=>p.t).join(' → ')}
+${o.path.map(p=>p.t).join(' → ')}${fin}
 ${location.origin}/`; }
 /* リンクのつながり（data/l。Releases から配る）：1ファイルに振り分け4つ分。記事の番号 = 振り分け番号×1024 + data/t の並び順 */
 const TLIST={}, LFILE={};
@@ -2332,14 +2346,24 @@ async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgs
   if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };
   $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }
 function dg2Go(d){ DG2.seen.add(F[d][1]);
-  if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Final(d); return; }
+  if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Arrive(d); return; }
   DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }
 /* 目的地での決戦：連れてきた選手と、目的地の記事で1回だけ */
+/* 到着の場面：着いたことを祝ってから、決戦の相棒を選ぶ */
+async function dg2Arrive(g){ dg2Save(''); const box=$('#dgbox'), n=dg2Hops(DG2.path), best=Math.max(1,DG2.walk.length-1);
+  const names=[...new Set(DG2.path.filter(p=>p.ev!=='goal').map(p=>p.t))], ids=[];
+  for(const t of names){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)&&!ids.includes(i)) ids.push(i); }
+  if(!ids.includes(DG2.me)) ids.unshift(DG2.me);
+  box.innerHTML=`<div class="dgarr"><div class="dgtro" aria-hidden="true">🏆</div><div class="dgfl">到着！</div><div class="dgq">${esc(F[g][0])}</div><div class="dgst">${n<=best?'<b>最短ルート！</b> ':''}${n}リンクで到着${n>best?`（最短は${best}リンク）`:''}</div></div><div class="dgpath">${dg2Path(DG2.path)}</div><div class="dgq">決戦の相棒を選ぶ</div><div class="dgdoors">${ids.map(i=>`<button type="button" class="btn dgd dgme" data-i="${i}"><span><b>${esc(F[i][0])}</b>${i===DG2.me?'（いまの相棒）':''}<br><span class="dgc">決戦の下馬評：${dg2Odds(i)}</span></span></button>`).join('')}</div>`;
+  box.querySelectorAll('.dgme').forEach(b=>b.onclick=()=>{ DG2.me=+b.dataset.i; dg2Final(g); });
+  try{ box.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){} }
 function dg2Final(g){ dgPlay(); const me=DG2.me, an=analyze(me,g), r=an.r, w=r.w; const how=r.how||(r.kind==='KO'?r.tick+'カウントでKO':r.kind==='判定'?'判定':r.kind||''); const dm=(an.dec||[]).find(x=>x.who===w&&x.move); const key=dm?`。決め手は【${esc(dm.move)}】`:'';
   const end=w===me?'win':w===null?'draw':'lose';
-  dg2End(end, end==='win'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が勝った！<div class="dgc">${esc(how)}${key}</div>`:end==='draw'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦は引き分け`:`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が敗れた…<div class="dgc">相手の${esc(how)}${key}</div>`, [me,g]); }
+  const n=dg2Hops(DG2.path), arr=`<div class="dgres1">🏆 <b>${esc(F[g][0])}</b>に到着（${n}リンク）</div>`;
+  dg2End(end, arr+(end==='win'?`<div>決戦：相棒の<b>${esc(F[me][0])}</b>が勝利！<div class="dgc">${esc(how)}${key}</div></div>`:end==='draw'?`<div>決戦：引き分け</div>`:`<div>決戦：相棒の<b>${esc(F[me][0])}</b>は惜しくも敗れた<div class="dgc">相手の${esc(how)}${key}</div></div>`), [me,g]);
+  MODE=null; ORIG={k:'dg',live:1}; startBattle([me,g]); }
 function dg2End(end,msg,pair){ dg2Save(end); const o=dg2Rec()||{day:DG2.day,s:DG2.s,goal:DG2.goal,path:DG2.path,me:F[DG2.me][1],end}; const share=dg2Share(o), box=$('#dgbox');
-  box.innerHTML=`<div class="dgfl">${esc(dg2Line(o))}</div>${msg?`<div class="dgres${end==='lose'?' lose':''}">${msg}</div>`:end==='over'?`<div class="dgres lose">⌛ ${DG2_MAX}リンクで目的地に届かなかった</div>`:''}<div class="dgpath">${dg2Path(o.path)}</div><button type="button" class="btn big dgin" id="dgcopy">${dgShareLab()}</button><div class="dgsub">${pair?`<button type="button" class="btn small" id="dgw">決戦を観戦</button>`:''}<button type="button" class="btn small" id="dgagain">閉じる</button></div>`;
+  box.innerHTML=`<div class="dgfl">${esc(dg2Line(o))}</div>${msg?`<div class="dgres${end==='over'||end==='quit'?' lose':''}">${msg}</div>`:end==='over'?`<div class="dgres lose">⌛ ${DG2_MAX}リンクで目的地に届かなかった</div>`:''}<div class="dgpath">${dg2Path(o.path)}</div><button type="button" class="btn big dgin" id="dgcopy">${dgShareLab()}</button><div class="dgsub">${pair?`<button type="button" class="btn small" id="dgw">決戦を観戦</button>`:''}<button type="button" class="btn small" id="dgagain">閉じる</button></div>`;
   $('#dgcopy').onclick=()=>dgCopy(share);
   if($('#dgw')) $('#dgw').onclick=()=>{ MODE=null; ORIG={k:'dg'}; startBattle(pair); };
   $('#dgagain').onclick=()=>{ DG2=null; dgInit(); }; }
