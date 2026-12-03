@@ -2998,6 +2998,11 @@ rep("midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m));", """if(moves.le
 #   「何も出ずに元の画面に戻った」「何もない所を押した」ように感じた。演出が押した指を受け止め、すぐ試合に進める
 repall(".intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;", ".intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;")
 repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }")
+# ---- 163. 技図鑑：出やすさの区分を、実際の試合で数え直した値に付け直す（2026-12-03）
+#   技の種類を付け直したあと区分がずれ、「めずらしい」なのに半分の試合で出る技（作品ラッシュ）などがあった
+#   よく読まれている記事どうしの2万試合で、1試合で見かける割合を数え、2%以上＝ふつう・0.2%以上＝めずらしい・それ未満＝激レアにした（data/movedex.json）
+#   取った称号は記録に残っているので、付け直しで消えない
+repall("fetch('data/movedex.json?v=2')", "fetch('data/movedex.json?v=3')")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
