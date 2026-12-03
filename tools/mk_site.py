@@ -3199,14 +3199,15 @@ repall("fetch('data/movedex.json?v=2')", "fetch('data/movedex.json?v=3')")
 # ---- 164. 特集：𝕏で1日1試合ずつ投稿する企画（流行語・M-1・紅白など）の試合と結果を一覧で見るページ（2026-12-04）
 #   試合の日程と結果は data/sp.json（Git の手で直す表）。ページでは計算し直さない（あとで試合の計算を変えても、載せた結果は変わらない）
 #   ネタばれしないよう、投稿日を過ぎた試合だけ載せる。その日の試合は結果を隠し、「結果を見る」で出す
+#   新しい回戦・新しい試合を上に並べる（その日の試合がいちばん上）
 #   入口：トップの一番上の1行（開催中・開幕前・終わったばかりの特集があるときだけ）と、?sp=<特集の名前>
 rep('  <section id="today" class="card tdload">', '  <p class="spbar" id="spbar" hidden></p>\n  <section id="today" class="card tdload">')
 repall("</style>", r""".spbar{margin:0 0 10px;font-size:14px}.spbar a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}.spbar small{margin-left:6px;color:var(--muted);font-weight:400}
 .spdlg .fsub{margin:4px 0 0}.spdlg h3.sph{margin:14px 0 0;font-size:18px}
-.spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spbox li{display:flex;justify-content:space-between;gap:10px;border-top:1px dashed var(--line,#ccc);padding:4px 0}.spbox li span:last-child{color:var(--muted);text-align:right}
+.spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spdlg .spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spdlg .spbox li{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;border:0;border-top:1px dashed #bbb;border-radius:0;background:none;padding:4px 0;min-height:0;box-shadow:none}.spdlg .spbox li span:last-child{color:var(--muted);margin-left:auto;font-size:13px}
 .spsc{display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px}.spsc .r{color:#d1283a}.spsc .w{color:#2357ff}
-.spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.spm li{border:2px solid var(--ink);border-radius:8px;padding:8px 10px;background:var(--paper)}.spm li>small{color:var(--muted)}
-.spvs{font-weight:700;margin-top:2px}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spvs .r{color:#d1283a}.spvs .w{color:#2357ff}.spres{font-size:13px;margin-top:2px}.spm .trow{margin-top:6px}
+.spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.spm li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--paper)}.spm li>small{grid-column:1/-1;color:var(--muted)}.spm li>.trow{grid-column:2;grid-row:2/span 2;margin:0;display:flex;flex-direction:column;gap:4px}
+.spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spvs .r{color:#d1283a}.spvs .w{color:#2357ff}.spres{font-size:13px;grid-column:1}
 .spnext{margin-top:10px;font-size:13px;color:var(--muted)}
 </style>""")
 rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
@@ -3235,7 +3236,7 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
   else { const f=x.m.find(m=>m.r==='決勝'); if(f&&f.d<t&&f.w){ const ch=spNm(f,f.w), op=spNm(f,f.w==='a'?'b':'a'); head='<div class="spbox">🏆 優勝：<b>'+ch+'</b><br>決勝　'+op+'に'+esc(f.lab)+'</div>'; } }
   if(x.cmp&&t>=(x.cmpFrom||'2026-12-01')){ const c=x.cmp; head+='<div class="spbox">📢 '+esc(c.head)+'：<b>'+esc(c.main)+'</b><ul>'+c.rows.map(r=>'<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>').join('')+'</ul>'+(c.foot?'<p class="fsub">'+esc(c.foot)+'</p>':'')+'</div>'; }
   const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
-  const list=M.length?groups.map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.map(row).join('')+'</ol>').join(''):'<p class="fsub">'+spMD(x.start)+'に開幕します</p>';
+  const list=M.length?groups.reverse().map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.slice().reverse().map(row).join('')+'</ol>').join(''):'<p class="fsub">'+spMD(x.start)+'に開幕します</p>';
   dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
     +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>').join('')+'</div>':'')
     +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'
