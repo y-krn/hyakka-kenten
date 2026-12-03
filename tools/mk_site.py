@@ -3196,6 +3196,56 @@ repall("""seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }""", """
 #   よく読まれている記事どうしの2万試合で、1試合で見かける割合を数え、2%以上＝ふつう・0.2%以上＝めずらしい・それ未満＝激レアにした（data/movedex.json）
 #   取った称号は記録に残っているので、付け直しで消えない
 repall("fetch('data/movedex.json?v=2')", "fetch('data/movedex.json?v=3')")
+# ---- 164. 特集：𝕏で1日1試合ずつ投稿する企画（流行語・M-1・紅白など）の試合と結果を一覧で見るページ（2026-12-04）
+#   試合の日程と結果は data/sp.json（Git の手で直す表）。ページでは計算し直さない（あとで試合の計算を変えても、載せた結果は変わらない）
+#   ネタばれしないよう、投稿日を過ぎた試合だけ載せる。その日の試合は結果を隠し、「結果を見る」で出す
+#   入口：トップの一番上の1行（開催中・開幕前・終わったばかりの特集があるときだけ）と、?sp=<特集の名前>
+rep('  <section id="today" class="card tdload">', '  <p class="spbar" id="spbar" hidden></p>\n  <section id="today" class="card tdload">')
+repall("</style>", r""".spbar{margin:0 0 10px;font-size:14px}.spbar a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}.spbar small{margin-left:6px;color:var(--muted);font-weight:400}
+.spdlg .fsub{margin:4px 0 0}.spdlg h3.sph{margin:14px 0 0;font-size:18px}
+.spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spbox li{display:flex;justify-content:space-between;gap:10px;border-top:1px dashed var(--line,#ccc);padding:4px 0}.spbox li span:last-child{color:var(--muted);text-align:right}
+.spsc{display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px}.spsc .r{color:#d1283a}.spsc .w{color:#2357ff}
+.spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}.spm li{border:2px solid var(--ink);border-radius:8px;padding:8px 10px;background:var(--paper)}.spm li>small{color:var(--muted)}
+.spvs{font-weight:700;margin-top:2px}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spvs .r{color:#d1283a}.spvs .w{color:#2357ff}.spres{font-size:13px;margin-top:2px}.spm .trow{margin-top:6px}
+.spnext{margin-top:10px;font-size:13px;color:var(--muted)}
+</style>""")
+rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
+let SPP=null;
+const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
+const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
+const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');
+const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';
+async function spInit(){ const o=await spLoad(), t=jstDay(), L=o.list||[], b=$('#spbar'); if(!b) return;
+  const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);
+  const top=live[0]||pre[0]||done[0];
+  if(top){ const lab=live.length?live.map(x=>esc(x.title)).join('・')+'<small>開催中</small>':pre.length?esc(pre[0].title)+'<small>'+spMD(pre[0].start)+'開幕</small>':esc(done[0].title)+'<small>結果</small>';
+    b.innerHTML='特集：<a href="?sp='+encodeURIComponent(top.id)+'" id="spopen">'+lab+'</a>'; b.hidden=false; $('#spopen').onclick=e=>{ e.preventDefault(); spOpen(top.id); }; }
+  const q=new URLSearchParams(location.search).get('sp'); if(q&&L.some(x=>x.id===q)) spOpen(q); }
+async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L.find(y=>y.id===id)||L[0]; if(!x) return;
+  let dl=$('#spdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='spdlg'; dl.className='dexdlg spdlg'; dl.setAttribute('aria-label','特集'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const M=x.m.filter(m=>m.d<=t), next=x.m.find(m=>m.d>t), kh=x.kind==='kh';
+  const res=m=>(m.w?(m.w==='a'?spNm(m,'a'):spNm(m,'b'))+'の勝ち':'引き分け')+'（'+esc(m.lab)+'）';
+  const row=m=>{ const hide=m.d===t, side=s=>kh&&!m.ex?(s==='a'?'r':'w'):'';
+    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'紅 ':'白 '):'')+spNm(m,s)+'</span>';
+    return '<li><small>'+spMD(m.d)+'　'+esc(m.r)+(hide?'　きょうの試合':'')+'</small><div class="spvs">'+nm('a')+' vs '+nm('b')+'</div>'
+      +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
+  let head='';
+  if(kh){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
+    head='<div class="spsc"><span class="r">紅組 <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> 白組</span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }
+  else { const f=x.m.find(m=>m.r==='決勝'); if(f&&f.d<t&&f.w){ const ch=spNm(f,f.w), op=spNm(f,f.w==='a'?'b':'a'); head='<div class="spbox">🏆 優勝：<b>'+ch+'</b><br>決勝　'+op+'に'+esc(f.lab)+'</div>'; } }
+  if(x.cmp&&t>=(x.cmpFrom||'2026-12-01')){ const c=x.cmp; head+='<div class="spbox">📢 '+esc(c.head)+'：<b>'+esc(c.main)+'</b><ul>'+c.rows.map(r=>'<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>').join('')+'</ul>'+(c.foot?'<p class="fsub">'+esc(c.foot)+'</p>':'')+'</div>'; }
+  const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
+  const list=M.length?groups.map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.map(row).join('')+'</ol>').join(''):'<p class="fsub">'+spMD(x.start)+'に開幕します</p>';
+  dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
+    +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>').join('')+'</div>':'')
+    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'
+    +(next?'<p class="spnext">次の試合：'+spMD(next.d)+'（'+esc(x.tag)+' で毎日1試合）</p>':'');
+  dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
+  dl.querySelectorAll('.spshow').forEach(b=>b.onclick=()=>{ const li=b.closest('li'); li.querySelector('.spres').hidden=false; const m=M.find(y=>y.d===t);   /* 1つの特集で、1日の試合は1つ */ li.querySelectorAll('.spvs span').forEach((s,k)=>{ if(m&&m.w===(k?'b':'a')) s.classList.add('win'); }); b.remove(); });
+  $('#spclose').onclick=()=>dl.close(); if(!dl.open){ dl.showModal(); } dl.scrollTop=0; }
+setTimeout(spInit,0);
+
+/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
