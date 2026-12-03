@@ -187,7 +187,8 @@ jobs:
           done
       - name: 付随データを作る
         run: |
-          python3 tools/norand.py data
+          mkdir -p /tmp/red && gh release download "${{ inputs.tag }}" -p 'red-*.tsv.zst' -D /tmp/red   # 転送ページもランダムに出さない
+          RED=/tmp/red python3 tools/norand.py data
           python3 - <<'PY'
           # おまかせ用の人気記事から、ランダムに出さない記事（性的な内容など）と扱わない記事を除く
           import json

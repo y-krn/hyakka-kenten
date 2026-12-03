@@ -1,6 +1,7 @@
 # ランダム（初期表示・ランダムボタン・おまかせ）に出さない記事を選ぶ。今日の一戦・百科ダンジョンの扉の候補からも外れる。
 #   対戦から外すわけではなく、自分で名前を入れれば選べる。
 #   ・性的な内容の記事
+#   ・転送ページ（Wikidata が記事ではなく転送ページにつながっているもの。RED を渡したとき）
 # あわせて、長くなった記事から切り出された一部（「浜崎あゆみのディスコグラフィ」「らき☆すたの登場人物」など）と一覧の記事（「〜一覧」・年表）を
 #   data/exclude.json に書き出し、対戦そのものから外す（収録していない扱い。名前を入れても選べない）。exclude.json に手で足した記事はそのまま残す
 #   性的指向・LGBT・医学一般は対象にしない。言葉の一部だけが一致する誤検出（サセックス、ピエロ、官能基 など）は避ける。
@@ -45,6 +46,20 @@ for f in files:
         sig = {m for m in meta if META.search(m) and not IGNORE.search(m)}
         # 人物は、手がかりが2つ以上あるときだけ（過去に一度だけ関わった俳優などを外さないため）
         if TITLE.search(t) or len(sig) >= (2 if r.get('p') else 1): out.append(t)
+# 転送ページ：Wikidata の項目が、記事ではなく転送ページ（一覧の中の項目など）につながっているもの。例：アブリボン → ポケモンの一覧 (722-809)
+#   題材としては成り立つものが多いので対戦からは外さず、ランダムに出さない（今日の一戦の片方は全記事からくじで選ぶので、ここで外す）。2026-12-04
+#   RED に正本の転送の表（red-*.tsv.zst。1列目が転送ページの名前）の置き場所を渡したときだけ
+RED = os.environ.get('RED'); nred = 0
+if RED:
+    import subprocess
+    R = set()
+    for f in sorted(glob.glob(os.path.join(RED, 'red-*.tsv.zst'))):
+        for l in subprocess.run(['zstd', '-dc', f], capture_output=True, check=True).stdout.decode('utf-8').splitlines():
+            R.add(l.split('\t', 1)[0])
+    have = set(out)
+    for t in sorted(ALLT & R):
+        if t not in have and t not in ALLOW: out.append(t); nred += 1
+    print('転送の表', len(R), '件。そのうち記事データにある転送ページをランダムに出さない', nred)
 out.sort()
 json.dump(out, open(os.path.join(D, 'norand.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print('ランダムに出さない記事', len(out))
