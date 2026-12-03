@@ -3166,6 +3166,14 @@ repall("""  $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }
 /* 1つ前の記事に戻る（1リンク使う） */
 function dg2Back(){ if(!DG2||!DG2.trail.length) return; const p=DG2.trail.pop(); DG2.path.push({t:F[p][1],ev:'back'}); DG2.pos=p; dg2Save(''); dg2Floor(); }""")
 repall("DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }", "DG2.trail.push(DG2.pos); DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }")
+# ---- 161. 百科ダンジョン：途中の「相棒にする」をやめる（2026-12-03）
+#   相棒は目的地に着いたときに、通ってきた記事から選ぶようになった（157）ので、途中で決める意味がなくなった
+#   扉の下は「1つ戻る」だけにし、上の「相棒：」の行と、到着の場面の「（いまの相棒）」も出さない
+repall("""</b>　${dgClue(DG2.pos)}</div><div>相棒：<b>${esc(F[DG2.me][0])}</b></div><div class="dgpath">""", """</b>　${dgClue(DG2.pos)}</div><div class="dgpath">""")
+repall("""  const canTake=DG2.pos!==DG2.me;\n""", "")
+repall("""${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;""", """${backB}</div>`;""")
+repall("""  if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };\n""", "")
+repall("""</b>${i===DG2.me?'（いまの相棒）':''}</span></button>`""", """</b></span></button>`""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")

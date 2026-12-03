@@ -2333,7 +2333,7 @@ async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=
   return out.sort((a,b)=>hash('dg2-door/'+DG2.day+'/'+F[a][1])-hash('dg2-door/'+DG2.day+'/'+F[b][1])); }
 /* 決戦の下馬評（試合前の見込み。番狂わせはありうる）：優勢／互角／劣勢 */
 const dg2Odds=i=>{ try{ const b=analyze(i,DG2.gi).baseW; return b===i?'優勢':b===null||b===undefined?'互角':'劣勢'; }catch(_){ return ''; } };
-const dg2Head=()=>`<div class="dgfl">${dg2Hops(DG2.path)}／${DG2_MAX}リンク</div><div>目的地：<b>${esc(F[DG2.gi][0])}</b>　${dgClue(DG2.gi)}</div><div>いまいる記事：<b>${esc(F[DG2.pos][0])}</b>　${dgClue(DG2.pos)}</div><div>相棒：<b>${esc(F[DG2.me][0])}</b></div><div class="dgpath">${dg2Path(DG2.path)}</div>`;
+const dg2Head=()=>`<div class="dgfl">${dg2Hops(DG2.path)}／${DG2_MAX}リンク</div><div>目的地：<b>${esc(F[DG2.gi][0])}</b>　${dgClue(DG2.gi)}</div><div>いまいる記事：<b>${esc(F[DG2.pos][0])}</b>　${dgClue(DG2.pos)}</div><div class="dgpath">${dg2Path(DG2.path)}</div>`;
 async function dg2Start(i0,walk,near){ const wid=await Promise.all(walk.map(t=>tid(t))); DG2={day:jstDay(),s:F[i0][1],goal:walk[walk.length-1],gi:TIX[walk[walk.length-1]],gid:wid[wid.length-1],walk,wid,near,pos:i0,me:i0,path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }
 async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgst">扉を探しています…</div>`;
   if(dg2Hops(DG2.path)>=DG2_MAX){ dg2End('over'); return; }
@@ -2342,10 +2342,8 @@ async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgs
   const canBack=DG2.trail.length>0, backB=canBack?`<button type="button" class="btn small" id="dgback">1つ戻る（${esc(F[DG2.trail[DG2.trail.length-1]][0])}・1リンク使う）</button>`:'';
   if(!doors.length){ if(!canBack){ dg2End('quit','🧱 この先に扉がない'); return; }
     box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgres">🧱 この先に扉がない</div><div class="trow">${backB}</div>`; $('#dgback').onclick=dg2Back; return; }
-  const canTake=DG2.pos!==DG2.me;
-  box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgq">どの扉に進む？</div><div class="dgdoors">${doors.map((d,k)=>`<button type="button" class="btn dgd" data-k="${k}"><span>${F[d][1]===DG2.goal?'🏆':'🚪'} <b>${esc(F[d][0])}</b><br>${dgClue(d)}</span></button>`).join('')}</div><div class="trow">${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;
+  box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgq">どの扉に進む？</div><div class="dgdoors">${doors.map((d,k)=>`<button type="button" class="btn dgd" data-k="${k}"><span>${F[d][1]===DG2.goal?'🏆':'🚪'} <b>${esc(F[d][0])}</b><br>${dgClue(d)}</span></button>`).join('')}</div><div class="trow">${backB}</div>`;
   box.querySelectorAll('.dgd').forEach(b=>b.onclick=()=>dg2Go(doors[+b.dataset.k]));
-  if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };
   if($('#dgback')) $('#dgback').onclick=dg2Back; }
 /* 1つ前の記事に戻る（1リンク使う） */
 function dg2Back(){ if(!DG2||!DG2.trail.length) return; const p=DG2.trail.pop(); DG2.path.push({t:F[p][1],ev:'back'}); DG2.pos=p; dg2Save(''); dg2Floor(); }
@@ -2358,7 +2356,7 @@ async function dg2Arrive(g){ dg2Save(''); const box=$('#dgbox'), n=dg2Hops(DG2.p
   const names=[...new Set(DG2.path.filter(p=>p.ev!=='goal').map(p=>p.t))], ids=[];
   for(const t of names){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)&&!ids.includes(i)) ids.push(i); }
   if(!ids.includes(DG2.me)) ids.unshift(DG2.me);
-  box.innerHTML=`<div class="dgarr"><div class="dgtro" aria-hidden="true">🏆</div><div class="dgfl">到着！</div><div class="dgq">${esc(F[g][0])}</div><div class="dgst">${n<=best?'<b>最短ルート！</b> ':''}${n}リンクで到着${n>best?`（最短は${best}リンク）`:''}</div></div><div class="dgpath">${dg2Path(DG2.path)}</div><div class="dgq">決戦の相棒を選ぶ</div><div class="dgdoors">${ids.map(i=>`<button type="button" class="btn dgd dgme" data-i="${i}"><span><b>${esc(F[i][0])}</b>${i===DG2.me?'（いまの相棒）':''}</span></button>`).join('')}</div>`;
+  box.innerHTML=`<div class="dgarr"><div class="dgtro" aria-hidden="true">🏆</div><div class="dgfl">到着！</div><div class="dgq">${esc(F[g][0])}</div><div class="dgst">${n<=best?'<b>最短ルート！</b> ':''}${n}リンクで到着${n>best?`（最短は${best}リンク）`:''}</div></div><div class="dgpath">${dg2Path(DG2.path)}</div><div class="dgq">決戦の相棒を選ぶ</div><div class="dgdoors">${ids.map(i=>`<button type="button" class="btn dgd dgme" data-i="${i}"><span><b>${esc(F[i][0])}</b></span></button>`).join('')}</div>`;
   box.querySelectorAll('.dgme').forEach(b=>b.onclick=()=>{ DG2.me=+b.dataset.i; dg2Final(g); });
   try{ box.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){} }
 function dg2Final(g){ dgPlay(); const me=DG2.me, an=analyze(me,g), r=an.r, w=r.w; const how=r.how||(r.kind==='KO'?r.tick+'カウントでKO':r.kind==='判定'?'判定':r.kind||''); const dm=(an.dec||[]).find(x=>x.who===w&&x.move); const key=dm?`。決め手は【${esc(dm.move)}】`:'';
