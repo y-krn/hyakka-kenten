@@ -2335,9 +2335,10 @@ async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=
 const dg2Odds=i=>{ try{ const b=analyze(i,DG2.gi).baseW; return b===i?'優勢':b===null||b===undefined?'互角':'劣勢'; }catch(_){ return ''; } };
 const dg2Head=()=>`<div class="dgfl">${dg2Hops(DG2.path)}／${DG2_MAX}リンク</div><div>目的地：<b>${esc(F[DG2.gi][0])}</b>　${dgClue(DG2.gi)}</div><div>いまいる記事：<b>${esc(F[DG2.pos][0])}</b>　${dgClue(DG2.pos)}</div><div class="dgpath">${dg2Path(DG2.path)}</div>`;
 async function dg2Start(i0,walk,near,o){ const wid=await Promise.all(walk.map(t=>tid(t))); DG2={day:jstDay(),s:F[i0][1],goal:walk[walk.length-1],gi:TIX[walk[walk.length-1]],gid:wid[wid.length-1],walk,wid,near,pos:i0,me:i0,path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]};
-  if(o){ for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0){ DG2=null; return false; }   /* 保存した道のりをたどり直す */
-      if(p.ev==='back') DG2.trail.pop(); else DG2.trail.push(DG2.pos); DG2.pos=i; DG2.seen.add(p.t); }
-    DG2.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) DG2.me=me;
+  if(o){ const D=DG2; DG2=null;   /* 保存した道のりを、手元でたどり直してから置き換える（読み込みの途中で、ほかの呼び出しと混ざらないように） */
+    for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0) return false;
+      if(p.ev==='back') D.trail.pop(); else D.trail.push(D.pos); D.pos=i; D.seen.add(p.t); }
+    D.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) D.me=me; DG2=D;
     if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
   dg2Save(''); dg2Floor(); return true; }
 async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgst">扉を探しています…</div>`;

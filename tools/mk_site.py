@@ -3185,9 +3185,10 @@ repall("""  if(o&&!o.end){ o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON
     o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }""")
 repall("""async function dg2Start(i0,walk,near){""", """async function dg2Start(i0,walk,near,o){""")
 repall("""seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }""", """seen:new Set([F[i0][1]]),trail:[]};
-  if(o){ for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0){ DG2=null; return false; }   /* 保存した道のりをたどり直す */
-      if(p.ev==='back') DG2.trail.pop(); else DG2.trail.push(DG2.pos); DG2.pos=i; DG2.seen.add(p.t); }
-    DG2.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) DG2.me=me;
+  if(o){ const D=DG2; DG2=null;   /* 保存した道のりを、手元でたどり直してから置き換える（読み込みの途中で、ほかの呼び出しと混ざらないように） */
+    for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0) return false;
+      if(p.ev==='back') D.trail.pop(); else D.trail.push(D.pos); D.pos=i; D.seen.add(p.t); }
+    D.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) D.me=me; DG2=D;
     if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
   dg2Save(''); dg2Floor(); return true; }""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
