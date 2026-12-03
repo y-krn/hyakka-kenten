@@ -3205,9 +3205,10 @@ rep('  <section id="today" class="card tdload">', '  <p class="spbar" id="spbar"
 repall("</style>", r""".spbar{margin:0 0 10px;font-size:14px}.spbar a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}.spbar small{margin-left:6px;color:var(--muted);font-weight:400}
 .spdlg .fsub{margin:4px 0 0}.spdlg h3.sph{margin:14px 0 0;font-size:18px}
 .spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spdlg .spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spdlg .spbox li{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;border:0;border-top:1px dashed #bbb;border-radius:0;background:none;padding:4px 0;min-height:0;box-shadow:none}.spdlg .spbox li span:last-child{color:var(--muted);margin-left:auto;font-size:13px}
-.spsc{display:flex;justify-content:center;align-items:baseline;gap:14px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px}.spsc .r{color:#d1283a}.spsc .w{color:#2357ff}
+.spsc{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1}.spsc .r b{color:#d1283a}.spsc .w b{color:#fff;-webkit-text-stroke:2px #111;paint-order:stroke fill}
+.kb{display:inline-block;padding:0 6px;border:2px solid #111;border-radius:4px;font-size:12px;line-height:1.5;font-weight:700;vertical-align:1px;margin-right:4px}.kb.r{background:#d1283a;border-color:#d1283a;color:#fff}.kb.w{background:#fff;color:#111}
 .spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.spm li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--paper)}.spm li>small{grid-column:1/-1;color:var(--muted)}.spm li>.trow{grid-column:2;grid-row:2/span 2;margin:0;display:flex;flex-direction:column;gap:4px}
-.spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spvs .r{color:#d1283a}.spvs .w{color:#2357ff}.spres{font-size:13px;grid-column:1}
+.spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spres{font-size:13px;grid-column:1}
 .spnext{margin-top:10px;font-size:13px;color:var(--muted)}
 </style>""")
 rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
@@ -3227,12 +3228,12 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
   const M=x.m.filter(m=>m.d<=t), next=x.m.find(m=>m.d>t), kh=x.kind==='kh';
   const res=m=>(m.w?(m.w==='a'?spNm(m,'a'):spNm(m,'b'))+'の勝ち':'引き分け')+'（'+esc(m.lab)+'）';
   const row=m=>{ const hide=m.d===t, side=s=>kh&&!m.ex?(s==='a'?'r':'w'):'';
-    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'紅 ':'白 '):'')+spNm(m,s)+'</span>';
+    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'<span class="kb r">紅</span>':'<span class="kb w">白</span>'):'')+spNm(m,s)+'</span>';
     return '<li><small>'+spMD(m.d)+'　'+esc(m.r)+(hide?'　きょうの試合':'')+'</small><div class="spvs">'+nm('a')+' vs '+nm('b')+'</div>'
       +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
   let head='';
-  if(kh){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
-    head='<div class="spsc"><span class="r">紅組 <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> 白組</span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }
+  if(kh&&M.length){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
+    head='<div class="spsc"><span class="r"><span class="kb r">紅組</span> <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> <span class="kb w">白組</span></span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }
   else { const f=x.m.find(m=>m.r==='決勝'); if(f&&f.d<t&&f.w){ const ch=spNm(f,f.w), op=spNm(f,f.w==='a'?'b':'a'); head='<div class="spbox">🏆 優勝：<b>'+ch+'</b><br>決勝　'+op+'に'+esc(f.lab)+'</div>'; } }
   if(x.cmp&&t>=(x.cmpFrom||'2026-12-01')){ const c=x.cmp; head+='<div class="spbox">📢 '+esc(c.head)+'：<b>'+esc(c.main)+'</b><ul>'+c.rows.map(r=>'<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>').join('')+'</ul>'+(c.foot?'<p class="fsub">'+esc(c.foot)+'</p>':'')+'</div>'; }
   const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
