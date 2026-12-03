@@ -3148,6 +3148,24 @@ repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventL
 repall("${DG2.pos!==DG2.me?`<br><span class=\"dgc\">相棒にしたときの決戦の下馬評：${dg2Odds(DG2.pos)}</span>`:''}", "")
 repall("<b>${esc(F[DG2.me][0])}</b>　<span class=\"dgc\">決戦の下馬評：${dg2Odds(DG2.me)}</span></div>", "<b>${esc(F[DG2.me][0])}</b></div>")
 repall("${i===DG2.me?'（いまの相棒）':''}<br><span class=\"dgc\">決戦の下馬評：${dg2Odds(i)}</span></span>", "${i===DG2.me?'（いまの相棒）':''}</span>")
+# ---- 160. 百科ダンジョン：「引き返す」をやめて「1つ戻る」にする（2026-12-03）
+#   新しい版は途中で戦わないので、引き返して守るものがなく、押しても決戦なしで終わるだけだった（離れれば同じ扱いになる）
+#   代わりに、1つ前の記事に戻れるようにする。戻るのにも1リンク使う（遠回りしてでも戻るかを考える）。行き止まりでも戻れる
+#   途中でページを離れたときの終わり方（quit）は「中断」と書く
+repall("const DG2E={start:'🏁',step:'🚪',goal:'🏆'};", "const DG2E={start:'🏁',step:'🚪',goal:'🏆',back:'↩️'};")
+repall("const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal').length;", "const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal'||p.ev==='back').length;")
+repall(":`${n}リンクで引き返した`; };", ":`${n}リンクで中断`; };")
+repall("path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]])};", "path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]};")
+repall("""  if(!doors.length){ dg2End('quit','🧱 この先に扉がない'); return; }
+  const canTake=DG2.pos!==DG2.me;""", """  const canBack=DG2.trail.length>0, backB=canBack?`<button type="button" class="btn small" id="dgback">1つ戻る（${esc(F[DG2.trail[DG2.trail.length-1]][0])}・1リンク使う）</button>`:'';
+  if(!doors.length){ if(!canBack){ dg2End('quit','🧱 この先に扉がない'); return; }
+    box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgres">🧱 この先に扉がない</div><div class="trow">${backB}</div>`; $('#dgback').onclick=dg2Back; return; }
+  const canTake=DG2.pos!==DG2.me;""")
+repall("""<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}<button type="button" class="btn small" id="dgquit">引き返す</button></div>`;""", """<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;""")
+repall("""  $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }""", """  if($('#dgback')) $('#dgback').onclick=dg2Back; }
+/* 1つ前の記事に戻る（1リンク使う） */
+function dg2Back(){ if(!DG2||!DG2.trail.length) return; const p=DG2.trail.pop(); DG2.path.push({t:F[p][1],ev:'back'}); DG2.pos=p; dg2Save(''); dg2Floor(); }""")
+repall("DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }", "DG2.trail.push(DG2.pos); DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
