@@ -3248,6 +3248,33 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
 setTimeout(spInit,0);
 
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
+# ---- 165. 特集：勝ち抜き戦をトーナメント表（図）で見せる（2026-12-04）
+#   左に出場した記事、右へ線をつなぎ、勝ち上がった線を赤く太くする。図は載っている試合（投稿日を過ぎたもの）だけで組む（ネタばれしない）
+#   形は試合の表から組み立てる（ある試合の両者が、それより前の試合の勝者なら、その試合につなぐ）。1回戦の数がそろわない形（最後の1枠など）でも描ける
+repall("</style>", r""".sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
+</style>""")
+rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* 勝ち抜き戦の図。M：載せる試合、t：今日（今日の試合は勝ち負けを伏せる） */
+function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
+  const used=new Set(), seen=m=>m.d<t;
+  const node=(title,before)=>{ const m=M.filter(y=>y.d<before&&(y.a===title||y.b===title)&&!used.has(y)).sort((p,q)=>q.d<p.d?-1:1)[0];
+    if(!m) return {leaf:1,title,nm:spNm({a:title,na:(M.find(y=>y.a===title&&y.na)||{}).na||(M.find(y=>y.b===title&&y.nb)||{}).nb},'a')};
+    used.add(m); return {m,kids:[node(m.a,m.d),node(m.b,m.d)]}; };
+  const roots=[]; for(const m of M.slice().sort((p,q)=>q.d<p.d?-1:1)){ if(used.has(m)) continue; used.add(m); roots.push({m,kids:[node(m.a,m.d),node(m.b,m.d)]}); }
+  roots.reverse();
+  const depth=n=>n.leaf?0:1+Math.max(...n.kids.map(depth)), D=Math.max(...roots.map(depth));
+  const RH=22, NW=128, CW=Math.max(30,Math.min(52,Math.floor(190/D))), W=NW+D*CW+16; let row=0, out='', labs={};
+  const lay=(n,lv)=>{ if(n.leaf){ n.y=row++*RH+RH; n.x=NW; const s=n.nm.length>9?n.nm.slice(0,8)+'…':n.nm; out+='<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>'; return; }
+    n.kids.forEach(k=>lay(k,lv+1)); n.y=(n.kids[0].y+n.kids[1].y)/2; n.x=NW+(D-lv+1)*CW; labs[n.x]=n.m.r; };
+  roots.forEach(r=>{ lay(r,1); row+=.6; });
+  const draw=n=>{ if(n.leaf) return; n.kids.forEach(draw); const w=seen(n.m)?n.m.w:null;
+    n.kids.forEach((k,i)=>{ const win=w===(i?'b':'a'); out+='<path d="M'+k.x+' '+k.y+'H'+n.x+'V'+n.y+'" fill="none" stroke="'+(win?'#d1283a':'#999')+'" stroke-width="'+(win?3:1.5)+'"/>'; });
+    if(n.m.r==='決勝'&&w) out+='<path d="M'+n.x+' '+n.y+'h12" stroke="#d1283a" stroke-width="3"/>'; };
+  roots.forEach(draw);
+  const H=row*RH+8; let head=''; for(const [xx,r] of Object.entries(labs)) head+='<text x="'+xx+'" y="10" font-size="10" text-anchor="middle" fill="#777">'+esc(r.replace('準々決勝','準々').replace('準決勝','準決').replace('最後の1枠','1枠'))+'</text>';
+  return '<div class="sptree"><svg viewBox="0 0 '+W+' '+(H+6)+'" role="img" aria-label="トーナメント表">'+head+'<g transform="translate(0,6)">'+out+'</g></svg></div>'; }
+
+/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
+rep("""+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'""", """+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")

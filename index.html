@@ -565,6 +565,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.spm li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--paper)}.spm li>small{grid-column:1/-1;color:var(--muted)}.spm li>.trow{grid-column:2;grid-row:2/span 2;margin:0;display:flex;flex-direction:column;gap:4px}
 .spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spres{font-size:13px;grid-column:1}
 .spnext{margin-top:10px;font-size:13px;color:var(--muted)}
+.sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
 </style>
 </head>
 <body>
@@ -1295,12 +1296,32 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
   const list=M.length?groups.reverse().map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.slice().reverse().map(row).join('')+'</ol>').join(''):'<p class="fsub">'+spMD(x.start)+'に開幕します</p>';
   dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
     +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>').join('')+'</div>':'')
-    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'
+    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'
     +(next?'<p class="spnext">次の試合：'+spMD(next.d)+'（'+esc(x.tag)+' で毎日1試合）</p>':'');
   dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
   dl.querySelectorAll('.spshow').forEach(b=>b.onclick=()=>{ const li=b.closest('li'); li.querySelector('.spres').hidden=false; const m=M.find(y=>y.d===t);   /* 1つの特集で、1日の試合は1つ */ li.querySelectorAll('.spvs span').forEach((s,k)=>{ if(m&&m.w===(k?'b':'a')) s.classList.add('win'); }); b.remove(); });
   $('#spclose').onclick=()=>dl.close(); if(!dl.open){ dl.showModal(); } dl.scrollTop=0; }
 setTimeout(spInit,0);
+
+/* 勝ち抜き戦の図。M：載せる試合、t：今日（今日の試合は勝ち負けを伏せる） */
+function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
+  const used=new Set(), seen=m=>m.d<t;
+  const node=(title,before)=>{ const m=M.filter(y=>y.d<before&&(y.a===title||y.b===title)&&!used.has(y)).sort((p,q)=>q.d<p.d?-1:1)[0];
+    if(!m) return {leaf:1,title,nm:spNm({a:title,na:(M.find(y=>y.a===title&&y.na)||{}).na||(M.find(y=>y.b===title&&y.nb)||{}).nb},'a')};
+    used.add(m); return {m,kids:[node(m.a,m.d),node(m.b,m.d)]}; };
+  const roots=[]; for(const m of M.slice().sort((p,q)=>q.d<p.d?-1:1)){ if(used.has(m)) continue; used.add(m); roots.push({m,kids:[node(m.a,m.d),node(m.b,m.d)]}); }
+  roots.reverse();
+  const depth=n=>n.leaf?0:1+Math.max(...n.kids.map(depth)), D=Math.max(...roots.map(depth));
+  const RH=22, NW=128, CW=Math.max(30,Math.min(52,Math.floor(190/D))), W=NW+D*CW+16; let row=0, out='', labs={};
+  const lay=(n,lv)=>{ if(n.leaf){ n.y=row++*RH+RH; n.x=NW; const s=n.nm.length>9?n.nm.slice(0,8)+'…':n.nm; out+='<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>'; return; }
+    n.kids.forEach(k=>lay(k,lv+1)); n.y=(n.kids[0].y+n.kids[1].y)/2; n.x=NW+(D-lv+1)*CW; labs[n.x]=n.m.r; };
+  roots.forEach(r=>{ lay(r,1); row+=.6; });
+  const draw=n=>{ if(n.leaf) return; n.kids.forEach(draw); const w=seen(n.m)?n.m.w:null;
+    n.kids.forEach((k,i)=>{ const win=w===(i?'b':'a'); out+='<path d="M'+k.x+' '+k.y+'H'+n.x+'V'+n.y+'" fill="none" stroke="'+(win?'#d1283a':'#999')+'" stroke-width="'+(win?3:1.5)+'"/>'; });
+    if(n.m.r==='決勝'&&w) out+='<path d="M'+n.x+' '+n.y+'h12" stroke="#d1283a" stroke-width="3"/>'; };
+  roots.forEach(draw);
+  const H=row*RH+8; let head=''; for(const [xx,r] of Object.entries(labs)) head+='<text x="'+xx+'" y="10" font-size="10" text-anchor="middle" fill="#777">'+esc(r.replace('準々決勝','準々').replace('準決勝','準決').replace('最後の1枠','1枠'))+'</text>';
+  return '<div class="sptree"><svg viewBox="0 0 '+W+' '+(H+6)+'" role="img" aria-label="トーナメント表">'+head+'<g transform="translate(0,6)">'+out+'</g></svg></div>'; }
 
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */
 const HOLD={};            // 事件の疑いがあり、確認するまで対戦させない記事 {index: 理由}
