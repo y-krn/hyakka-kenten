@@ -2334,7 +2334,12 @@ async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=
 /* 決戦の下馬評（試合前の見込み。番狂わせはありうる）：優勢／互角／劣勢 */
 const dg2Odds=i=>{ try{ const b=analyze(i,DG2.gi).baseW; return b===i?'優勢':b===null||b===undefined?'互角':'劣勢'; }catch(_){ return ''; } };
 const dg2Head=()=>`<div class="dgfl">${dg2Hops(DG2.path)}／${DG2_MAX}リンク</div><div>目的地：<b>${esc(F[DG2.gi][0])}</b>　${dgClue(DG2.gi)}</div><div>いまいる記事：<b>${esc(F[DG2.pos][0])}</b>　${dgClue(DG2.pos)}</div><div class="dgpath">${dg2Path(DG2.path)}</div>`;
-async function dg2Start(i0,walk,near){ const wid=await Promise.all(walk.map(t=>tid(t))); DG2={day:jstDay(),s:F[i0][1],goal:walk[walk.length-1],gi:TIX[walk[walk.length-1]],gid:wid[wid.length-1],walk,wid,near,pos:i0,me:i0,path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }
+async function dg2Start(i0,walk,near,o){ const wid=await Promise.all(walk.map(t=>tid(t))); DG2={day:jstDay(),s:F[i0][1],goal:walk[walk.length-1],gi:TIX[walk[walk.length-1]],gid:wid[wid.length-1],walk,wid,near,pos:i0,me:i0,path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]};
+  if(o){ for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0){ DG2=null; return false; }   /* 保存した道のりをたどり直す */
+      if(p.ev==='back') DG2.trail.pop(); else DG2.trail.push(DG2.pos); DG2.pos=i; DG2.seen.add(p.t); }
+    DG2.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) DG2.me=me;
+    if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
+  dg2Save(''); dg2Floor(); return true; }
 async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgst">扉を探しています…</div>`;
   if(dg2Hops(DG2.path)>=DG2_MAX){ dg2End('over'); return; }
   let doors; try{ doors=await dg2Doors(); }catch(_){ doors=null; } if(!DG2) return;
@@ -2372,7 +2377,10 @@ function dg2End(end,msg,pair){ dg2Save(end); const o=dg2Rec()||{day:DG2.day,s:DG
 async function dgInit0(){ const box=$('#dgbox'); if(!box) return; return dg2Init(); }
 async function dg2Init(){ const box=$('#dgbox'); if(!POPULAR.length){ box.textContent='今日のお題を用意できませんでした。'; return; } const day=jstDay();
   const o=dg2Rec(); if(o&&o.end){ box.innerHTML=`<div class="dgfl">今日は ${esc(dg2Line(o))}</div><div class="dgst">${esc(o.s)} から ${esc(o.goal)} へ</div><div class="dgpath">${dg2Path(o.path)}</div><button type="button" class="btn big dgin" id="dgcopy">${dgShareLab()}</button><div class="dgst">次のお題は明日</div>`; $('#dgcopy').onclick=()=>dgCopy(dg2Share(o)); return; }
-  if(o&&!o.end){ o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }   /* 途中で離れたら、そこまでで引き返した扱い */
+  if(o&&!o.end){ box.innerHTML='<div class="dgst">続きを用意しています…</div>';   /* 途中で離れていたら、続きから */
+    const pz=await dg2Puzzle(day).catch(()=>null);
+    if(pz&&F[pz.i0][1]===o.s&&pz.walk[pz.walk.length-1]===o.goal&&Array.isArray(o.path)&&o.path.length&&o.path[0].t===o.s&&await dg2Start(pz.i0,pz.walk,new Set(),o).catch(()=>false)) return;
+    o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }
   box.innerHTML='<div class="dgst">今日のお題を用意しています…</div>';
   const pz=await dg2Puzzle(day).catch(()=>null); const t0=pz?pz.i0:-1, gi=pz?pz.gi:-1, walk=pz?pz.walk:null;
   if(gi<0){ box.innerHTML='<div class="dgst">今日のお題を用意できませんでした。少しあとで開き直してください。</div>'; return; }

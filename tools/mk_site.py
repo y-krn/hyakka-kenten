@@ -3174,6 +3174,22 @@ repall("""  const canTake=DG2.pos!==DG2.me;\n""", "")
 repall("""${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;""", """${backB}</div>`;""")
 repall("""  if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };\n""", "")
 repall("""</b>${i===DG2.me?'（いまの相棒）':''}</span></button>`""", """</b></span></button>`""")
+# ---- 162. 百科ダンジョン：途中で読み込み直しても、続きから遊べるようにする（2026-12-03）
+#   これまでは途中で離れる・読み込み直すと「中断」で終わっていた。途中の道のり（hk-dg2 の path）は保存しているので、
+#   開き直したら同じお題を出し直し、道のりをたどり直して（戻る・相棒・見た扉も）その場所から続ける。目的地に着いて相棒を選ぶ前なら、到着の場面から
+#   お題が変わっていた（配布データが替わったなど）・記事が読めないときだけ、これまでどおり「中断」で終わる
+repall("""  if(o&&!o.end){ o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }   /* 途中で離れたら、そこまでで引き返した扱い */""",
+"""  if(o&&!o.end){ box.innerHTML='<div class="dgst">続きを用意しています…</div>';   /* 途中で離れていたら、続きから */
+    const pz=await dg2Puzzle(day).catch(()=>null);
+    if(pz&&F[pz.i0][1]===o.s&&pz.walk[pz.walk.length-1]===o.goal&&Array.isArray(o.path)&&o.path.length&&o.path[0].t===o.s&&await dg2Start(pz.i0,pz.walk,new Set(),o).catch(()=>false)) return;
+    o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }""")
+repall("""async function dg2Start(i0,walk,near){""", """async function dg2Start(i0,walk,near,o){""")
+repall("""seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }""", """seen:new Set([F[i0][1]]),trail:[]};
+  if(o){ for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0){ DG2=null; return false; }   /* 保存した道のりをたどり直す */
+      if(p.ev==='back') DG2.trail.pop(); else DG2.trail.push(DG2.pos); DG2.pos=i; DG2.seen.add(p.t); }
+    DG2.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) DG2.me=me;
+    if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
+  dg2Save(''); dg2Floor(); return true; }""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
