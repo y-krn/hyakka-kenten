@@ -3191,6 +3191,11 @@ repall("""seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }""", """
     D.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) D.me=me; DG2=D;
     if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
   dg2Save(''); dg2Floor(); return true; }""")
+# ---- 163. 技図鑑：出やすさの区分を、実際の試合で数え直した値に付け直す（2026-12-03）
+#   技の種類を付け直したあと区分がずれ、「めずらしい」なのに半分の試合で出る技（作品ラッシュ）などがあった
+#   よく読まれている記事どうしの2万試合で、1試合で見かける割合を数え、2%以上＝ふつう・0.2%以上＝めずらしい・それ未満＝激レアにした（data/movedex.json）
+#   取った称号は記録に残っているので、付け直しで消えない
+repall("fetch('data/movedex.json?v=2')", "fetch('data/movedex.json?v=3')")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
