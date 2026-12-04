@@ -3275,6 +3275,16 @@ function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
 
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
 rep("""+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'""", """+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'""")
+# ---- 166. 特集：記事の名前からWikipediaの記事を開けるようにする（2026-12-04）
+#   試合の一覧の名前と、トーナメント表の左の名前をリンクにする（新しいタブで開く）。勝った側の太い下線はそのまま
+repall("</style>", r""".spvs a{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
+</style>""")
+rep("""+spNm(m,s)+'</span>';""", """+spA(m[s],spNm(m,s))+'</span>';""")
+rep("const spState=(x,t)=>", """const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
+const spState=(x,t)=>""")
+rep("""out+='<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>';""", """out+=spA(n.title,'<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>');""")
+#   「結果を見る」で勝った側に下線を付けるとき、紅白の札（.kb）を数えに入れない
+rep("li.querySelectorAll('.spvs span').forEach(", "li.querySelectorAll('.spvs>span').forEach(")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
