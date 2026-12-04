@@ -548,6 +548,17 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .thback{margin:10px 0 4px;padding:8px 12px;border-left:4px solid var(--ink);background:var(--paper);font-size:14px}
 .thback p{margin:0 0 4px}.thback .btn{margin-top:4px}
 .tddays{font-size:13px;margin-top:6px}
+.spbar{margin:0 0 10px;font-size:14px}.spbar a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}.spbar small{margin-left:6px;color:var(--muted);font-weight:400}
+.spdlg .fsub{margin:4px 0 0}.spdlg h3.sph{margin:14px 0 0;font-size:18px}
+.spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spdlg .spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spdlg .spbox li{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;border:0;border-top:1px dashed #bbb;border-radius:0;background:none;padding:4px 0;min-height:0;box-shadow:none}.spdlg .spbox li span:last-child{color:var(--muted);margin-left:auto;font-size:13px}
+.spsc{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1}.spsc .r b{color:#d1283a}.spsc .w b{color:#fff;-webkit-text-stroke:2px #111;paint-order:stroke fill}
+.kb{display:inline-block;padding:0 6px;border:2px solid #111;border-radius:4px;font-size:12px;line-height:1.5;font-weight:700;vertical-align:1px;margin-right:4px}.kb.r{background:#d1283a;border-color:#d1283a;color:#fff}.kb.w{background:#fff;color:#111}
+.spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.spm li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--paper)}.spm li>small{grid-column:1/-1;color:var(--muted)}.spm li>.trow{grid-column:2;grid-row:2/span 2;margin:0;display:flex;flex-direction:column;gap:4px}
+.spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spres{font-size:13px;grid-column:1}
+.spnext{margin-top:10px;font-size:13px;color:var(--muted)}
+.sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
+.spm li>.reads{grid-column:1/-1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.reads a{white-space:nowrap}
+.spdlg .dexf small{margin-left:6px;font-weight:400;opacity:.75}.spst{margin:4px 0 0;font-size:13px;color:var(--muted)}.spst b{color:var(--ink);margin-right:8px}
 </style>
 </head>
 <body>
@@ -559,6 +570,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
     <p class="sub">Wikipediaの記事が、事実だけで殴り合う。</p>
   </header>
 
+  <p class="spbar" id="spbar" hidden></p>
   <section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>
 
 
@@ -1248,6 +1260,76 @@ function dexOpen(){ dexCat().then(c=>{ const d=dexGet(); let dl=$('#dexdlg'); if
     dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>{ F[b.dataset.g]=b.dataset.v; try{ localStorage.setItem('hk-dexf',JSON.stringify(F)); }catch(_){} dexOpen(); });
     $('#dexclose').onclick=()=>dl.close(); if(!dl.open){ dl.showModal(); dl.scrollTop=0; } }); }
 
+/* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
+let SPP=null;
+const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
+const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
+const spMD=d=>d.replace(/-0?/g,'/');
+const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
+const spWhen=(x,t)=>({pre:'開催前',live:'開催中',done:'終了'})[spState(x,t)];
+const spState=(x,t)=>t<x.start?'pre':t>x.end&&(x.kind!=='ko'||x.m.some(m=>m.r==='決勝'))?'done':'live';
+async function spInit(){ const o=await spLoad(), t=jstDay(), L=o.list||[], b=$('#spbar'); if(!b) return;
+  const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);
+  const top=live[0]||pre[0]||done[0];
+  if(top){ const S=live.length?live:[top];   /* 開催中が2つ以上なら、名前ごとに別のリンク（1つのリンクに行き先を2つ入れない） */
+    b.innerHTML='特集：'+S.map(x=>'<a href="?sp='+encodeURIComponent(x.id)+'" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a>').join('・')+'<small>'+spWhen(top,t)+(live.length?'':'　'+spMD(top.start)+'〜'+spMD(top.end))+'</small>';
+    b.hidden=false; b.querySelectorAll('a').forEach(a=>a.onclick=e=>{ e.preventDefault(); spOpen(a.dataset.id); }); }
+  const q=new URLSearchParams(location.search).get('sp'); if(q&&L.some(x=>x.id===q)) spOpen(q); }
+async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L.find(y=>y.id===id)||L[0]; if(!x) return;
+  let dl=$('#spdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='spdlg'; dl.className='dexdlg spdlg'; dl.setAttribute('aria-label','特集'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const M=x.m.filter(m=>m.d<=t), next=x.m.find(m=>m.d>t), kh=x.kind==='kh';
+  const res=m=>(m.w?(m.w==='a'?spNm(m,'a'):spNm(m,'b'))+'の勝ち':'引き分け')+'（'+esc(m.lab)+'）';
+  const row=m=>{ const hide=m.d===t, side=s=>kh&&!m.ex?(s==='a'?'r':'w'):'';
+    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'<span class="kb r">紅</span>':'<span class="kb w">白</span>'):'')+spNm(m,s)+'</span>';
+    return '<li><small>'+spMD(m.d)+(kh?'　'+esc(m.r):'')+(hide?'　きょうの試合':'')+'</small><div class="spvs">'+nm('a')+' vs '+nm('b')+'</div>'
+      +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="reads"><span>記事を読む</span>'+spA(m.a,spNm(m,'a')+' ↗')+spA(m.b,spNm(m,'b')+' ↗')+'</div><div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
+  let head='';
+  if(kh&&M.length){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
+    head='<div class="spsc"><span class="r"><span class="kb r">紅組</span> <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> <span class="kb w">白組</span></span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }
+  else { const f=x.m.find(m=>m.r==='決勝'); if(f&&f.d<t&&f.w){ const ch=spNm(f,f.w), op=spNm(f,f.w==='a'?'b':'a'); head='<div class="spbox">🏆 優勝：<b>'+ch+'</b><br>決勝　'+op+'に'+esc(f.lab)+'</div>'; } }
+  if(x.cmp&&t>=(x.cmpFrom||'2026-12-01')){ const c=x.cmp; head+='<div class="spbox">📢 '+esc(c.head)+'：<b>'+esc(c.main)+'</b><ul>'+c.rows.map(r=>'<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>').join('')+'</ul>'+(c.foot?'<p class="fsub">'+esc(c.foot)+'</p>':'')+'</div>'; }
+  const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
+  const list=M.length?groups.reverse().map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.slice().reverse().map(row).join('')+'</ol>').join(''):'';
+  dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
+    +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'<small>'+spWhen(y,t)+'</small></button>').join('')+'</div>':'')
+    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="spst"><b>'+spWhen(x,t)+'</b>'+spMD(x.start)+'〜'+spMD(x.end)+'</p><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'
+    +(next?'<p class="spnext">次の試合：'+spMD(next.d)+'（'+esc(x.tag)+' で毎日1試合）</p>':'');
+  dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
+  dl.querySelectorAll('.spgo').forEach(b=>b.onclick=async e=>{ e.preventDefault(); const q=new URLSearchParams(b.getAttribute('href').slice(1));
+    const a=await loadTitle(q.get('a')).catch(()=>-1), c=await loadTitle(q.get('b')).catch(()=>-1);
+    if(a<0||c<0||BLOCK.has(a)||BLOCK.has(c)){ location.href=b.href; return; }
+    dl.close(); sel[0]=a; sel[1]=c; renderPick(0); renderPick(1); updateFight(); ORIG={k:'sp',id:x.id}; startBattle([a,c]); });
+  dl.querySelectorAll('.spshow').forEach(b=>b.onclick=()=>{ const li=b.closest('li'); li.querySelector('.spres').hidden=false; const m=M.find(y=>y.d===t);   /* 1つの特集で、1日の試合は1つ */ li.querySelectorAll('.spvs>span').forEach((s,k)=>{ if(m&&m.w===(k?'b':'a')) s.classList.add('win'); }); b.remove(); });
+  $('#spclose').onclick=()=>dl.close(); if(!dl.open){ dl.showModal(); } dl.scrollTop=0; }
+setTimeout(spInit,0);
+
+/* 勝ち抜き戦の図。M：載せる試合、t：今日（今日の試合は勝ち負けを伏せる） */
+function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
+  const used=new Set(), seen=m=>m.d<t;
+  const nmOf=title=>spNm({a:title,na:(M.find(y=>y.a===title&&y.na)||{}).na||(M.find(y=>y.b===title&&y.nb)||{}).nb},'a');
+  const node=(title,before)=>{ const m=M.filter(y=>y.d<before&&(y.a===title||y.b===title)&&!used.has(y)).sort((p,q)=>q.d<p.d?-1:1)[0];
+    if(!m) return {leaf:1,nm:nmOf(title)};
+    used.add(m); return {m,kids:[node(m.a,m.d),node(m.b,m.d)]}; };
+  let roots=[]; for(const m of M.slice().sort((p,q)=>q.d<p.d?-1:1)){ if(used.has(m)) continue; used.add(m); roots.push({m,kids:[node(m.a,m.d),node(m.b,m.d)]}); }
+  roots.reverse();
+  /* 次の回戦の相手がまだ決まっていない試合は、「？」の枠につなぐ（図が途中で行き止まりに見えないように。結果のネタばれにはならない） */
+  const NX={'1回戦':'準々決勝','2回戦':'準々決勝','最後の1枠':'準々決勝','準々決勝':'準決勝','準決勝':'決勝'};
+  roots=roots.map(r=>NX[r.m.r]?{m:{r:NX[r.m.r]},ph:1,kids:[r,{leaf:1,nm:'？',ph:1}]}:r);
+  /* 列は回戦ごとにそろえる（1回戦・準々決勝…）。知らない回戦名だけ、葉からの段数で置く */
+  const ORD=['1回戦','2回戦','最後の1枠','準々決勝','準決勝','決勝'], seenR=new Set(), walk=n=>{ if(!n.leaf){ seenR.add(n.m.r); n.kids.forEach(walk); } }; roots.forEach(walk);
+  const R=ORD.filter(r=>seenR.has(r)), ht=n=>n.leaf?0:1+Math.max(...n.kids.map(ht)), col=n=>R.includes(n.m.r)?R.indexOf(n.m.r)+1:ht(n);
+  const D=Math.max(...roots.map(col)), RH=22, NW=128, CW=Math.max(30,Math.min(52,Math.floor(190/D))), W=NW+D*CW+16; let row=0, out='', labs={};
+  const lay=n=>{ if(n.leaf){ n.y=row++*RH+RH; n.x=NW; const s=n.nm.length>9?n.nm.slice(0,8)+'…':n.nm; out+='<text x="0" y="'+(n.y+4)+'" font-size="12"'+(n.ph?' fill="#999"':'')+'>'+s+'</text>'; return; }
+    n.kids.forEach(lay); n.y=(n.kids[0].y+n.kids[1].y)/2; n.x=NW+col(n)*CW; labs[n.x]=n.m.r; };
+  roots.forEach(r=>{ lay(r); row+=.6; });
+  const draw=n=>{ if(n.leaf) return; n.kids.forEach(draw); const w=!n.ph&&seen(n.m)?n.m.w:null;
+    n.kids.forEach((k,i)=>{ const win=n.ph?(!k.leaf&&!k.ph&&seen(k.m)&&!!k.m.w):w===(i?'b':'a');
+      out+='<path d="M'+k.x+' '+k.y+'H'+n.x+'V'+n.y+'" fill="none" stroke="'+(win?'#d1283a':'#999')+'" stroke-width="'+(win?3:1.5)+'"'+(k.ph?' stroke-dasharray="3 3"':'')+'/>'; });
+    if(n.m.r==='決勝'&&w) out+='<path d="M'+n.x+' '+n.y+'h12" stroke="#d1283a" stroke-width="3"/>'; };
+  roots.forEach(draw);
+  const H=row*RH+8; let head=''; for(const [xx,r] of Object.entries(labs)) head+='<text x="'+xx+'" y="10" font-size="10" text-anchor="middle" fill="#777">'+esc(r.replace('準々決勝','準々').replace('準決勝','準決').replace('最後の1枠','1枠'))+'</text>';
+  return '<div class="sptree"><svg viewBox="0 0 '+W+' '+(H+6)+'" role="img" aria-label="トーナメント表">'+head+'<g transform="translate(0,6)">'+out+'</g></svg></div>'; }
+
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */
 const HOLD={};            // 事件の疑いがあり、確認するまで対戦させない記事 {index: 理由}
 const QIX={};
@@ -1393,7 +1475,7 @@ function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今�
 function startBattle(pair){
   clearInterval(timer);
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
-  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()); }catch(_){}
+  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):'')); }catch(_){}
   const {r}=an; const ring=$('#ring'); ring.hidden=false;
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
@@ -1618,7 +1700,7 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
       ${sh1?`<div class="sub" style="flex-basis:100%">${esc(F[w!==null?w:bi][0])}に、好きな記事で挑もう</div><button type="button" class="btn big" id="mychal">記事を選ぶ</button>`:w!==null?`<button type="button" class="btn big" id="cont">${esc(F[w][0])}に次の挑戦者</button>`:''}
       <button type="button" class="btn" id="again">別の組み合わせ</button>
       ${sh1?'':'<button type="button" class="btn" id="back">選び直す</button>'}
-      ${current.orig&&current.orig.k==='fam'?'<button type="button" class="btn" id="toorig">一門に戻る</button>':current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':''}`}
+      ${current.orig&&current.orig.k==='fam'?'<button type="button" class="btn" id="toorig">一門に戻る</button>':current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':''}`}
     </div>
     ${!TDY&&!M&&w!==null&&THRONE&&!isChamp(w)&&!(current.orig&&current.orig.k==='dg')?'<div class="next"><button type="button" class="btn" id="tothr">勝者で王者に挑む</button></div>':''}
   </div>
@@ -1671,7 +1753,7 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
   if($('#tothr')) $('#tothr').onclick=()=>goThrone(F[w][1]);
   if($('#topref')) $('#topref').onclick=()=>{ const p=$('#pref'); if(p) p.scrollIntoView({behavior:'smooth',block:'start'}); };
   if($('#tdback')) $('#tdback').onclick=()=>{ const c=$('#today .tdcal'); if(c) c.open=true; const t=c||$('#today'); t.scrollIntoView({block:'start'}); settleTo(t); };
-  { const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }
+  { const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):o.k==='sp'?spOpen(o.id):openMine(); }
   if(current.orig&&current.orig.k==='pref'){ const O=current.orig;
     if($('#pwin')) $('#pwin').onclick=()=>prefBattle({a:ai,c:O.c,n:O.n+1});
     if($('#prev')) $('#prev').onclick=()=>prefBattle({b:bi,q:O.q,c:O.c,n:0,rev:F[ai][0],f:[...(O.f||[]),ai]});   // f：この相手に敗れた代表（仇討ちに二度は出さない）
@@ -2060,7 +2142,7 @@ async function openShared(){ const q=new URLSearchParams(location.search);
   for(const s of [0,1]) if(why[s]) sel[s]=await rnd([sel[1-s]]);
   renderPick(0); renderPick(1); updateFight();
   for(const s of [0,1]) if(why[s]||hat[s]){ const n=$(s===0?'#pickA':'#pickB').querySelector('.pmsg'); if(n){ n.textContent=why[s]||hat[s]; n.classList.toggle('hat',!why[s]); } }
-  if(!why[0]&&!why[1]){ const ch=isChamp(sel[0])||isChamp(sel[1]); startBattle(ch?[sel[0],sel[1]]:undefined);   // 王者が出ている共有の対戦も、観戦はできる
+  if(!why[0]&&!why[1]){ const ch=isChamp(sel[0])||isChamp(sel[1]); { const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; } startBattle(ch?[sel[0],sel[1]]:undefined);   // 王者が出ている共有の対戦も、観戦はできる
     if(ch) for(const s of [0,1]) if(isChamp(sel[s])){ const n=$(s===0?'#pickA':'#pickB').querySelector('.pmsg'); if(n) n.textContent='いまの王者です。共有された対戦の観戦だけで、王座は動きません'; } }
   return true; }
 const isChamp=i=>!!(THRONE&&i!==null&&i>=0&&F[i]&&F[i][1]===THRONE.champ.title);

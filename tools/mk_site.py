@@ -3003,6 +3003,135 @@ repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventL
 #   よく読まれている記事どうしの2万試合で、1試合で見かける割合を数え、2%以上＝ふつう・0.2%以上＝めずらしい・それ未満＝激レアにした（data/movedex.json）
 #   取った称号は記録に残っているので、付け直しで消えない
 repall("fetch('data/movedex.json?v=2')", "fetch('data/movedex.json?v=3')")
+# ---- 164. 特集：𝕏で1日1試合ずつ投稿する企画（流行語・M-1・紅白など）の試合と結果を一覧で見るページ（2026-12-04）
+#   試合の日程と結果は data/sp.json（Git の手で直す表）。ページでは計算し直さない（あとで試合の計算を変えても、載せた結果は変わらない）
+#   ネタばれしないよう、投稿日を過ぎた試合だけ載せる。その日の試合は結果を隠し、「結果を見る」で出す
+#   新しい回戦・新しい試合を上に並べる（その日の試合がいちばん上）
+#   入口：トップの一番上の1行（開催中・開幕前・終わったばかりの特集があるときだけ）と、?sp=<特集の名前>
+rep('  <section id="today" class="card tdload">', '  <p class="spbar" id="spbar" hidden></p>\n  <section id="today" class="card tdload">')
+repall("</style>", r""".spbar{margin:0 0 10px;font-size:14px}.spbar a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}.spbar small{margin-left:6px;color:var(--muted);font-weight:400}
+.spdlg .fsub{margin:4px 0 0}.spdlg h3.sph{margin:14px 0 0;font-size:18px}
+.spbox{margin-top:12px;padding:10px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper);font-size:14px;line-height:1.6}.spbox b{font-size:16px}.spdlg .spbox ul{display:block;margin:6px 0 0;padding:0;list-style:none}.spdlg .spbox li{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:10px;border:0;border-top:1px dashed #bbb;border-radius:0;background:none;padding:4px 0;min-height:0;box-shadow:none}.spdlg .spbox li span:last-child{color:var(--muted);margin-left:auto;font-size:13px}
+.spsc{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:12px;font-weight:700}.spsc b{font-family:var(--f-display);font-weight:400;font-size:34px;line-height:1}.spsc .r b{color:#d1283a}.spsc .w b{color:#fff;-webkit-text-stroke:2px #111;paint-order:stroke fill}
+.kb{display:inline-block;padding:0 6px;border:2px solid #111;border-radius:4px;font-size:12px;line-height:1.5;font-weight:700;vertical-align:1px;margin-right:4px}.kb.r{background:#d1283a;border-color:#d1283a;color:#fff}.kb.w{background:#fff;color:#111}
+.spdlg ol.spm{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.spm li{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px;border:2px solid var(--ink);border-radius:8px;padding:6px 10px;background:var(--paper)}.spm li>small{grid-column:1/-1;color:var(--muted)}.spm li>.trow{grid-column:2;grid-row:2/span 2;margin:0;display:flex;flex-direction:column;gap:4px}
+.spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spres{font-size:13px;grid-column:1}
+.spnext{margin-top:10px;font-size:13px;color:var(--muted)}
+</style>""")
+rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
+let SPP=null;
+const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
+const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
+const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');
+const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';
+async function spInit(){ const o=await spLoad(), t=jstDay(), L=o.list||[], b=$('#spbar'); if(!b) return;
+  const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);
+  const top=live[0]||pre[0]||done[0];
+  if(top){ const S=live.length?live:[top];   /* 開催中が2つ以上なら、名前ごとに別のリンク（1つのリンクに行き先を2つ入れない） */
+    b.innerHTML='特集：'+S.map(x=>'<a href="?sp='+encodeURIComponent(x.id)+'" data-id="'+esc(x.id)+'">'+esc(x.title)+'</a>').join('・')+'<small>'+spWhen(top,t)+(live.length?'':'　'+spMD(top.start)+'〜'+spMD(top.end))+'</small>';
+    b.hidden=false; b.querySelectorAll('a').forEach(a=>a.onclick=e=>{ e.preventDefault(); spOpen(a.dataset.id); }); }
+  const q=new URLSearchParams(location.search).get('sp'); if(q&&L.some(x=>x.id===q)) spOpen(q); }
+async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L.find(y=>y.id===id)||L[0]; if(!x) return;
+  let dl=$('#spdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='spdlg'; dl.className='dexdlg spdlg'; dl.setAttribute('aria-label','特集'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const M=x.m.filter(m=>m.d<=t), next=x.m.find(m=>m.d>t), kh=x.kind==='kh';
+  const res=m=>(m.w?(m.w==='a'?spNm(m,'a'):spNm(m,'b'))+'の勝ち':'引き分け')+'（'+esc(m.lab)+'）';
+  const row=m=>{ const hide=m.d===t, side=s=>kh&&!m.ex?(s==='a'?'r':'w'):'';
+    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'<span class="kb r">紅</span>':'<span class="kb w">白</span>'):'')+spNm(m,s)+'</span>';
+    return '<li><small>'+spMD(m.d)+(kh?'　'+esc(m.r):'')+(hide?'　きょうの試合':'')+'</small><div class="spvs">'+nm('a')+' vs '+nm('b')+'</div>'
+      +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
+  let head='';
+  if(kh&&M.length){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
+    head='<div class="spsc"><span class="r"><span class="kb r">紅組</span> <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> <span class="kb w">白組</span></span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }
+  else { const f=x.m.find(m=>m.r==='決勝'); if(f&&f.d<t&&f.w){ const ch=spNm(f,f.w), op=spNm(f,f.w==='a'?'b':'a'); head='<div class="spbox">🏆 優勝：<b>'+ch+'</b><br>決勝　'+op+'に'+esc(f.lab)+'</div>'; } }
+  if(x.cmp&&t>=(x.cmpFrom||'2026-12-01')){ const c=x.cmp; head+='<div class="spbox">📢 '+esc(c.head)+'：<b>'+esc(c.main)+'</b><ul>'+c.rows.map(r=>'<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>').join('')+'</ul>'+(c.foot?'<p class="fsub">'+esc(c.foot)+'</p>':'')+'</div>'; }
+  const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
+  const list=M.length?groups.reverse().map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.slice().reverse().map(row).join('')+'</ol>').join(''):'';
+  dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
+    +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>').join('')+'</div>':'')
+    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'
+    +(next?'<p class="spnext">次の試合：'+spMD(next.d)+'（'+esc(x.tag)+' で毎日1試合）</p>':'');
+  dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
+  dl.querySelectorAll('.spshow').forEach(b=>b.onclick=()=>{ const li=b.closest('li'); li.querySelector('.spres').hidden=false; const m=M.find(y=>y.d===t);   /* 1つの特集で、1日の試合は1つ */ li.querySelectorAll('.spvs span').forEach((s,k)=>{ if(m&&m.w===(k?'b':'a')) s.classList.add('win'); }); b.remove(); });
+  $('#spclose').onclick=()=>dl.close(); if(!dl.open){ dl.showModal(); } dl.scrollTop=0; }
+setTimeout(spInit,0);
+
+/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
+# ---- 165. 特集：勝ち抜き戦をトーナメント表（図）で見せる（2026-12-04）
+#   左に出場した記事、右へ線をつなぎ、勝ち上がった線を赤く太くする。図は載っている試合（投稿日を過ぎたもの）だけで組む（ネタばれしない）
+#   形は試合の表から組み立てる（ある試合の両者が、それより前の試合の勝者なら、その試合につなぐ）。1回戦の数がそろわない形（最後の1枠など）でも描ける
+repall("</style>", r""".sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
+</style>""")
+rep("/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */", r"""/* 勝ち抜き戦の図。M：載せる試合、t：今日（今日の試合は勝ち負けを伏せる） */
+function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
+  const used=new Set(), seen=m=>m.d<t;
+  const nmOf=title=>spNm({a:title,na:(M.find(y=>y.a===title&&y.na)||{}).na||(M.find(y=>y.b===title&&y.nb)||{}).nb},'a');
+  const node=(title,before)=>{ const m=M.filter(y=>y.d<before&&(y.a===title||y.b===title)&&!used.has(y)).sort((p,q)=>q.d<p.d?-1:1)[0];
+    if(!m) return {leaf:1,nm:nmOf(title)};
+    used.add(m); return {m,kids:[node(m.a,m.d),node(m.b,m.d)]}; };
+  let roots=[]; for(const m of M.slice().sort((p,q)=>q.d<p.d?-1:1)){ if(used.has(m)) continue; used.add(m); roots.push({m,kids:[node(m.a,m.d),node(m.b,m.d)]}); }
+  roots.reverse();
+  /* 次の回戦の相手がまだ決まっていない試合は、「？」の枠につなぐ（図が途中で行き止まりに見えないように。結果のネタばれにはならない） */
+  const NX={'1回戦':'準々決勝','2回戦':'準々決勝','最後の1枠':'準々決勝','準々決勝':'準決勝','準決勝':'決勝'};
+  roots=roots.map(r=>NX[r.m.r]?{m:{r:NX[r.m.r]},ph:1,kids:[r,{leaf:1,nm:'？',ph:1}]}:r);
+  /* 列は回戦ごとにそろえる（1回戦・準々決勝…）。知らない回戦名だけ、葉からの段数で置く */
+  const ORD=['1回戦','2回戦','最後の1枠','準々決勝','準決勝','決勝'], seenR=new Set(), walk=n=>{ if(!n.leaf){ seenR.add(n.m.r); n.kids.forEach(walk); } }; roots.forEach(walk);
+  const R=ORD.filter(r=>seenR.has(r)), ht=n=>n.leaf?0:1+Math.max(...n.kids.map(ht)), col=n=>R.includes(n.m.r)?R.indexOf(n.m.r)+1:ht(n);
+  const D=Math.max(...roots.map(col)), RH=22, NW=128, CW=Math.max(30,Math.min(52,Math.floor(190/D))), W=NW+D*CW+16; let row=0, out='', labs={};
+  const lay=n=>{ if(n.leaf){ n.y=row++*RH+RH; n.x=NW; const s=n.nm.length>9?n.nm.slice(0,8)+'…':n.nm; out+='<text x="0" y="'+(n.y+4)+'" font-size="12"'+(n.ph?' fill="#999"':'')+'>'+s+'</text>'; return; }
+    n.kids.forEach(lay); n.y=(n.kids[0].y+n.kids[1].y)/2; n.x=NW+col(n)*CW; labs[n.x]=n.m.r; };
+  roots.forEach(r=>{ lay(r); row+=.6; });
+  const draw=n=>{ if(n.leaf) return; n.kids.forEach(draw); const w=!n.ph&&seen(n.m)?n.m.w:null;
+    n.kids.forEach((k,i)=>{ const win=n.ph?(!k.leaf&&!k.ph&&seen(k.m)&&!!k.m.w):w===(i?'b':'a');
+      out+='<path d="M'+k.x+' '+k.y+'H'+n.x+'V'+n.y+'" fill="none" stroke="'+(win?'#d1283a':'#999')+'" stroke-width="'+(win?3:1.5)+'"'+(k.ph?' stroke-dasharray="3 3"':'')+'/>'; });
+    if(n.m.r==='決勝'&&w) out+='<path d="M'+n.x+' '+n.y+'h12" stroke="#d1283a" stroke-width="3"/>'; };
+  roots.forEach(draw);
+  const H=row*RH+8; let head=''; for(const [xx,r] of Object.entries(labs)) head+='<text x="'+xx+'" y="10" font-size="10" text-anchor="middle" fill="#777">'+esc(r.replace('準々決勝','準々').replace('準決勝','準決').replace('最後の1枠','1枠'))+'</text>';
+  return '<div class="sptree"><svg viewBox="0 0 '+W+' '+(H+6)+'" role="img" aria-label="トーナメント表">'+head+'<g transform="translate(0,6)">'+out+'</g></svg></div>'; }
+
+/* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
+rep("""+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'""", """+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'""")
+# ---- 166. 特集：Wikipediaの記事を開けるようにする（2026-12-04）
+#   試合の札には、結果の札と同じ「記事を読む　名前 ↗」の行を足す（.reads。名前そのものはリンクにしない：勝ちの太い下線と重なって読めない）
+#   トーナメント表の名前はリンクにしない（図の中の文字は押せると分からず、読み上げでも1枚の絵として扱われる）
+repall("</style>", r""".spm li>.reads{grid-column:1/-1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.reads a{white-space:nowrap}
+</style>""")
+rep("const spState=(x,t)=>", """const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';\nconst spState=(x,t)=>""")
+rep("""+res(m)+'</div><div class="trow">""", """+res(m)+'</div><div class="reads"><span>記事を読む</span>'+spA(m.a,spNm(m,'a')+' ↗')+spA(m.b,spNm(m,'b')+' ↗')+'</div><div class="trow">""")
+#   「結果を見る」で勝った側に下線を付けるとき、紅白の札（.kb）を数えに入れない
+rep("li.querySelectorAll('.spvs span').forEach(", "li.querySelectorAll('.spvs>span').forEach(")
+# ---- 167. 特集：トップの「特集：」の行を、いつでも出す（2026-12-04）
+#   開催中 → これから始まる（いちばん近いもの） → 終わったもの（いちばん新しいもの）の順に1つ選ぶ。前は開幕7日前から終わって30日までだけ出していた
+rep("pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);",
+    "pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);")
+# ---- 168. 特集：終わったのか、これからか（いつからか）を、切り替えボタンと見出しの下に出す（2026-12-04）
+#   切り替えボタン：名前の後ろに小さく「開催前」「開催中」「終了」。見出しの下：「開催前　2026/12/6〜2026/12/20」のように期間を出す
+#   状態の言葉は、トップの行・切り替えボタン・見出しの下のどこでも同じ3つ（開催前・開催中・終了）にそろえる
+repall("</style>", r""".spdlg .dexf small{margin-left:6px;font-weight:400;opacity:.75}.spst{margin:4px 0 0;font-size:13px;color:var(--muted)}.spst b{color:var(--ink);margin-right:8px}
+</style>""")
+rep("const spState=(x,t)=>", "const spWhen=(x,t)=>({pre:'開催前',live:'開催中',done:'終了'})[spState(x,t)];\nconst spState=(x,t)=>")
+rep("""'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>'""", """'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'<small>'+spWhen(y,t)+'</small></button>'""")
+rep("""+esc(x.title)+'</h3><p class="fsub">'""", """+esc(x.title)+'</h3><p class="spst"><b>'+spWhen(x,t)+'</b>'+spMD(x.start)+'〜'+spMD(x.end)+'</p><p class="fsub">'""")
+# ---- 169. 特集から観戦したら、結果の下の「特集に戻る」で同じ特集を開き直す（2026-12-04）
+#   一門・代表戦の「〜に戻る」と同じ仕組み（ORIG）。観戦はページを読み直さずにその場で始める（記事を読めなければ、これまでどおりURLで開く）
+repall("""current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':''""",
+       """current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':''""")
+repall("if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine();",
+       "if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):o.k==='sp'?spOpen(o.id):openMine();")
+rep("dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));",
+    """dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
+  dl.querySelectorAll('.spgo').forEach(b=>b.onclick=async e=>{ e.preventDefault(); const q=new URLSearchParams(b.getAttribute('href').slice(1));
+    const a=await loadTitle(q.get('a')).catch(()=>-1), c=await loadTitle(q.get('b')).catch(()=>-1);
+    if(a<0||c<0||BLOCK.has(a)||BLOCK.has(c)){ location.href=b.href; return; }
+    dl.close(); sel[0]=a; sel[1]=c; renderPick(0); renderPick(1); updateFight(); ORIG={k:'sp',id:x.id}; startBattle([a,c]); });""")
+rep("""<div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)""", """<div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)""")
+# ---- 170. 特集の日付を西暦つきにする（2026/12/6）。年をまたいでも、いつの試合か分かるように（2026-12-04）
+rep("const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');", "const spMD=d=>d.replace(/-0?/g,'/');")
+# ---- 171. 特集の見直し（2026-12-04）
+#   ・特集から観戦した対戦は、アドレスに &from=sp:<特集> を付ける。読み込み直しても「特集に戻る」が出る（共有の文・URLには付けない）
+repall("try{ history.replaceState(null,'',battleURL()); }catch(_){}", "try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):'')); }catch(_){}")
+rep("const ch=isChamp(sel[0])||isChamp(sel[1]); startBattle(ch?[sel[0],sel[1]]:undefined);", "const ch=isChamp(sel[0])||isChamp(sel[1]); { const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; } startBattle(ch?[sel[0],sel[1]]:undefined);")
+#   ・勝ち抜き戦は、決勝が表に載るまで「終了」にしない（表を足し忘れたまま期間が過ぎても、優勝の欄がない「終了」にならない）
+rep("const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';", "const spState=(x,t)=>t<x.start?'pre':t>x.end&&(x.kind!=='ko'||x.m.some(m=>m.r==='決勝'))?'done':'live';")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
