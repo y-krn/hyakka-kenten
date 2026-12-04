@@ -567,6 +567,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .spnext{margin-top:10px;font-size:13px;color:var(--muted)}
 .sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
 .spm li>.reads{grid-column:1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.trow{grid-row:2/span 3}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
+.spdlg .dexf small{margin-left:6px;font-weight:400;opacity:.75}.spst{margin:4px 0 0;font-size:13px;color:var(--muted)}.spst b{color:var(--ink);margin-right:8px}
 </style>
 </head>
 <body>
@@ -1274,6 +1275,7 @@ const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.
 const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
 const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');
 const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
+const spWhen=(x,t)=>({pre:spMD(x.start)+'から',live:'開催中',done:'終了'})[spState(x,t)];
 const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';
 async function spInit(){ const o=await spLoad(), t=jstDay(), L=o.list||[], b=$('#spbar'); if(!b) return;
   const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);
@@ -1297,8 +1299,8 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
   const groups=[]; for(const m of M){ const k=kh?'':m.r; let g=groups.find(y=>y[0]===k); if(!g) groups.push(g=[k,[]]); g[1].push(m); }
   const list=M.length?groups.reverse().map(([k,A])=>(k?'<h3>'+esc(k)+'</h3>':'')+'<ol class="spm">'+A.slice().reverse().map(row).join('')+'</ol>').join(''):'<p class="fsub">'+spMD(x.start)+'に開幕します</p>';
   dl.innerHTML='<div class="dexh"><h2>特集</h2><button type="button" class="btn small" id="spclose">閉じる</button></div>'
-    +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>').join('')+'</div>':'')
-    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'
+    +(L.length>1?'<div class="dexfl">'+L.map(y=>'<button type="button" class="btn small dexf'+(y===x?' on':'')+'" data-id="'+esc(y.id)+'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'<small>'+spWhen(y,t)+'</small></button>').join('')+'</div>':'')
+    +'<h3 class="sph">'+esc(x.title)+'</h3><p class="spst"><b>'+({pre:'開催前',live:'開催中',done:'終了'})[spState(x,t)]+'</b>'+spMD(x.start)+'〜'+spMD(x.end)+'</p><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'
     +(next?'<p class="spnext">次の試合：'+spMD(next.d)+'（'+esc(x.tag)+' で毎日1試合）</p>':'');
   dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
   dl.querySelectorAll('.spshow').forEach(b=>b.onclick=()=>{ const li=b.closest('li'); li.querySelector('.spres').hidden=false; const m=M.find(y=>y.d===t);   /* 1つの特集で、1日の試合は1つ */ li.querySelectorAll('.spvs>span').forEach((s,k)=>{ if(m&&m.w===(k?'b':'a')) s.classList.add('win'); }); b.remove(); });

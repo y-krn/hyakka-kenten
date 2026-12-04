@@ -3289,6 +3289,13 @@ rep("li.querySelectorAll('.spvs span').forEach(", "li.querySelectorAll('.spvs>sp
 #   開催中 → これから始まる（いちばん近いもの） → 終わったもの（いちばん新しいもの）の順に1つ選ぶ。前は開幕7日前から終わって30日までだけ出していた
 rep("pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);",
     "pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);")
+# ---- 168. 特集：終わったのか、これからか（いつからか）を、切り替えボタンと見出しの下に出す（2026-12-04）
+#   切り替えボタン：名前の後ろに小さく「12/6から」「開催中」「終了」。見出しの下：「開催前　12/6〜12/20」のように期間を出す
+repall("</style>", r""".spdlg .dexf small{margin-left:6px;font-weight:400;opacity:.75}.spst{margin:4px 0 0;font-size:13px;color:var(--muted)}.spst b{color:var(--ink);margin-right:8px}
+</style>""")
+rep("const spState=(x,t)=>", "const spWhen=(x,t)=>({pre:spMD(x.start)+'から',live:'開催中',done:'終了'})[spState(x,t)];\nconst spState=(x,t)=>")
+rep("""'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>'""", """'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'<small>'+spWhen(y,t)+'</small></button>'""")
+rep("""+esc(x.title)+'</h3><p class="fsub">'""", """+esc(x.title)+'</h3><p class="spst"><b>'+({pre:'開催前',live:'開催中',done:'終了'})[spState(x,t)]+'</b>'+spMD(x.start)+'〜'+spMD(x.end)+'</p><p class="fsub">'""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
