@@ -3325,6 +3325,9 @@ repall("try{ history.replaceState(null,'',battleURL()); }catch(_){}", "try{ hist
 rep("const ch=isChamp(sel[0])||isChamp(sel[1]); startBattle(ch?[sel[0],sel[1]]:undefined);", "const ch=isChamp(sel[0])||isChamp(sel[1]); { const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; } startBattle(ch?[sel[0],sel[1]]:undefined);")
 #   ・勝ち抜き戦は、決勝が表に載るまで「終了」にしない（表を足し忘れたまま期間が過ぎても、優勝の欄がない「終了」にならない）
 rep("const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';", "const spState=(x,t)=>t<x.start?'pre':t>x.end&&(x.kind!=='ko'||x.m.some(m=>m.r==='決勝'))?'done':'live';")
+# ---- 172. 技図鑑に、相手しだいで出る技4つを足す（古参の貫禄・要出典・書きかけ指摘・北から目線。目録を作ったときの見本に入っていなかった）（2026-12-04）
+#   出やすさは、よく読まれている記事どうしの2万試合で数えた：古参の貫禄 17.7%・要出典 10.1%（ふつう）、書きかけ指摘 0.5%（めずらしい）、北から目線 0%（激レア）
+repall("fetch('data/movedex.json?v=3')", "fetch('data/movedex.json?v=4')")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
