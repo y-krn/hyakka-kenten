@@ -566,7 +566,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .spvs{font-weight:700}.spvs .win{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}.spres{font-size:13px;grid-column:1}
 .spnext{margin-top:10px;font-size:13px;color:var(--muted)}
 .sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
-.spvs a{color:inherit;text-decoration:none}.spvs a::after{content:"↗";font-size:.7em;font-weight:400;color:var(--muted);margin-left:2px}.spvs .win{text-decoration:none}.spvs:has(.win)>span:not(.win){color:var(--muted);font-weight:400}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
+.spm li>.reads{grid-column:1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.trow{grid-row:2/span 3}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -1286,9 +1286,9 @@ async function spOpen(id){ const o=await spLoad(), t=jstDay(), L=o.list||[], x=L
   const M=x.m.filter(m=>m.d<=t), next=x.m.find(m=>m.d>t), kh=x.kind==='kh';
   const res=m=>(m.w?(m.w==='a'?spNm(m,'a'):spNm(m,'b'))+'の勝ち':'引き分け')+'（'+esc(m.lab)+'）';
   const row=m=>{ const hide=m.d===t, side=s=>kh&&!m.ex?(s==='a'?'r':'w'):'';
-    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'<span class="kb r">紅</span>':'<span class="kb w">白</span>'):'')+spA(m[s],spNm(m,s))+'</span>';
+    const nm=s=>'<span class="'+side(s)+(!hide&&m.w===s?' win':'')+'">'+(kh&&!m.ex?(s==='a'?'<span class="kb r">紅</span>':'<span class="kb w">白</span>'):'')+spNm(m,s)+'</span>';
     return '<li><small>'+spMD(m.d)+'　'+esc(m.r)+(hide?'　きょうの試合':'')+'</small><div class="spvs">'+nm('a')+' vs '+nm('b')+'</div>'
-      +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
+      +'<div class="spres"'+(hide?' hidden':'')+'>'+res(m)+'</div><div class="reads"><span>記事を読む</span>'+spA(m.a,spNm(m,'a')+' ↗')+spA(m.b,spNm(m,'b')+' ↗')+'</div><div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };
   let head='';
   if(kh&&M.length){ const P=x.m.filter(m=>!m.ex&&(m.d<t||(spState(x,t)==='done'))); const r=P.filter(m=>m.w==='a').length, w=P.filter(m=>m.w==='b').length, dr=P.filter(m=>!m.w).length;
     head='<div class="spsc"><span class="r"><span class="kb r">紅組</span> <b>'+r+'</b></span><span>−</span><span class="w"><b>'+w+'</b> <span class="kb w">白組</span></span></div><p class="fsub" style="text-align:center">'+(spState(x,t)==='done'?(r===w?'引き分け':(r>w?'紅組':'白組')+'の優勝')+(dr?'（引き分け'+dr+'）':''):'きのうまでの成績')+'</p>'; }

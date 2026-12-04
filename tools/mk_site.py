@@ -3275,14 +3275,13 @@ function spTree(x,M,t){ if(x.kind!=='ko'||!M.length) return '';
 
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */""")
 rep("""+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+'<div class="dexlist">'+list+'</div>'""", """+'<h3 class="sph">'+esc(x.title)+'</h3><p class="fsub">'+esc(x.sub)+'</p>'+head+spTree(x,M,t)+'<div class="dexlist">'+list+'</div>'""")
-# ---- 166. 特集：記事の名前からWikipediaの記事を開けるようにする（2026-12-04）
-#   試合の一覧の名前と、トーナメント表の左の名前をリンクにする（新しいタブで開く）。名前の後ろに小さな ↗ を付ける
-#   下線は使わない（リンクと勝ちの印が重なって読めない）。勝ちは、負けた側を薄くして見せる
-repall("</style>", r""".spvs a{color:inherit;text-decoration:none}.spvs a::after{content:"↗";font-size:.7em;font-weight:400;color:var(--muted);margin-left:2px}.spvs .win{text-decoration:none}.spvs:has(.win)>span:not(.win){color:var(--muted);font-weight:400}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
+# ---- 166. 特集：Wikipediaの記事を開けるようにする（2026-12-04）
+#   試合の札には、結果の札と同じ「記事を読む　名前 ↗」の行を足す（.reads。名前そのものはリンクにしない：勝ちの太い下線と重なって読めない）
+#   トーナメント表の左の名前は、押すと記事が開く（見た目は変えない）
+repall("</style>", r""".spm li>.reads{grid-column:1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.trow{grid-row:2/span 3}.sptree a text{fill:currentColor}.sptree a:hover text{text-decoration:underline}
 </style>""")
-rep("""+spNm(m,s)+'</span>';""", """+spA(m[s],spNm(m,s))+'</span>';""")
-rep("const spState=(x,t)=>", """const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
-const spState=(x,t)=>""")
+rep("const spState=(x,t)=>", """const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';\nconst spState=(x,t)=>""")
+rep("""+res(m)+'</div><div class="trow">""", """+res(m)+'</div><div class="reads"><span>記事を読む</span>'+spA(m.a,spNm(m,'a')+' ↗')+spA(m.b,spNm(m,'b')+' ↗')+'</div><div class="trow">""")
 rep("""out+='<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>';""", """out+=spA(n.title,'<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>');""")
 #   「結果を見る」で勝った側に下線を付けるとき、紅白の札（.kb）を数えに入れない
 rep("li.querySelectorAll('.spvs span').forEach(", "li.querySelectorAll('.spvs>span').forEach(")
