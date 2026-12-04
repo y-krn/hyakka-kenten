@@ -3285,6 +3285,10 @@ rep("""+res(m)+'</div><div class="trow">""", """+res(m)+'</div><div class="reads
 rep("""out+='<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>';""", """out+=spA(n.title,'<text x="0" y="'+(n.y+4)+'" font-size="12">'+s+'</text>');""")
 #   「結果を見る」で勝った側に下線を付けるとき、紅白の札（.kb）を数えに入れない
 rep("li.querySelectorAll('.spvs span').forEach(", "li.querySelectorAll('.spvs>span').forEach(")
+# ---- 167. 特集：トップの「特集：」の行を、いつでも出す（2026-12-04）
+#   開催中 → これから始まる（いちばん近いもの） → 終わったもの（いちばん新しいもの）の順に1つ選ぶ。前は開幕7日前から終わって30日までだけ出していた
+rep("pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);",
+    "pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")

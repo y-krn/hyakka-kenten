@@ -1276,7 +1276,7 @@ const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');
 const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
 const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';
 async function spInit(){ const o=await spLoad(), t=jstDay(), L=o.list||[], b=$('#spbar'); if(!b) return;
-  const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre'&&Date.parse(x.start)-Date.parse(t)<=7*864e5), done=L.filter(x=>spState(x,t)==='done'&&Date.parse(t)-Date.parse(x.end)<=30*864e5);
+  const live=L.filter(x=>spState(x,t)==='live'), pre=L.filter(x=>spState(x,t)==='pre').sort((p,q)=>p.start<q.start?-1:1), done=L.filter(x=>spState(x,t)==='done').sort((p,q)=>p.end<q.end?1:-1);
   const top=live[0]||pre[0]||done[0];
   if(top){ const lab=live.length?live.map(x=>esc(x.title)).join('・')+'<small>開催中</small>':pre.length?esc(pre[0].title)+'<small>'+spMD(pre[0].start)+'開幕</small>':esc(done[0].title)+'<small>結果</small>';
     b.innerHTML='特集：<a href="?sp='+encodeURIComponent(top.id)+'" id="spopen">'+lab+'</a>'; b.hidden=false; $('#spopen').onclick=e=>{ e.preventDefault(); spOpen(top.id); }; }
