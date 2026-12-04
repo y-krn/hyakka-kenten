@@ -1273,7 +1273,7 @@ function dexOpen(){ dexCat().then(c=>{ const d=dexGet(); let dl=$('#dexdlg'); if
 let SPP=null;
 const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
 const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
-const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');
+const spMD=d=>d.replace(/-0?/g,'/');
 const spA=(t,h)=>'<a href="https://ja.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'))+'" target="_blank" rel="noopener">'+h+'</a>';
 const spWhen=(x,t)=>({pre:spMD(x.start)+'から',live:'開催中',done:'終了'})[spState(x,t)];
 const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';

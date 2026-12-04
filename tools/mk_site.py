@@ -3309,6 +3309,8 @@ rep("dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id))
     if(a<0||c<0||BLOCK.has(a)||BLOCK.has(c)){ location.href=b.href; return; }
     dl.close(); sel[0]=a; sel[1]=c; renderPick(0); renderPick(1); updateFight(); ORIG={k:'sp',id:x.id}; startBattle([a,c]); });""")
 rep("""<div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)""", """<div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)""")
+# ---- 170. 特集の日付を西暦つきにする（2026/12/6）。年をまたいでも、いつの試合か分かるように（2026-12-04）
+rep("const spMD=d=>d.slice(5).replace('-','/').replace(/^0/,'').replace('/0','/');", "const spMD=d=>d.replace(/-0?/g,'/');")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
