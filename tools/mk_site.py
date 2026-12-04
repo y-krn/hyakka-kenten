@@ -3296,6 +3296,19 @@ repall("</style>", r""".spdlg .dexf small{margin-left:6px;font-weight:400;opacit
 rep("const spState=(x,t)=>", "const spWhen=(x,t)=>({pre:spMD(x.start)+'から',live:'開催中',done:'終了'})[spState(x,t)];\nconst spState=(x,t)=>")
 rep("""'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'</button>'""", """'" aria-pressed="'+(y===x)+'">'+esc(y.title)+'<small>'+spWhen(y,t)+'</small></button>'""")
 rep("""+esc(x.title)+'</h3><p class="fsub">'""", """+esc(x.title)+'</h3><p class="spst"><b>'+({pre:'開催前',live:'開催中',done:'終了'})[spState(x,t)]+'</b>'+spMD(x.start)+'〜'+spMD(x.end)+'</p><p class="fsub">'""")
+# ---- 169. 特集から観戦したら、結果の下の「特集に戻る」で同じ特集を開き直す（2026-12-04）
+#   一門・代表戦の「〜に戻る」と同じ仕組み（ORIG）。観戦はページを読み直さずにその場で始める（記事を読めなければ、これまでどおりURLで開く）
+repall("""current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':''""",
+       """current.orig&&current.orig.k==='mine'?'<button type="button" class="btn" id="toorig">代表戦に戻る</button>':current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':''""")
+repall("if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine();",
+       "if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):o.k==='sp'?spOpen(o.id):openMine();")
+rep("dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));",
+    """dl.querySelectorAll('.dexf').forEach(b=>b.onclick=()=>spOpen(b.dataset.id));
+  dl.querySelectorAll('.spgo').forEach(b=>b.onclick=async e=>{ e.preventDefault(); const q=new URLSearchParams(b.getAttribute('href').slice(1));
+    const a=await loadTitle(q.get('a')).catch(()=>-1), c=await loadTitle(q.get('b')).catch(()=>-1);
+    if(a<0||c<0||BLOCK.has(a)||BLOCK.has(c)){ location.href=b.href; return; }
+    dl.close(); sel[0]=a; sel[1]=c; renderPick(0); renderPick(1); updateFight(); ORIG={k:'sp',id:x.id}; startBattle([a,c]); });""")
+rep("""<div class="trow"><a class="btn small" href="?a='+encodeURIComponent(m.a)""", """<div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
