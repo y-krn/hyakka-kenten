@@ -3346,6 +3346,13 @@ repall("</style>", r""".spbar{min-height:24px}
 repall("/* ---------- 記録（この端末だけ） ---------- */\n", """/* ---------- 記録（この端末だけ） ---------- */
 try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).some(x=>x&&x.done)) document.getElementById('today')?.classList.add('tdl2'); }catch(_){}
 """)
+# ---- 174. 応援試合のあと、県の応援の欄（応援した試合数・県対抗の表）を最新にする（2026-12-05）
+#   これまで：試合の結果は数分おきにまとめて送り、県対抗の表は1分覚えておくので、試合のあとも古い表のままだった
+#   いま：応援試合が終わったら、その場で結果を送り（flushPlays）、少し待ってから表を読み直して描き直す（途中の CDN の覚えを避けるため ?t= を付ける）
+#   送ってから読むので、この端末の分を足し算で上乗せはしない（二重に数えない）。数えない印（?nostat=1）のときは送らないので、表は変わらない
+rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();",
+    """function prefRefresh(){ if(!API) return; flushPlays(false); setTimeout(()=>{ PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); },1500); }
+function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
