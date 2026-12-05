@@ -568,6 +568,10 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .sptree{margin-top:12px;overflow-x:auto}.sptree svg{display:block;width:100%;height:auto;max-width:520px;font-family:inherit}
 .spm li>.reads{grid-column:1/-1;margin-top:4px;font-size:12px;color:var(--muted)}.spm li>.reads a{white-space:nowrap}
 .spdlg .dexf small{margin-left:6px;font-weight:400;opacity:.75}.spst{margin:4px 0 0;font-size:13px;color:var(--muted)}.spst b{color:var(--ink);margin-right:8px}
+.spbar{min-height:24px}
+.tdvs .tdk{min-height:calc(1.4em*2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+@media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
+#today.tdload.tdl2{min-height:287px}
 </style>
 </head>
 <body>
@@ -579,7 +583,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
     <p class="sub">Wikipediaの記事が、事実だけで殴り合う。</p>
   </header>
 
-  <p class="spbar" id="spbar" hidden></p>
+  <p class="spbar" id="spbar"></p>
   <section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>
 
 
@@ -1178,6 +1182,7 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
   return an; }
 
 /* ---------- 記録（この端末だけ） ---------- */
+try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).some(x=>x&&x.done)) document.getElementById('today')?.classList.add('tdl2'); }catch(_){}
 setTimeout(()=>{ try{ const e=document.getElementById('eyebrow'); if(!e) return; const show=()=>document.documentElement.classList.toggle('nostat',localStorage.getItem('hk-nostat')==='1'); show();
   let n=0, t=0; e.addEventListener('click',()=>{ const now=Date.now(); n=now-t<800?n+1:1; t=now; if(n>=5){ n=0; if(localStorage.getItem('hk-nostat')==='1') localStorage.removeItem('hk-nostat'); else localStorage.setItem('hk-nostat','1'); show(); } }); }catch(_){} },0);
 setTimeout(()=>{ try{ if(NOSTAT){ const m=document.querySelector('link[rel="manifest"]'); if(m) m.href='manifest-nostat.webmanifest'; } }catch(_){} },0);

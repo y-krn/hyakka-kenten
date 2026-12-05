@@ -3316,6 +3316,24 @@ rep("const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';", "const spStat
 # ---- 172. 技図鑑に、相手しだいで出る技4つを足す（古参の貫禄・要出典・書きかけ指摘・北から目線。目録を作ったときの見本に入っていなかった）（2026-12-04）
 #   出やすさは、よく読まれている記事どうしの2万試合で数えた：古参の貫禄 17.7%・要出典 10.1%（ふつう）、書きかけ指摘 0.5%（めずらしい）、北から目線 0%（激レア）
 repall("fetch('data/movedex.json?v=3')", "fetch('data/movedex.json?v=4')")
+# ---- 173. 読み込み中に表示がずれる（CLS）のを減らす（2026-12-05）
+#   測ると、スマホでトップを開いた直後に2回ずれていた（合計およそ0.15）
+#   ・特集の行：特集の表を読んでから出していたので、今日の一戦から下が約1行ぶん下がった → 行の場所を最初から空けておく
+#   ・今日の一戦の説明：「ヒト」などの短い説明を、あとからWikipediaの説明（2〜3行）に差し替えるので、下が1行ぶん下がった
+#     → 説明の欄を最初から2行ぶん（スマホは3行ぶん）空けておき、3行で打ち切る
+rep('<p class="spbar" id="spbar" hidden></p>', '<p class="spbar" id="spbar"></p>')
+repall("</style>", r""".spbar{min-height:24px}
+.tdvs .tdk{min-height:calc(1.4em*2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+@media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
+#today.tdload.tdl2{min-height:287px}
+</style>""")
+#   ・今日の一戦の枠：遊んだことのある人は、できあがった枠に戦績表が加わるので、準備中の高さ（240px＋上下の余白）より約50px高く、下が下がった
+#     → 記録がある人だけ、準備中の高さを戦績表のぶん高くしておく（初めての人は今の240pxでちょうど同じ）
+#     戦績表（遊んだことのある人だけに出る）のぶんは、ページのスクリプトの最初のほう（記録の節の頭）で、記録があるときだけ足す
+#     （別の <script> を足すと、エンジンを取り出す処理が最初の <script> を読んでしまうので、記録の節に入れる）
+repall("/* ---------- 記録（この端末だけ） ---------- */\n", """/* ---------- 記録（この端末だけ） ---------- */
+try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).some(x=>x&&x.done)) document.getElementById('today')?.classList.add('tdl2'); }catch(_){}
+""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
