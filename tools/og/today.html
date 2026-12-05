@@ -24,6 +24,9 @@ html,body{margin:0}
 .mv{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;height:36px;overflow:hidden}
 .mv span{font-weight:700;font-size:17px;border:2.5px solid var(--ink);border-radius:5px;padding:2px 9px;background:#fff}
 .a .mv span{background:#e4ebff} .b .mv span{background:#ffe5e0}
+.kh .side.a{border-top-color:var(--red)} .kh .a .role{background:var(--red)} .kh .a .mv span{background:#ffe5e0}
+.kh .side.b{border-top-color:#fff} .kh .b .role{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)} .kh .b .mv span{background:#f2f2f2}
+.nm.lat{word-break:normal;overflow-wrap:normal}
 .vs{position:absolute;left:50%;top:50%;width:190px;height:190px;transform:translate(-50%,-52%) rotate(-8deg);z-index:2;display:flex;align-items:center;justify-content:center}
 .vs::before{content:'';position:absolute;inset:0;background:var(--ink);clip-path:polygon(50% 0,61% 30%,95% 18%,72% 46%,100% 62%,66% 66%,72% 100%,50% 76%,26% 98%,30% 66%,0 62%,28% 46%,6% 16%,40% 30%)}
 .vs::after{content:'';position:absolute;inset:14px;background:var(--gold);clip-path:polygon(50% 0,61% 30%,95% 18%,72% 46%,100% 62%,66% 66%,72% 100%,50% 76%,26% 98%,30% 66%,0 62%,28% 46%,6% 16%,40% 30%)}
@@ -41,9 +44,9 @@ html,body{margin:0}
 window.draw=M=>{
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const md=d=>(+d.slice(5,7))+'月'+(+d.slice(8,10))+'日';
-const side=(p,cls,role)=>`<div class="side ${cls}"><span class="role">${role}</span><div class="nm" data-fit>${esc(p.name)}</div>
+const side=(p,cls,role)=>`<div class="side ${cls}">${role?`<span class="role">${role}</span>`:''}<div class="nm${/[\u3040-\u30ff\u4e00-\u9fff]/.test(p.name)?'':' lat'}" data-fit>${esc(p.name)}</div>
   <div class="q">${esc(p.q||'')}</div><div class="mv">${(p.mv||[]).slice(0,4).map(m=>`<span>${esc(m)}</span>`).join('')}</div></div>`;
-document.getElementById('c').innerHTML=`<div class="rays"></div><div class="dots"></div>
+document.getElementById('c').classList.toggle('kh',!!M.kh); document.getElementById('c').innerHTML=`<div class="rays"></div><div class="dots"></div>
 <div class="top"><img src="../../icon-512.png"><span class="ttl">${esc(M.ttl||'今日の一戦')}</span><span class="dt">${esc(M.dtx||md(M.day))}</span></div>
 <div class="ring">${side(M.a,'a',M.ra===undefined?'人気の記事':M.ra)}<div class="vs"><b>VS</b></div>${side(M.b,'b',M.rb===undefined?'挑戦者':M.rb)}</div>
 <div class="ask"><span class="h">どっちが勝つ？</span><span class="s">予想してから観戦しよう</span></div>
