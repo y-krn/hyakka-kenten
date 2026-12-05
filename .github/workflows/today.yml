@@ -11,6 +11,9 @@ on:
       site:
         description: 開くページ（試すときはプレビュー版のURL）
         default: https://hyakkakenten.com
+      dry:
+        description: 通知は送らず、文だけログに出す（1）
+        default: ''
 jobs:
   notify:
     runs-on: ubuntu-latest
@@ -30,6 +33,6 @@ jobs:
         working-directory: tools/og
         env:
           SITE: ${{ inputs.site || 'https://hyakkakenten.com' }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOPIC: ${{ inputs.dry != '1' && secrets.NTFY_TOPIC || '' }}
           TZ: Asia/Tokyo
         run: node today.mjs
