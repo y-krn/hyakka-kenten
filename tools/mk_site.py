@@ -3337,7 +3337,12 @@ rep('<p class="spbar" id="spbar" hidden></p>', '<p class="spbar" id="spbar"></p>
 repall("</style>", r""".spbar{min-height:24px}
 .tdvs .tdk{min-height:calc(1.4em*2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 @media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
+#today.tdload{min-height:272px}#today.tdload.tdl2{min-height:318px}
 </style>""")
+#   ・今日の一戦の枠：準備中の高さ（240px）より、できあがった枠のほうが高く、下が約50px下がった → できあがりと同じ高さを空けておく
+#     戦績表（遊んだことのある人だけに出る）のぶんは、枠のすぐ後ろの小さなスクリプトで、記録があるときだけ足す
+rep('<section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>\n',
+    '<section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>\n  <script>try{if(Object.values(JSON.parse(localStorage.getItem("hk_today")||"{}")||{}).some(function(x){return x&&x.done}))document.getElementById("today").classList.add("tdl2")}catch(e){}</script>\n')
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
