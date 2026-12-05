@@ -3328,6 +3328,16 @@ rep("const spState=(x,t)=>t<x.start?'pre':t>x.end?'done':'live';", "const spStat
 # ---- 172. 技図鑑に、相手しだいで出る技4つを足す（古参の貫禄・要出典・書きかけ指摘・北から目線。目録を作ったときの見本に入っていなかった）（2026-12-04）
 #   出やすさは、よく読まれている記事どうしの2万試合で数えた：古参の貫禄 17.7%・要出典 10.1%（ふつう）、書きかけ指摘 0.5%（めずらしい）、北から目線 0%（激レア）
 repall("fetch('data/movedex.json?v=3')", "fetch('data/movedex.json?v=4')")
+# ---- 173. 読み込み中に表示がずれる（CLS）のを減らす（2026-12-05）
+#   測ると、スマホでトップを開いた直後に2回ずれていた（合計およそ0.15）
+#   ・特集の行：特集の表を読んでから出していたので、今日の一戦から下が約1行ぶん下がった → 行の場所を最初から空けておく
+#   ・今日の一戦の説明：「ヒト」などの短い説明を、あとからWikipediaの説明（2〜3行）に差し替えるので、下が1行ぶん下がった
+#     → 説明の欄を最初から2行ぶん（スマホは3行ぶん）空けておき、3行で打ち切る
+rep('<p class="spbar" id="spbar" hidden></p>', '<p class="spbar" id="spbar"></p>')
+repall("</style>", r""".spbar{min-height:24px}
+.tdvs .tdk{min-height:calc(1.4em*2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+@media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
+</style>""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
