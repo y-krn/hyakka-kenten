@@ -3358,8 +3358,7 @@ function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; pre
 #   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
 #   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
 #   主のボタンは「出陣する」1つにし、これまでの「応援試合」は副（btn）にする
-repall("</style>", r""".pdby .pdvs{display:flex;align-items:baseline;justify-content:center;gap:10px;font-weight:700;font-size:18px;margin:4px 0 2px}.pdby .pdvs em{font-style:normal;font-size:26px}.pdby .pdvs b.me{color:var(--a)}.pdby .trow .btn{flex:1}
-.pdby select{margin:6px 0}.pdby .pdop{margin:4px 0}
+repall("</style>", r""".pdby .tdvs{margin:4px 0 8px}.pdby .tdvs .off{opacity:.4}.pdby .tdq{margin-bottom:8px}.pdby select{margin:6px 0}.pdby .pdop{margin:8px 0 4px}
 </style>""")
 rep("""<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div>
     <select id="psel\"""", """<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div><div id="pdby"></div><div class="pbd"><div class="pbh">いつもの応援試合</div></div>
@@ -3378,10 +3377,11 @@ const derbyOp=(R,q,c,day)=>{ const L=((R[q]||{})[c]||[]).slice(0,3); return L.le
 async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await derbyFetch(); const el2=$('#pdby'); if(!el2||!j||!j.a) return;
   const R=await prefLoad(), me=prefGet().p, dn=derbyGet(), done=dn.day===j.day, nm=t=>t.replace(/\s*\(.*\)$/,'');
   if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
-  const head=`<div class="pbh">今日の県ダービー</div><div class="pdvs"><b class="${DSIDE===j.a||dn.side===j.a?'me':''}">${esc(j.a)}</b><em>${j.wa}</em>−<em>${j.wb}</em><b class="${DSIDE===j.b||dn.side===j.b?'me':''}">${esc(j.b)}</b></div>${j.d?`<div class="fsub" style="text-align:center">引き分け ${j.d}</div>`:''}`;
+  const sd=done?dn.side:DSIDE, off=x=>sd&&sd!==x?' off':'';   /* 今日の一戦と同じ部品（.tdvs・.tdbtn）。左が青、右が赤。ついた側でないほうを薄くする */
+  const head=`<div class="pbh">今日の県ダービー</div><div class="tdvs"><div class="tA${off(j.a)}"><b>${esc(j.a)}</b><small>${j.wa}勝</small></div><span class="tvx">vs</span><div class="tB${off(j.b)}"><b>${esc(j.b)}</b><small>${j.wb}勝</small></div></div>${j.d?`<div class="tdq">引き分け ${j.d}</div>`:''}`;
   let body='';
   if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
-  else if(!DSIDE) body=`<div class="trow"><button type="button" class="btn" data-side="${esc(j.a)}">${esc(j.a)}につく</button><button type="button" class="btn" data-side="${esc(j.b)}">${esc(j.b)}につく</button></div>`;
+  else if(!DSIDE) body=`<div class="tdq">どっちにつく？ 代表を選んで出陣しよう</div><div class="tdbtn"><button type="button" class="btn pa" data-side="${esc(j.a)}">${esc(j.a)}</button><button type="button" class="btn pb" data-side="${esc(j.b)}">${esc(j.b)}</button></div>`;
   else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
     const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
     body=`<div class="dexfl">${cats.map(c=>`<button type="button" class="btn small${c===DCAT?' on':''}" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
