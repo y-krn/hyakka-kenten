@@ -18,7 +18,7 @@ if [ "$dst" = data ]; then
   (cd data && find . -type f) | while read -r f; do rm -f "$tmp/data/$f"; done   # Git にあるファイルは配布データのほうを捨てる
   cp -r "$tmp/data/." data/
 else
-  for f in exclude.json fix.json movedex.json playerdex.json fixa sp.json; do
+  for f in exclude.json fix.json movedex.json playerdex.json fixa sp.json sp; do
     if [ -e "data/$f" ]; then rm -rf "$tmp/data/$f"; cp -r "data/$f" "$tmp/data/$f"; fi
   done
   mkdir -p "$dst" && cp -r "$tmp/data/." "$dst/"

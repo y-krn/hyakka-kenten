@@ -37,14 +37,15 @@ html,body{margin:0}
 <script>
 // 百科拳典 今日の一戦の共有画像（1200×630）。render_today.mjs が window.draw(組み合わせ) を呼んで撮影する
 //   結果は載せない（共有を見た人に、予想してから観戦してもらうため）
+//   特集の試合の画像（render_sp.mjs）にも使う：M.ttl（見出し）・M.dtx（日付の欄）・M.ra/M.rb（両側の肩書き）で差し替える
 window.draw=M=>{
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const md=d=>(+d.slice(5,7))+'月'+(+d.slice(8,10))+'日';
 const side=(p,cls,role)=>`<div class="side ${cls}"><span class="role">${role}</span><div class="nm" data-fit>${esc(p.name)}</div>
   <div class="q">${esc(p.q||'')}</div><div class="mv">${(p.mv||[]).slice(0,4).map(m=>`<span>${esc(m)}</span>`).join('')}</div></div>`;
 document.getElementById('c').innerHTML=`<div class="rays"></div><div class="dots"></div>
-<div class="top"><img src="../../icon-512.png"><span class="ttl">今日の一戦</span><span class="dt">${md(M.day)}</span></div>
-<div class="ring">${side(M.a,'a','人気の記事')}<div class="vs"><b>VS</b></div>${side(M.b,'b','挑戦者')}</div>
+<div class="top"><img src="../../icon-512.png"><span class="ttl">${esc(M.ttl||'今日の一戦')}</span><span class="dt">${esc(M.dtx||md(M.day))}</span></div>
+<div class="ring">${side(M.a,'a',M.ra===undefined?'人気の記事':M.ra)}<div class="vs"><b>VS</b></div>${side(M.b,'b',M.rb===undefined?'挑戦者':M.rb)}</div>
 <div class="ask"><span class="h">どっちが勝つ？</span><span class="s">予想してから観戦しよう</span></div>
 <div class="disc">※Wikipediaの記述をもとにした架空の試合です。実在の国・団体・人物の優劣を示すものではありません。</div>
 <div class="url">hyakkakenten.com</div>`;
