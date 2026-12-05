@@ -3369,7 +3369,8 @@ rep("""<div class="trow"><button type="button" class="btn big" id="pgo"${o.p?'':
 rep("""  prefBoardLater();
   $('#psel').onchange=""", """  prefBoardLater(); derbyDraw();
   $('#psel').onchange=""")
-rep("function prefBoard(){ prefReps();", "function prefBoard(){ prefReps(); derbyDraw();")   # 表を読むとき（API が使えるようになってから）にもダービーを描く
+rep("function prefBoard(){ prefReps();", "function prefBoard(){ prefReps(); derbyDraw();")
+rep("c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '", "c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '")   # 表を読むとき（API が使えるようになってから）にもダービーを描く
 rep("function prefEv(k,p){", r"""let DBY=null, DSIDE=null, DCAT=null;
 const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
 function derbyFetch(fresh){ if(!API) return Promise.resolve(null); if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }
@@ -3379,7 +3380,7 @@ async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await d
   if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
   const head=`<div class="pbh">今日の県ダービー</div><div class="pdvs"><b class="${DSIDE===j.a||dn.side===j.a?'me':''}">${esc(j.a)}</b><em>${j.wa}</em>−<em>${j.wb}</em><b class="${DSIDE===j.b||dn.side===j.b?'me':''}">${esc(j.b)}</b></div>${j.d?`<div class="fsub" style="text-align:center">引き分け ${j.d}</div>`:''}`;
   let body='';
-  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
+  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
   else if(!DSIDE) body=`<div class="trow"><button type="button" class="btn" data-side="${esc(j.a)}">${esc(j.a)}につく</button><button type="button" class="btn" data-side="${esc(j.b)}">${esc(j.b)}につく</button></div>`;
   else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
     const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);

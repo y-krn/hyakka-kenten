@@ -1435,7 +1435,7 @@ async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await d
   if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
   const head=`<div class="pbh">今日の県ダービー</div><div class="pdvs"><b class="${DSIDE===j.a||dn.side===j.a?'me':''}">${esc(j.a)}</b><em>${j.wa}</em>−<em>${j.wb}</em><b class="${DSIDE===j.b||dn.side===j.b?'me':''}">${esc(j.b)}</b></div>${j.d?`<div class="fsub" style="text-align:center">引き分け ${j.d}</div>`:''}`;
   let body='';
-  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
+  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
   else if(!DSIDE) body=`<div class="trow"><button type="button" class="btn" data-side="${esc(j.a)}">${esc(j.a)}につく</button><button type="button" class="btn" data-side="${esc(j.b)}">${esc(j.b)}につく</button></div>`;
   else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
     const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
@@ -1518,7 +1518,7 @@ prefDraw();
 
 /* ---------- 対戦 ---------- */
 let timer=null, current=null, MODE=null;   // MODE：王座戦の挑戦なら {res, no}
-function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):'自由対戦')+'</div>';
+function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):'自由対戦')+'</div>';
   return `<div class="ringhead th">${m.replay?'王座戦の記録（'+esc(dt(m.res.at))+'）':'王座戦'} ／ 第${m.no}代王者 ${esc(m.res.champ.display)} に ${esc(m.res.challenger.display)} が挑む</div>`; }
 function startBattle(pair){
   clearInterval(timer);
