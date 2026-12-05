@@ -1,4 +1,4 @@
-# 特集の試合ごとの共有画像を作る（手動で実行）。できた画像は成果物（artifact）として受け取り、data/sp/og/ に入れてコミットする
+# 特集の試合ごとの共有画像を作る（手動で実行。main で）。できた画像は data/sp/og/ にコミットし、サイトをデプロイし直す
 #   data/sp.json に試合を足したら動かす。すでにリポジトリにある画像は作り直さない（force で作り直す）
 name: 特集の試合の共有画像
 on:
@@ -13,6 +13,9 @@ on:
       force:
         description: すでにある画像も作り直す（1）
         default: ''
+permissions:
+  contents: write
+  actions: write
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -41,7 +44,12 @@ jobs:
           FORCE: ${{ inputs.force }}
           OUT: ${{ github.workspace }}/data/sp/og
         run: node render_sp.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sp-og
-          path: data/sp/og/*.jpg
+      - name: コミットして、サイトをデプロイし直す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/sp/og
+          if git diff --cached --quiet; then echo "新しい画像はない"; exit 0; fi
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -m "特集の試合の共有画像を足す（流れ「特集の試合の共有画像」）"
+          git pull --rebase -q origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }}
+          gh workflow run deploy-api.yml --ref ${{ github.ref_name }}
