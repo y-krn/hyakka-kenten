@@ -3397,7 +3397,7 @@ async function derbyDraw(){ const el=$('#pdby'); if(!el) return; let j=await der
   const go=$('#pdgo'); if(go) go.onclick=async()=>{ go.disabled=true; const q=DSIDE===j.a?j.b:j.a, op=derbyOp(R,q,DCAT,j.day), t=$('#pdsel').value;
     const a=await loadTitle(t), b=await loadTitle(op); if(a<0||b<0||a===b){ go.disabled=false; return; }
     ORIG={k:'pref',p:DSIDE,q,c:DCAT,n:0,rev:null,f:[],derby:j.day}; startBattle([a,b]); }; }
-function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return; O.fresh=true;
+function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return; O.fresh=API&&!NOSTAT;
   try{ localStorage.setItem('hk_derby',JSON.stringify({day:O.derby,side:O.p,r,me:F[c.ai][0],op:F[c.bi][0]})); }catch(_){}
   if(API&&!NOSTAT) fetch(API+'/api/derby',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({day:O.derby,side:O.p,r}),keepalive:true}).catch(()=>{}); }catch(_){} }
 function prefEv(k,p){""")
@@ -3413,7 +3413,7 @@ rep("  if($('#todg')) $('#todg').onclick=", "  if($('#todby')) $('#todby').oncli
 repall("history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):''));",
        "history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):''));")
 rep("{ const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; }",
-    "{ const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; else if(f.startsWith('derby:')){ const [d,p,qq,c]=f.slice(6).split(':').map(x=>{ try{ return decodeURIComponent(x); }catch(_){ return ''; } }); if(d===jstDay()&&PREFS.includes(p)&&PREFS.includes(qq)&&PCATS.includes(c)) ORIG={k:'pref',p,q:qq,c,n:0,rev:null,f:[],derby:d}; } }")
+    "{ const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; else if(f.startsWith('derby:')){ const [d,p,qq,c]=f.slice(6).split(':').map(x=>{ try{ return decodeURIComponent(x); }catch(_){ return ''; } }); if(d===jstDay()&&PREFS.includes(p)&&PREFS.includes(qq)&&PCATS.includes(c)){ ORIG={k:'pref',p,q:qq,c,n:0,rev:null,f:[],derby:d}; derbyFetch(); } } }")
 rep("    share+=`\\nあなたの県も応援しよう #${PRF.p}を応援`; }",
     "    if(PRF.derby) share=`【百科拳典 今日の県ダービー】${PRF.p}の${me}${w===null?`と${PRF.q}の${op}は引き分け。`:w===ai?`が、${PRF.q}の${op}に勝った！`:`は、${PRF.q}の${op}に敗れた…`}`;\n    share+=PRF.derby?`\\n#県ダービー #${PRF.p}を応援`:`\\nあなたの県も応援しよう #${PRF.p}を応援`; }")
 rep("const PRT=PRF?prefTail(PRF,w===null?null:w===ai):'';", "const PRT=PRF?(PRF.derby?derbyTail(PRF,w===null?null:w===ai):prefTail(PRF,w===null?null:w===ai)):'';")
