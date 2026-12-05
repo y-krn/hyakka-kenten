@@ -3358,11 +3358,11 @@ function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; pre
 #   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
 #   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
 #   主のボタンは「出陣する」1つにし、これまでの「応援試合」は副（btn）にする
-repall("</style>", r""".pdby .pdvs{display:flex;align-items:baseline;justify-content:center;gap:10px;font-weight:700;font-size:18px;margin:4px 0 2px}.pdby .pdvs em{font-style:normal;font-size:26px}.pdby .pdvs b.me{color:var(--hl)}
-.pdby .pdc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pdby select{margin:6px 0}.pdby .pdop{margin:4px 0}
+repall("</style>", r""".pdby .pdvs{display:flex;align-items:baseline;justify-content:center;gap:10px;font-weight:700;font-size:18px;margin:4px 0 2px}.pdby .pdvs em{font-style:normal;font-size:26px}.pdby .pdvs b.me{color:var(--a)}.pdby .trow .btn{flex:1}
+.pdby select{margin:6px 0}.pdby .pdop{margin:4px 0}
 </style>""")
 rep("""<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div>
-    <select id="psel\"""", """<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div><div id="pdby"></div>
+    <select id="psel\"""", """<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div><div id="pdby"></div><div class="pbd"><div class="pbh">いつもの応援試合</div></div>
     <select id="psel\"""")
 rep("""<div class="trow"><button type="button" class="btn big" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""",
     """<div class="trow"><button type="button" class="btn" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""")
@@ -3382,7 +3382,7 @@ async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await d
   else if(!DSIDE) body=`<div class="trow"><button type="button" class="btn" data-side="${esc(j.a)}">${esc(j.a)}につく</button><button type="button" class="btn" data-side="${esc(j.b)}">${esc(j.b)}につく</button></div>`;
   else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
     const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
-    body=`<div class="pdc">${cats.map(c=>`<button type="button" class="btn small dexf" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
+    body=`<div class="dexfl">${cats.map(c=>`<button type="button" class="btn small${c===DCAT?' on':''}" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
       <div class="pdop">相手：${esc(q)}の<b>${esc(nm(op||''))}</b></div>
       <select id="pdsel" aria-label="出陣する代表">${mine.map(t=>`<option value="${esc(t)}">${esc(nm(t))}</option>`).join('')}</select>
       <div class="trow"><button type="button" class="btn big" id="pdgo"${mine.length&&op?'':' disabled'}>出陣する</button></div>`; }
