@@ -3337,9 +3337,10 @@ rep('<p class="spbar" id="spbar" hidden></p>', '<p class="spbar" id="spbar"></p>
 repall("</style>", r""".spbar{min-height:24px}
 .tdvs .tdk{min-height:calc(1.4em*2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 @media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
-#today.tdload{min-height:272px}#today.tdload.tdl2{min-height:318px}
+#today.tdload.tdl2{min-height:287px}
 </style>""")
-#   ・今日の一戦の枠：準備中の高さ（240px）より、できあがった枠のほうが高く、下が約50px下がった → できあがりと同じ高さを空けておく
+#   ・今日の一戦の枠：遊んだことのある人は、できあがった枠に戦績表が加わるので、準備中の高さ（240px＋上下の余白）より約50px高く、下が下がった
+#     → 記録がある人だけ、準備中の高さを戦績表のぶん高くしておく（初めての人は今の240pxでちょうど同じ）
 #     戦績表（遊んだことのある人だけに出る）のぶんは、ページのスクリプトの最初のほう（記録の節の頭）で、記録があるときだけ足す
 #     （別の <script> を足すと、エンジンを取り出す処理が最初の <script> を読んでしまうので、記録の節に入れる）
 repall("/* ---------- 記録（この端末だけ） ---------- */\n", """/* ---------- 記録（この端末だけ） ---------- */
