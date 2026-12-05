@@ -1,0 +1,55 @@
+# 特集の試合ごとの共有画像を作る（手動で実行。main で）。できた画像は data/sp/og/ にコミットし、サイトをデプロイし直す
+#   data/sp.json に試合を足したら動かす。すでにリポジトリにある画像は作り直さない（force で作り直す）
+name: 特集の試合の共有画像
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: 開くページ（試すときはプレビュー版のURL）
+        default: https://hyakkakenten.com
+      only:
+        description: 特集のid（空なら全部）
+        default: ''
+      force:
+        description: すでにある画像も作り直す（1）
+        default: ''
+permissions:
+  contents: write
+  actions: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/og
+            icon-512.png
+            data/sp.json
+            data/sp
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/og/package-lock.json
+      - run: npm ci
+        working-directory: tools/og
+      - name: 画像を作る
+        working-directory: tools/og
+        env:
+          SITE: ${{ inputs.site }}
+          ONLY: ${{ inputs.only }}
+          FORCE: ${{ inputs.force }}
+          OUT: ${{ github.workspace }}/data/sp/og
+        run: node render_sp.mjs
+      - name: コミットして、サイトをデプロイし直す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/sp/og
+          if git diff --cached --quiet; then echo "新しい画像はない"; exit 0; fi
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -m "特集の試合の共有画像を足す（流れ「特集の試合の共有画像」）"
+          git pull --rebase -q origin ${{ github.ref_name }} && git push -q origin HEAD:${{ github.ref_name }}
+          gh workflow run deploy-api.yml --ref ${{ github.ref_name }}

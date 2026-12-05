@@ -434,6 +434,17 @@ async function prefCard(env, u) {
   const r = await env.ASSETS.fetch(new Request(new URL('/data/pref/card.json', u)));
   PCARD = { t: Date.now(), c: r.ok ? await r.json() : {} }; return PCARD.c;
 }
+// 特集（data/sp.json）：試合のURLと ?sp= の共有カード。試合ごとの画像は data/sp/og/<特集>-<番号>.jpg（tools/og/render_sp.mjs で作る。まだなければ既定の絵）
+let SPL = null;   // 10分覚えておく
+async function spList(env, u) {
+  if (SPL && Date.now() - SPL.t < 600e3) return SPL.l;
+  let l = []; try { const r = await env.ASSETS.fetch(new Request(new URL('/data/sp.json', u))); if (r.ok) l = (await r.json()).list || []; } catch (_) {}
+  SPL = { t: Date.now(), l }; return l;
+}
+async function spImg(env, u, id, k) {
+  const p = '/data/sp/og/' + id + '-' + k + '.jpg';
+  try { const r = await env.ASSETS.fetch(new Request(new URL(p, u))); return r.ok ? SITE + p : null; } catch (_) { return null; }
+}
 async function cardFor(env, u) {
   const q = u.searchParams, clip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
   const c = q.get('c');
@@ -462,7 +473,17 @@ async function cardFor(env, u) {
       image: SITE + '/data/pref/og/' + String(PREFS.indexOf(pf)).padStart(2, '0') + '.jpg',
       desc: (reps.length ? `${pf}の代表は${reps.join('、')}など。` : '') + 'ゆかりのある県の記事が、ほかの県の記事と戦う。今月の県対抗で、あなたの県は何位？' };
   }
+  const sp = q.get('sp');
+  if (sp && /^[\w-]{1,40}$/.test(sp)) {   // 特集のページ：いちばん新しい（投稿日を過ぎた）試合の画像
+    const x = (await spList(env, u)).find(y => y.id === sp);
+    if (x) { const jst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let k = 0; x.m.forEach((m, i) => { if (m.d <= jst) k = i; });
+      return { title: `${x.title} ― 百科拳典 特集`, url: SITE + '/?sp=' + encodeURIComponent(sp), image: await spImg(env, u, x.id, k), desc: (x.sub || '') + '。毎日1試合、勝つのはどっち？' }; }
+  }
   const a = q.get('a'), b = q.get('b');
+  if (a && b) {   // 特集の試合なら、特集の見出しと試合の画像（結果は書かない）
+    for (const x of await spList(env, u)) { const k = x.m.findIndex(m => m.a === a && m.b === b); if (k < 0) continue; const m = x.m[k];
+      return { title: `【${x.title} ${m.r}】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b), image: await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝つのはどっち？ 予想してから観戦しよう。' }; }
+  }
   if (a && b && a !== b && (await Promise.all([known(env, a), known(env, b)])).every(Boolean)) return { title: `${clip(a, 40)} vs ${clip(b, 40)} ― 百科拳典`, desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝ったのはどちらか。', url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) };
   return null;
 }
