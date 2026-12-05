@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@fontsource/dela-gothic-one/index.css">
+<link rel="stylesheet" href="node_modules/@fontsource/zen-kaku-gothic-new/700.css">
+<style>
+html,body{margin:0}
+:root{--ink:#111;--blue:#2357ff;--red:#e0402b;--gold:#ffd84d}
+.c{position:relative;width:1200px;height:630px;overflow:hidden;color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;background:var(--gold)}
+.rays{position:absolute;inset:-600px;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.55) 0 2.5deg,transparent 2.5deg 10deg)}
+.dots{position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.13) 1.6px,transparent 1.8px) 0 0/14px 14px}
+.top{position:absolute;left:40px;right:40px;top:26px;display:flex;align-items:center;gap:14px}
+.top img{width:58px;height:58px;border-radius:12px;border:3px solid var(--ink)}
+.top .ttl{font-family:"Dela Gothic One";font-size:46px;letter-spacing:.04em;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:4px 4px 0 var(--ink)}
+.top .dt{margin-left:auto;font-family:"Dela Gothic One";font-size:30px;background:var(--ink);color:var(--gold);padding:6px 18px;border-radius:8px;transform:rotate(2deg)}
+.box{position:absolute;left:40px;right:40px;top:112px;height:330px;box-sizing:border-box;background:#fff;border:5px solid var(--ink);box-shadow:9px 9px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px 40px}
+.big{font-family:"Dela Gothic One";font-size:92px;line-height:1.05;letter-spacing:.04em;text-align:center}
+.score{display:flex;align-items:center;gap:22px;font-family:"Dela Gothic One";font-size:58px}
+.chip{font-family:"Zen Kaku Gothic New";font-weight:700;font-size:26px;padding:4px 14px;border-radius:6px}
+.chip.r{background:var(--red);color:#fff} .chip.w{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink)}
+.n.r{color:var(--red)} .n.w{color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.sub{font-size:24px;font-weight:700;color:#444;text-align:center}
+.ask{position:absolute;left:40px;right:40px;bottom:46px;height:92px;display:flex;align-items:center;justify-content:center;gap:22px;background:var(--ink);color:#fff;border-radius:10px;transform:rotate(-1deg)}
+.ask .h{font-family:"Dela Gothic One";font-size:40px;color:var(--gold);letter-spacing:.04em}
+.ask .s{font-size:24px;font-weight:700}
+.disc{position:absolute;left:44px;bottom:14px;font-size:14px;font-weight:700;color:#333}
+.url{position:absolute;right:44px;bottom:10px;font-family:"Dela Gothic One";font-size:22px;letter-spacing:.06em}
+</style></head><body><div class="c" id="c"></div>
+<script>
+// 百科拳典 特集の結果の画像（1200×630）。決着のあとに𝕏で出す用。window.draw({ttl,dtx,big,score?,sub,ask,asks}) を呼んで撮影する
+//   score：{r:紅の勝ち数, w:白の勝ち数}（紅白のとき）。結果を書く画像なので、決着の前にサイトに置かない（URLを当てられると先に知られる）
+window.draw=M=>{
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('c').innerHTML=`<div class="rays"></div><div class="dots"></div>
+<div class="top"><img src="../../icon-512.png"><span class="ttl">${esc(M.ttl)}</span><span class="dt">${esc(M.dtx)}</span></div>
+<div class="box"><div class="big">${esc(M.big)}</div>
+${M.score?`<div class="score"><span class="chip r">紅組</span><span class="n r">${M.score.r}</span><span>－</span><span class="n w">${M.score.w}</span><span class="chip w">白組</span></div>`:''}
+<div class="sub">${esc(M.sub||'')}</div></div>
+<div class="ask"><span class="h">${esc(M.ask||'')}</span><span class="s">${esc(M.asks||'')}</span></div>
+<div class="disc">※Wikipediaの記述をもとにした架空の試合です。実在の国・団体・人物の優劣を示すものではありません。</div>
+<div class="url">hyakkakenten.com</div>`;
+document.fonts.ready.then(()=>{ document.body.dataset.ready=1; }); };
+</script></body></html>
