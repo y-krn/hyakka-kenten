@@ -3353,6 +3353,54 @@ try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).so
 rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();",
     """function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
 function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);""")
+# ---- 175. 今日の県ダービー（試作・2026-12-05）
+#   県の応援に「工夫の余地」と「ライバル」を足す。毎日、隣どうしの2県を全員共通の組み合わせにし（組み合わせはサーバー /api/derby が決める）、
+#   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
+#   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
+#   主のボタンは「出陣する」1つにし、これまでの「応援試合」は副（btn）にする
+repall("</style>", r""".pdby .pdvs{display:flex;align-items:baseline;justify-content:center;gap:10px;font-weight:700;font-size:18px;margin:4px 0 2px}.pdby .pdvs em{font-style:normal;font-size:26px}.pdby .pdvs b.me{color:var(--hl)}
+.pdby .pdc{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pdby select{margin:6px 0}.pdby .pdop{margin:4px 0}
+</style>""")
+rep("""<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div>
+    <select id="psel\"""", """<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div><div id="pdby"></div>
+    <select id="psel\"""")
+rep("""<div class="trow"><button type="button" class="btn big" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""",
+    """<div class="trow"><button type="button" class="btn" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""")
+rep("""  prefBoardLater();
+  $('#psel').onchange=""", """  prefBoardLater(); derbyDraw();
+  $('#psel').onchange=""")
+rep("function prefEv(k,p){", r"""let DBY=null, DSIDE=null, DCAT=null;
+const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
+function derbyFetch(fresh){ if(!API) return Promise.resolve(null); if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }
+const derbyOp=(R,q,c,day)=>{ const L=((R[q]||{})[c]||[]).slice(0,3); return L.length?L[hash('derby/'+day+'/'+c)%L.length]:null; };   /* 相手の県の代表は、その日・その種類で1つに決まる */
+async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await derbyFetch(); const el2=$('#pdby'); if(!el2||!j||!j.a) return;
+  const R=await prefLoad(), me=prefGet().p, dn=derbyGet(), done=dn.day===j.day, nm=t=>t.replace(/\s*\(.*\)$/,'');
+  if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
+  const head=`<div class="pbh">今日の県ダービー</div><div class="pdvs"><b class="${DSIDE===j.a||dn.side===j.a?'me':''}">${esc(j.a)}</b><em>${j.wa}</em>−<em>${j.wb}</em><b class="${DSIDE===j.b||dn.side===j.b?'me':''}">${esc(j.b)}</b></div>${j.d?`<div class="fsub" style="text-align:center">引き分け ${j.d}</div>`:''}`;
+  let body='';
+  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
+  else if(!DSIDE) body=`<div class="trow"><button type="button" class="btn" data-side="${esc(j.a)}">${esc(j.a)}につく</button><button type="button" class="btn" data-side="${esc(j.b)}">${esc(j.b)}につく</button></div>`;
+  else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
+    const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
+    body=`<div class="pdc">${cats.map(c=>`<button type="button" class="btn small dexf" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
+      <div class="pdop">相手：${esc(q)}の<b>${esc(nm(op||''))}</b></div>
+      <select id="pdsel" aria-label="出陣する代表">${mine.map(t=>`<option value="${esc(t)}">${esc(nm(t))}</option>`).join('')}</select>
+      <div class="trow"><button type="button" class="btn big" id="pdgo"${mine.length&&op?'':' disabled'}>出陣する</button></div>`; }
+  el2.innerHTML=`<div class="pbd pdby">${head}${body}</div>`;
+  el2.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ DSIDE=b.dataset.side; derbyDraw(); });
+  el2.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{ DCAT=b.dataset.cat; derbyDraw(); });
+  const go=$('#pdgo'); if(go) go.onclick=async()=>{ go.disabled=true; const q=DSIDE===j.a?j.b:j.a, op=derbyOp(R,q,DCAT,j.day), t=$('#pdsel').value;
+    const a=await loadTitle(t), b=await loadTitle(op); if(a<0||b<0||a===b){ go.disabled=false; return; }
+    ORIG={k:'pref',p:DSIDE,q,c:DCAT,n:0,rev:null,f:[],derby:j.day}; startBattle([a,b]); }; }
+function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return;
+  try{ localStorage.setItem('hk_derby',JSON.stringify({day:O.derby,side:O.p,r,me:F[c.ai][0],op:F[c.bi][0]})); }catch(_){}
+  if(API&&!NOSTAT) fetch(API+'/api/derby',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({day:O.derby,side:O.p,r}),keepalive:true}).catch(()=>{}); }catch(_){} }
+function prefEv(k,p){""")
+rep("if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);",
+    "if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); }")
+rep("const go=()=>{ PBD={t:Date.now(),", "const go=()=>{ derbyFetch(true); PBD={t:Date.now(),")
+repall("current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai)", "current.orig&&current.orig.k==='pref'?(current.orig.derby?'<button type=\"button\" class=\"btn big\" id=\"todby\">ダービーに戻る</button>':prefBtns(w===null?null:w===ai))")
+rep("  if($('#todg')) $('#todg').onclick=", "  if($('#todby')) $('#todby').onclick=()=>{ const d=$('#pref'); if(d) d.scrollIntoView({block:'start'}); };\n  if($('#todg')) $('#todg').onclick=")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
