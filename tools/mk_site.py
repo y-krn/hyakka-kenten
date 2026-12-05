@@ -3369,6 +3369,7 @@ rep("""<div class="trow"><button type="button" class="btn big" id="pgo"${o.p?'':
 rep("""  prefBoardLater();
   $('#psel').onchange=""", """  prefBoardLater(); derbyDraw();
   $('#psel').onchange=""")
+rep("function prefBoard(){ prefReps();", "function prefBoard(){ prefReps(); derbyDraw();")   # 表を読むとき（API が使えるようになってから）にもダービーを描く
 rep("function prefEv(k,p){", r"""let DBY=null, DSIDE=null, DCAT=null;
 const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
 function derbyFetch(fresh){ if(!API) return Promise.resolve(null); if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }

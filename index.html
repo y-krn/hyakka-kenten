@@ -1473,7 +1473,7 @@ function prefBoardLater(){ const el=$('#pboard'); if(!el) return; if(PBD){ setTi
 function prefReps(){ const el=$('#preps'), me=prefGet().p; if(!el||!me) return;   // 選んだ県の代表（種類ごとに上位3つ）
   prefLoad().then(R=>{ const r=R[me]||{}, el=$('#preps'); if(!el||prefGet().p!==me) return; const nm=t=>t.replace(/\s*\(.*\)$/,'');
     el.innerHTML=`<div class="pbd"><div class="pbh">${esc(me)}の代表</div><dl class="preps">${PCATS.filter(k=>(r[k]||[]).length).map(k=>`<dt>${k}</dt><dd>${r[k].slice(0,3).map(t=>esc(nm(t))).join('、')}</dd>`).join('')}</dl></div>`; }); }
-function prefBoard(){ prefReps(); const el=$('#pboard'); if(!el||!API) return;
+function prefBoard(){ prefReps(); derbyDraw(); const el=$('#pboard'); if(!el||!API) return;
   prefFetch();
   PBD.p.then(j=>{ const el=$('#pboard'); if(!el||!j||!Array.isArray(j.rows)) return; const me=prefGet().p;
     const S=j.rows.map(x=>({...x,s:x.w-x.l})).sort((a,b)=>b.s-a.s||b.w-a.w||(a.p<b.p?-1:a.p>b.p?1:0)), rk=S.findIndex(x=>x.p===me);
