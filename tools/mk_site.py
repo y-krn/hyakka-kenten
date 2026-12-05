@@ -2938,6 +2938,90 @@ repall("""  if(!bot){ const go=()=>{ ['pointerdown','scroll','keydown','touchsta
 # ---- 152. 検索に載る道を整える：トップのページの題名に、何のゲームかを入れる（2026-11-28）
 repall("""<title>百科拳典（ひゃっかけんてん）</title>""", """<title>百科拳典（ひゃっかけんてん）｜Wikipediaの記事どうしが事実で戦うブラウザゲーム</title>""")
 
+# ---- 153. 百科ダンジョンを「目的地へのリンクたどり＋目的地で決戦」にする（試作。2026-11-28）
+#   毎日、入口と目的地をお題にする（同じ日なら誰でも同じ）。お題とリンクのつながりは前もって作ってある（tools/links_build.py。Releases から配る）。遊ぶときに Wikipedia には問い合わせない
+#   道中は戦わない。いまいる記事のリンク先から扉を6つ出す（目的地がリンク先にあれば必ず入れる）。扉は全部のリンク先からくじで選ぶ（日・記事ごとに決まる）
+#   （2026-11-30：🔭（目的地にリンクしている扉の目印）は外した。扉ごとにリンクのつながりを読むので重く、答えが見えすぎる）
+#   くぐった記事を「相棒」にできる（何度でも替えられる。決戦の下馬評を優勢／互角／劣勢で見せる）。目的地に着いたら、相棒と目的地の記事で1回だけ試合をする
+#   お題は、入口のままでは勝てず、道中のどれかの記事が目的地に勝てるものだけにする。道のりの扉（助け舟）は3リンク目から、扉の中に道のりの記事がなければ足す
+#   10手で着けなければ終わり。記録は hk-dg2（この端末だけ）
+repall("""async function dgInit0(){ const box=$('#dgbox'); if(!box) return;""",
+       """/* ---- 目的地へのリンクたどり ---- */
+const DG2_MAX=10, DG2_DOORS=6;
+let DG2=null;   // {day, s（入口の記事名）, goal, gi, walk, near:Set（目的地にリンクしている記事）, pos, me, path:[{t,ev}], seen:Set}
+const dg2Rec=()=>{ try{ const o=JSON.parse(localStorage.getItem('hk-dg2')||'{}'); return o.day===jstDay()?o:null; }catch(_){ return null; } };
+const dg2Save=(end)=>{ if(!DG2) return; try{ localStorage.setItem('hk-dg2',JSON.stringify({day:DG2.day,s:DG2.s,goal:DG2.goal,path:DG2.path,me:F[DG2.me][1],end:end||''})); }catch(_){} };
+const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal').length;
+const DG2E={start:'🏁',step:'🚪',goal:'🏆'};
+const dg2Path=path=>path.map((p,k)=>`${k?`<span class="dgn">${k}</span>`:''}${DG2E[p.ev]||'🚪'}${esc(p.t)}`).join(' → ');
+const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着、決戦に勝利`:o.end==='lose'?`${n}リンクで到着、決戦に敗れた`:o.end==='draw'?`${n}リンクで到着、決戦は引き分け`:o.end==='over'?`${DG2_MAX}リンクで届かず`:`${n}リンクで引き返した`; };
+function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''); return `百科ダンジョン ${md}\n${o.s} から ${o.goal} へ：${dg2Line(o)}${o.me&&o.end&&o.end!=='quit'&&o.end!=='over'?`（相棒：${o.me}）`:''}\n${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}\n${o.path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }
+/* リンクのつながり（data/l。Releases から配る）：1ファイルに振り分け4つ分。記事の番号 = 振り分け番号×1024 + data/t の並び順 */
+const TLIST={}, LFILE={};
+function tlist(k){ if(!TLIST[k]) TLIST[k]=fetch('data/t/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete TLIST[k]; throw e; }); return TLIST[k]; }
+function lfile(j){ if(!LFILE[j]) LFILE[j]=fetch('data/l/'+j+'.bin?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const b=new Uint8Array(await r.arrayBuffer()); let p=0;
+    const rd=()=>{ let x=0, s=1, c; do{ c=b[p++]; x+=(c&0x7f)*s; s*=128; }while(c&0x80); return x; };
+    const out=[]; for(let q=0;q<4;q++){ const n=rd(), rows=new Array(n); for(let i=0;i<n;i++){ const m=rd(), L=new Array(m); let prev=-1; for(let z=0;z<m;z++){ prev=prev+1+rd(); L[z]=prev; } rows[i]=L; } out.push(rows); } return out; }).catch(e=>{ delete LFILE[j]; throw e; }); return LFILE[j]; }
+async function tid(t){ const k=fnv(t)%NB, T=await tlist(k), i=T.indexOf(t); return i<0?-1:(k<<10)|i; }
+async function linkIds(t){ const k=fnv(t)%NB, T=await tlist(k), i=T.indexOf(t); if(i<0) return []; const f=await lfile(k>>2); return (f[k&3]||[])[i]||[]; }
+async function idTitle(id){ const T=await tlist(id>>10); return T[id&1023]; }
+/* 今日のお題（data/dg/YYYY-MM.json。つながりと一緒に前もって作ってある）：入口の候補と、目的地までの最短の道の候補。
+   ここでは「入口のままでは目的地に勝てず、道中のどれかの記事なら勝てる」最初のものを選ぶ（誰が開いても同じになる） */
+async function dg2Puzzle(day){ const j=await fetch('data/dg/'+day.slice(0,7)+'.json?v='+VER).then(r=>r.ok?r.json():null).catch(()=>null); const opts=j&&j[day]; if(!opts) return null;
+  for(const o of opts){ const i0=await loadTitle(o.s).catch(()=>-1); if(i0<0||BLOCK.has(i0)||isChamp(i0)||NORAND.has(F[i0][1])) continue;
+    for(const p of o.g){ const ids=await Promise.all(p.map(t=>loadTitle(t).catch(()=>-1))); if(ids.some(x=>x<0)) continue; const gi=ids[ids.length-1]; if(BLOCK.has(gi)||isChamp(gi)) continue;
+      const wins=i=>analyze(i,gi,true).r.w===i; if(!wins(i0)&&ids.slice(1,-1).some(wins)) return {i0,gi,walk:p}; } }
+  return null; }
+async function dg2Doors(){ const here=F[DG2.pos][1], ids=await linkIds(here), S=new Set(ids);
+  const must=[]; if(S.has(DG2.gid)) must.push(DG2.goal); let help=null; if(!must.length&&dg2Hops(DG2.path)>=2){ for(let j=DG2.wid.length-2;j>=1;j--) if(S.has(DG2.wid[j])){ help=DG2.walk[j]; break; } }   /* 道のりの扉（助け舟）は3リンク目から。扉の中になければ足す */
+  const key=new Map(ids.map(x=>[x,hash('dg2/'+DG2.day+'/'+here+'/'+x)])), cand=ids.filter(x=>x!==DG2.gid).sort((a,b)=>key.get(a)-key.get(b)).slice(0,60);
+  const ts=(await Promise.all(cand.map(x=>idTitle(x).catch(()=>null)))).filter(t=>t&&!DG_NG.test(t)&&!DG2.seen.has(t));
+  const P=new Set(POPULAR), A=ts.filter(t=>P.has(t)), B=ts.filter(t=>!P.has(t)), order=[];
+  for(let k=0;k<Math.max(A.length,B.length);k++){ if(k<A.length) order.push(A[k]); if(k<B.length) order.push(B[k]); }   /* よく読まれている記事と、そうでない記事を交互に（扉が似たものばかりにならないように） */
+  const out=[]; for(const t of must){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)) out.push(i); }
+  for(let k=0;k<order.length&&k<36&&out.length<DG2_DOORS;k+=12){ const L=await Promise.all(order.slice(k,k+12).map(t=>loadTitle(t).catch(()=>-1)));
+    for(const i of L){ if(out.length>=DG2_DOORS) break; if(i<0||BLOCK.has(i)||isChamp(i)||NORAND.has(F[i][1])||out.includes(i)) continue; out.push(i); } }
+  if(help&&!out.some(i=>F[i][1]===help)){ const hi=await loadTitle(help).catch(()=>-1); if(hi>=0&&!BLOCK.has(hi)){ if(out.length>=DG2_DOORS) out[out.length-1]=hi; else out.push(hi); } }
+  return out.sort((a,b)=>hash('dg2-door/'+DG2.day+'/'+F[a][1])-hash('dg2-door/'+DG2.day+'/'+F[b][1])); }
+/* 決戦の下馬評（試合前の見込み。番狂わせはありうる）：優勢／互角／劣勢 */
+const dg2Odds=i=>{ try{ const b=analyze(i,DG2.gi).baseW; return b===i?'優勢':b===null||b===undefined?'互角':'劣勢'; }catch(_){ return ''; } };
+const dg2Head=()=>`<div class="dgfl">${dg2Hops(DG2.path)}／${DG2_MAX}リンク</div><div>目的地：<b>${esc(F[DG2.gi][0])}</b>　${dgClue(DG2.gi)}</div><div>いまいる記事：<b>${esc(F[DG2.pos][0])}</b>　${dgClue(DG2.pos)}${DG2.pos!==DG2.me?`<br><span class="dgc">相棒にしたときの決戦の下馬評：${dg2Odds(DG2.pos)}</span>`:''}</div><div>相棒：<b>${esc(F[DG2.me][0])}</b>　<span class="dgc">決戦の下馬評：${dg2Odds(DG2.me)}</span></div><div class="dgpath">${dg2Path(DG2.path)}</div>`;
+async function dg2Start(i0,walk,near){ const wid=await Promise.all(walk.map(t=>tid(t))); DG2={day:jstDay(),s:F[i0][1],goal:walk[walk.length-1],gi:TIX[walk[walk.length-1]],gid:wid[wid.length-1],walk,wid,near,pos:i0,me:i0,path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]])}; dg2Save(''); dg2Floor(); }
+async function dg2Floor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgst">扉を探しています…</div>`;
+  if(dg2Hops(DG2.path)>=DG2_MAX){ dg2End('over'); return; }
+  let doors; try{ doors=await dg2Doors(); }catch(_){ doors=null; } if(!DG2) return;
+  if(!doors){ box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgres">扉を開けませんでした（通信を確かめてください）</div><button type="button" class="btn big dgin" id="dgretry">もう一度</button>`; $('#dgretry').onclick=()=>dg2Floor(); return; }
+  if(!doors.length){ dg2End('quit','🧱 この先に扉がない'); return; }
+  const canTake=DG2.pos!==DG2.me;
+  box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgq">どの扉に進む？</div><div class="dgdoors">${doors.map((d,k)=>`<button type="button" class="btn dgd" data-k="${k}"><span>${F[d][1]===DG2.goal?'🏆':'🚪'} <b>${esc(F[d][0])}</b><br>${dgClue(d)}</span></button>`).join('')}</div><div class="trow">${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}<button type="button" class="btn small" id="dgquit">引き返す</button></div>`;
+  box.querySelectorAll('.dgd').forEach(b=>b.onclick=()=>dg2Go(doors[+b.dataset.k]));
+  if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };
+  $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }
+function dg2Go(d){ DG2.seen.add(F[d][1]);
+  if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Final(d); return; }
+  DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }
+/* 目的地での決戦：連れてきた選手と、目的地の記事で1回だけ */
+function dg2Final(g){ dgPlay(); const me=DG2.me, an=analyze(me,g), r=an.r, w=r.w; const how=r.how||(r.kind==='KO'?r.tick+'カウントでKO':r.kind==='判定'?'判定':r.kind||''); const dm=(an.dec||[]).find(x=>x.who===w&&x.move); const key=dm?`。決め手は【${esc(dm.move)}】`:'';
+  const end=w===me?'win':w===null?'draw':'lose';
+  dg2End(end, end==='win'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が勝った！<div class="dgc">${esc(how)}${key}</div>`:end==='draw'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦は引き分け`:`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が敗れた…<div class="dgc">相手の${esc(how)}${key}</div>`, [me,g]); }
+function dg2End(end,msg,pair){ dg2Save(end); const o=dg2Rec()||{day:DG2.day,s:DG2.s,goal:DG2.goal,path:DG2.path,me:F[DG2.me][1],end}; const share=dg2Share(o), box=$('#dgbox');
+  box.innerHTML=`<div class="dgfl">${esc(dg2Line(o))}</div>${msg?`<div class="dgres${end==='lose'?' lose':''}">${msg}</div>`:end==='over'?`<div class="dgres lose">⌛ ${DG2_MAX}リンクで目的地に届かなかった</div>`:''}<div class="dgpath">${dg2Path(o.path)}</div><button type="button" class="btn big dgin" id="dgcopy">${dgShareLab()}</button><div class="dgsub">${pair?`<button type="button" class="btn small" id="dgw">決戦を観戦</button>`:''}<button type="button" class="btn small" id="dgagain">閉じる</button></div>`;
+  $('#dgcopy').onclick=()=>dgCopy(share);
+  if($('#dgw')) $('#dgw').onclick=()=>{ MODE=null; ORIG={k:'dg'}; startBattle(pair); };
+  $('#dgagain').onclick=()=>{ DG2=null; dgInit(); }; }
+async function dgInit0(){ const box=$('#dgbox'); if(!box) return; return dg2Init(); }
+async function dg2Init(){ const box=$('#dgbox'); if(!POPULAR.length){ box.textContent='今日のお題を用意できませんでした。'; return; } const day=jstDay();
+  const o=dg2Rec(); if(o&&o.end){ box.innerHTML=`<div class="dgfl">今日は ${esc(dg2Line(o))}</div><div class="dgst">${esc(o.s)} から ${esc(o.goal)} へ</div><div class="dgpath">${dg2Path(o.path)}</div><button type="button" class="btn big dgin" id="dgcopy">${dgShareLab()}</button><div class="dgst">次のお題は明日</div>`; $('#dgcopy').onclick=()=>dgCopy(dg2Share(o)); return; }
+  if(o&&!o.end){ o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }   /* 途中で離れたら、そこまでで引き返した扱い */
+  box.innerHTML='<div class="dgst">今日のお題を用意しています…</div>';
+  const pz=await dg2Puzzle(day).catch(()=>null); const t0=pz?pz.i0:-1, gi=pz?pz.gi:-1, walk=pz?pz.walk:null;
+  if(gi<0){ box.innerHTML='<div class="dgst">今日のお題を用意できませんでした。少しあとで開き直してください。</div>'; return; }
+  box.innerHTML=`<div class="dgst">今日のお題</div><div class="dgq">${esc(F[t0][0])} から ${esc(F[gi][0])} へ</div><div class="dgst">目的地：${dgClue(gi)}</div><button type="button" class="btn big dgin" id="dgtoday">出発する</button><div class="dgst">リンクの扉をたどって、${DG2_MAX}リンク以内に目的地へ。途中の記事を相棒にして、目的地の記事と1回だけ決戦する。1日1回</div>`;
+  $('#dgtoday').onclick=()=>dg2Start(t0,walk,new Set()); }
+async function dgInit0_old(){ const box=$('#dgbox'); if(!box) return;""")
+repall("""<span>リンクの扉をくぐって、どこまで潜れるか</span>""", """<span>リンクの扉をたどって、目的地へ</span>""")
+repall("""<small>リンクの扉をくぐって潜る</small>""", """<small>リンクをたどって目的地へ</small>""")
+
 # ---- 154. 今日の一戦の組み合わせを、一度出したら変えない（2026-11-28）
 #   組み合わせは人気記事の一覧から計算するので、記事データを作り直すと過去の日（共有済みのリンク）も替わってしまう
 #   共有画像を作ったとき（毎日0時すぎ）にサーバーへ預けた組み合わせ（表 today_og）があれば、それを使う。預けたものがない日（未来・預ける前）だけ計算する
@@ -2967,6 +3051,10 @@ rep("""  const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""",
   const best=[...R].sort((a,b)=>b.defenses-a.defenses||a.id-b.id)[0];""")
 rep("${fame.map(plq).join('')", "${fame.map(row).join('')")
 
+# ---- 156. 百科ダンジョン：扉に出さない記事に「◯◯年の…」と元号（昭和・平成など）も足す（2026-11-29）
+#   お題を作る tools/links_build.py の HUB と同じ決まり。お題の道筋も、扉に出る記事だけで作る
+rep(r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世紀$|一覧|^日本$|^日本語$|^英語$|^アメリカ合衆国$|^東京都$|^ウィキ|^Wikipedia|^ISBN|^国際標準|^バーチャル国際典拠|^典拠管理|^世界の国/;""", r"""const DG_NG=/^(紀元前)?\d+年(代)?$|^\d+月\d+日$|^\d+月$|^\d+世紀$|一覧|^日本$|^日本語$|^英語$|^アメリカ合衆国$|^東京都$|^ウィキ|^Wikipedia|^ISBN|^国際標準|^バーチャル国際典拠|^典拠管理|^世界の国|^\d+年の|^(昭和|平成|令和|大正|明治)$/;   /* tools/links_build.py の HUB と同じ */""")
+
 # 確認画面の枠と、使わなくなった表示を消す
 rep('  <section id="review" class="card" hidden></section>\n', '')
 # ---- 県対抗の順位を「勝ち越し数（勝ち−負け）」の順にする。同じなら勝ち数の多い順（2026-11-30）
@@ -2992,12 +3080,105 @@ rep("  if(noIntro) begin();\n  else { const o=document.createElement('div'); o.c
 rep("midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m));", """if(moves.length>5){ midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m)); const pre=moves[moves.length-2], n=moves.length-5;
       log.push(sys('（このあとも技の応酬が'+n+'手続いた）',pre.hp)); log.push(moves[moves.length-1]); }   /* 決着の一撃 */
     else midKai(moves,K0,ai,bi).forEach(m=>log.push(m));""")
+# ---- 157. 百科ダンジョン：目的地に着いたら、到着を祝う場面を出してから、相棒を選んで決戦を観戦する（試作。2026-12-02）
+#   これまでは着いた瞬間に決戦の結果まで1枚の札で出て、着いた喜びより「敗れた」が先に目に入った。決戦も自動で済み、観戦は押したときだけだった
+#   1) 到着の場面：🏆 到着！ 目的地の名前、リンク数（最短の道と比べる）、たどった道
+#   2) 決戦：通ってきた記事から相棒を選ぶと、入場の演出から決戦が始まる（試合の結果の札に「ダンジョンに戻る」）
+#   3) 結果の札と共有の文は2段：先に到着（リンク数・道のり）、後に決戦の勝ち負け。決戦に負けても赤い枠にしない
+repall("if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Final(d); return; }",
+       "if(F[d][1]===DG2.goal){ DG2.path.push({t:F[d][1],ev:'goal'}); dg2Arrive(d); return; }")
+repall("function dg2Final(g){", """/* 到着の場面：着いたことを祝ってから、決戦の相棒を選ぶ */
+async function dg2Arrive(g){ dg2Save(''); const box=$('#dgbox'), n=dg2Hops(DG2.path), best=Math.max(1,DG2.walk.length-1);
+  const names=[...new Set(DG2.path.filter(p=>p.ev!=='goal').map(p=>p.t))], ids=[];
+  for(const t of names){ const i=await loadTitle(t).catch(()=>-1); if(i>=0&&!BLOCK.has(i)&&!ids.includes(i)) ids.push(i); }
+  if(!ids.includes(DG2.me)) ids.unshift(DG2.me);
+  box.innerHTML=`<div class="dgarr"><div class="dgtro" aria-hidden="true">🏆</div><div class="dgfl">到着！</div><div class="dgq">${esc(F[g][0])}</div><div class="dgst">${n<=best?'<b>最短ルート！</b> ':''}${n}リンクで到着${n>best?`（最短は${best}リンク）`:''}</div></div><div class="dgpath">${dg2Path(DG2.path)}</div><div class="dgq">決戦の相棒を選ぶ</div><div class="dgdoors">${ids.map(i=>`<button type="button" class="btn dgd dgme" data-i="${i}"><span><b>${esc(F[i][0])}</b>${i===DG2.me?'（いまの相棒）':''}<br><span class="dgc">決戦の下馬評：${dg2Odds(i)}</span></span></button>`).join('')}</div>`;
+  box.querySelectorAll('.dgme').forEach(b=>b.onclick=()=>{ DG2.me=+b.dataset.i; dg2Final(g); });
+  try{ box.scrollIntoView({block:'start',behavior:'smooth'}); }catch(_){} }
+function dg2Final(g){""")
+# 決戦は結果を先に記録してから、入場の演出つきで観戦する
+repall("""  dg2End(end, end==='win'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が勝った！<div class="dgc">${esc(how)}${key}</div>`:end==='draw'?`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦は引き分け`:`🏆 目的地の<b>${esc(F[g][0])}</b>に到着。決戦で相棒の<b>${esc(F[me][0])}</b>が敗れた…<div class="dgc">相手の${esc(how)}${key}</div>`, [me,g]); }""",
+       """  const n=dg2Hops(DG2.path), arr=`<div class="dgres1">🏆 <b>${esc(F[g][0])}</b>に到着（${n}リンク）</div>`;
+  dg2End(end, arr+(end==='win'?`<div>決戦：相棒の<b>${esc(F[me][0])}</b>が勝利！<div class="dgc">${esc(how)}${key}</div></div>`:end==='draw'?`<div>決戦：引き分け</div>`:`<div>決戦：相棒の<b>${esc(F[me][0])}</b>は惜しくも敗れた<div class="dgc">相手の${esc(how)}${key}</div></div>`), [me,g]);
+  MODE=null; ORIG={k:'dg',live:1}; startBattle([me,g]); }""")
+repall("""const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着、決戦に勝利`:o.end==='lose'?`${n}リンクで到着、決戦に敗れた`:o.end==='draw'?`${n}リンクで到着、決戦は引き分け`:""",
+       """const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着！ 決戦も勝利`:o.end==='lose'?`${n}リンクで到着！ 決戦は惜しくも敗れた`:o.end==='draw'?`${n}リンクで到着！ 決戦は引き分け`:""")
+# 共有の文：先に到着と道のり、後に決戦
+repall("""function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''); return `百科ダンジョン ${md}\n${o.s} から ${o.goal} へ：${dg2Line(o)}${o.me&&o.end&&o.end!=='quit'&&o.end!=='over'?`（相棒：${o.me}）`:''}\n${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}\n${o.path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }""",
+       """function dg2Share(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''), n=dg2Hops(o.path), arr=['win','lose','draw'].includes(o.end);
+  const head=arr?`${o.s} から ${o.goal} へ：${n}リンクで到着！`:`${o.s} から ${o.goal} へ：${dg2Line(o)}`;
+  const fin=arr?`\n決戦：${o.end==='win'?'勝利':o.end==='draw'?'引き分け':'惜しくも敗れた'}（相棒：${o.me}）`:'';
+  return `百科ダンジョン ${md}\n${head}\n${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}\n${o.path.map(p=>p.t).join(' → ')}${fin}\n${location.origin}/`; }""")
+repall("""${msg?`<div class="dgres${end==='lose'?' lose':''}">${msg}</div>`""", """${msg?`<div class="dgres${end==='over'||end==='quit'?' lose':''}">${msg}</div>`""")
+repall("const noIntro=reduce||(current.orig&&current.orig.k==='dg');", "const noIntro=reduce||(current.orig&&current.orig.k==='dg'&&!current.orig.live);   /* ダンジョンの決戦は、着いてすぐの1回目だけ入場の演出から */")
+repall("current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):", """current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai):current.orig&&current.orig.k==='dg'?'<button type="button" class="btn big" id="todg">ダンジョンに戻る</button>':""")
+repall("{ const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }",
+       "{ const o=current.orig; if($('#toorig')&&o) $('#toorig').onclick=()=>o.k==='fam'?openFam(o.key):openMine(); }\n  if($('#todg')) $('#todg').onclick=()=>{ const d=$('#dg'); if(!d) return; const m=d.closest('details'); if(m) m.open=true; d.scrollIntoView({block:'start'}); };")
+repall(".dgres.lose{border-color:var(--red,#c33)}", """.dgres.lose{border-color:var(--red,#c33)}
+.dgres1{font-weight:700;margin-bottom:4px}
+.dgarr{text-align:center;padding:4px 0 2px}
+.dgarr .dgfl{font-size:28px}
+.dgtro{font-size:52px;line-height:1.1;animation:dgpop .7s cubic-bezier(.2,1.6,.4,1) both}
+.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:dgup .5s ease-out both}
+.dgarr .dgq{animation-delay:.15s;font-size:18px}.dgarr .dgst{animation-delay:.3s}
+@keyframes dgpop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes dgup{0%{transform:translateY(8px);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.dgtro,.dgarr .dgfl,.dgarr .dgq,.dgarr .dgst{animation:none}}""")
 # ---- 158. 入場の演出：画面を押したら演出を飛ばして試合を始める（2026-12-02）
 #   これまでは演出が押した指を素通しにしていたので、押すと下の画面（前の画面のボタンや何もない所）に当たり、
 #   （押した指が離れたとき＝click で進める。押した瞬間に消すと、離したときの click が下の画面に当たるため）
 #   「何も出ずに元の画面に戻った」「何もない所を押した」ように感じた。演出が押した指を受け止め、すぐ試合に進める
 repall(".intro{position:fixed;inset:0;z-index:60;overflow:hidden;pointer-events:none;", ".intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;")
 repall("document.body.append(o); introT=setTimeout(begin,1900); }", "o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }")
+# ---- 159. 百科ダンジョン：決戦の下馬評を出さない（2026-12-03）
+#   下馬評は技を使わない基本の強さだけの見込みで、「優勢」でも負けることがあり紛らわしかった。
+#   お題は「道の途中に勝てる相棒がいる」ものだけになった（tools/dg_win.mjs）ので、誰が勝てるかは遊ぶ人が見抜く
+repall("${DG2.pos!==DG2.me?`<br><span class=\"dgc\">相棒にしたときの決戦の下馬評：${dg2Odds(DG2.pos)}</span>`:''}", "")
+repall("<b>${esc(F[DG2.me][0])}</b>　<span class=\"dgc\">決戦の下馬評：${dg2Odds(DG2.me)}</span></div>", "<b>${esc(F[DG2.me][0])}</b></div>")
+repall("${i===DG2.me?'（いまの相棒）':''}<br><span class=\"dgc\">決戦の下馬評：${dg2Odds(i)}</span></span>", "${i===DG2.me?'（いまの相棒）':''}</span>")
+# ---- 160. 百科ダンジョン：「引き返す」をやめて「1つ戻る」にする（2026-12-03）
+#   新しい版は途中で戦わないので、引き返して守るものがなく、押しても決戦なしで終わるだけだった（離れれば同じ扱いになる）
+#   代わりに、1つ前の記事に戻れるようにする。戻るのにも1リンク使う（遠回りしてでも戻るかを考える）。行き止まりでも戻れる
+#   途中でページを離れたときの終わり方（quit）は「中断」と書く
+repall("const DG2E={start:'🏁',step:'🚪',goal:'🏆'};", "const DG2E={start:'🏁',step:'🚪',goal:'🏆',back:'↩️'};")
+repall("const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal').length;", "const dg2Hops=path=>path.filter(p=>p.ev==='step'||p.ev==='goal'||p.ev==='back').length;")
+repall(":`${n}リンクで引き返した`; };", ":`${n}リンクで中断`; };")
+repall("path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]])};", "path:[{t:F[i0][1],ev:'start'}],seen:new Set([F[i0][1]]),trail:[]};")
+repall("""  if(!doors.length){ dg2End('quit','🧱 この先に扉がない'); return; }
+  const canTake=DG2.pos!==DG2.me;""", """  const canBack=DG2.trail.length>0, backB=canBack?`<button type="button" class="btn small" id="dgback">1つ戻る（${esc(F[DG2.trail[DG2.trail.length-1]][0])}・1リンク使う）</button>`:'';
+  if(!doors.length){ if(!canBack){ dg2End('quit','🧱 この先に扉がない'); return; }
+    box.innerHTML=`<div class="dgst">${dg2Head()}</div><div class="dgres">🧱 この先に扉がない</div><div class="trow">${backB}</div>`; $('#dgback').onclick=dg2Back; return; }
+  const canTake=DG2.pos!==DG2.me;""")
+repall("""<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}<button type="button" class="btn small" id="dgquit">引き返す</button></div>`;""", """<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;""")
+repall("""  $('#dgquit').onclick=()=>dg2End('quit','🏳️ 引き返した'); }""", """  if($('#dgback')) $('#dgback').onclick=dg2Back; }
+/* 1つ前の記事に戻る（1リンク使う） */
+function dg2Back(){ if(!DG2||!DG2.trail.length) return; const p=DG2.trail.pop(); DG2.path.push({t:F[p][1],ev:'back'}); DG2.pos=p; dg2Save(''); dg2Floor(); }""")
+repall("DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }", "DG2.trail.push(DG2.pos); DG2.path.push({t:F[d][1],ev:'step'}); DG2.pos=d; dg2Save(''); dg2Floor(); }")
+# ---- 161. 百科ダンジョン：途中の「相棒にする」をやめる（2026-12-03）
+#   相棒は目的地に着いたときに、通ってきた記事から選ぶようになった（157）ので、途中で決める意味がなくなった
+#   扉の下は「1つ戻る」だけにし、上の「相棒：」の行と、到着の場面の「（いまの相棒）」も出さない
+repall("""</b>　${dgClue(DG2.pos)}</div><div>相棒：<b>${esc(F[DG2.me][0])}</b></div><div class="dgpath">""", """</b>　${dgClue(DG2.pos)}</div><div class="dgpath">""")
+repall("""  const canTake=DG2.pos!==DG2.me;\n""", "")
+repall("""${canTake?`<button type="button" class="btn small" id="dgtake">相棒にする</button>`:''}${backB}</div>`;""", """${backB}</div>`;""")
+repall("""  if($('#dgtake')) $('#dgtake').onclick=()=>{ DG2.me=DG2.pos; dg2Save(''); dg2Floor(); };\n""", "")
+repall("""</b>${i===DG2.me?'（いまの相棒）':''}</span></button>`""", """</b></span></button>`""")
+# ---- 162. 百科ダンジョン：途中で読み込み直しても、続きから遊べるようにする（2026-12-03）
+#   これまでは途中で離れる・読み込み直すと「中断」で終わっていた。途中の道のり（hk-dg2 の path）は保存しているので、
+#   開き直したら同じお題を出し直し、道のりをたどり直して（戻る・相棒・見た扉も）その場所から続ける。目的地に着いて相棒を選ぶ前なら、到着の場面から
+#   お題が変わっていた（配布データが替わったなど）・記事が読めないときだけ、これまでどおり「中断」で終わる
+repall("""  if(o&&!o.end){ o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }   /* 途中で離れたら、そこまでで引き返した扱い */""",
+"""  if(o&&!o.end){ box.innerHTML='<div class="dgst">続きを用意しています…</div>';   /* 途中で離れていたら、続きから */
+    const pz=await dg2Puzzle(day).catch(()=>null);
+    if(pz&&F[pz.i0][1]===o.s&&pz.walk[pz.walk.length-1]===o.goal&&Array.isArray(o.path)&&o.path.length&&o.path[0].t===o.s&&await dg2Start(pz.i0,pz.walk,new Set(),o).catch(()=>false)) return;
+    o.end='quit'; try{ localStorage.setItem('hk-dg2',JSON.stringify(o)); }catch(_){} return dg2Init(); }""")
+repall("""async function dg2Start(i0,walk,near){""", """async function dg2Start(i0,walk,near,o){""")
+repall("""seen:new Set([F[i0][1]]),trail:[]}; dg2Save(''); dg2Floor(); }""", """seen:new Set([F[i0][1]]),trail:[]};
+  if(o){ const D=DG2; DG2=null;   /* 保存した道のりを、手元でたどり直してから置き換える（読み込みの途中で、ほかの呼び出しと混ざらないように） */
+    for(const p of o.path.slice(1)){ if(p.ev==='goal') break; const i=await loadTitle(p.t).catch(()=>-1); if(i<0) return false;
+      if(p.ev==='back') D.trail.pop(); else D.trail.push(D.pos); D.pos=i; D.seen.add(p.t); }
+    D.path=o.path; const me=o.me?await loadTitle(o.me).catch(()=>-1):-1; if(me>=0) D.me=me; DG2=D;
+    if(o.path[o.path.length-1].ev==='goal'){ dg2Save(''); dg2Arrive(DG2.gi); return true; } }
+  dg2Save(''); dg2Floor(); return true; }""")
 # ---- 163. 技図鑑：出やすさの区分を、実際の試合で数え直した値に付け直す（2026-12-03）
 #   技の種類を付け直したあと区分がずれ、「めずらしい」なのに半分の試合で出る技（作品ラッシュ）などがあった
 #   よく読まれている記事どうしの2万試合で、1試合で見かける割合を数え、2%以上＝ふつう・0.2%以上＝めずらしい・それ未満＝激レアにした（data/movedex.json）
