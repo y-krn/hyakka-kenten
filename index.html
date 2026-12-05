@@ -327,7 +327,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 .result .nextops{flex-direction:column;align-items:flex-start;gap:6px}.result .nextops small{opacity:.75;margin-left:4px;font-size:12px}
 .result .tdnote{margin:0;background:var(--hl);color:var(--ink);font-weight:700}
 #res .result{scroll-margin-top:120px}
-#today .mlink,#today .tdcal>summary,.flink{padding:10px 0;margin:-4px 0}
+:is(#today,.pdby) .mlink,#today .tdcal>summary,.flink{padding:10px 0;margin:-4px 0}
 #throne details details>summary{padding:8px 0}
 .result .win{font-family:var(--f-display);font-size:24px;line-height:1.3}
 .result .sub{font-size:13px;opacity:.85}
@@ -422,7 +422,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 :is(#today,.pdby) .tdbtn .pa{border-color:var(--a);color:var(--a)}:is(#today,.pdby) .tdbtn .pb{border-color:var(--b);color:var(--b)}
 #today .tdrow{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px}
 #today .tdres{font-size:15px;text-align:center;line-height:1.6}#today .tdres b.hit{color:var(--a)}
-#today .mlink{font:inherit;font-size:12px;background:none;border:none;padding:2px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+:is(#today,.pdby) .mlink{font:inherit;font-size:12px;background:none;border:none;padding:2px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 #today .tdttl{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;background:var(--hl);font-size:13px;font-weight:700}
 #today .tdtmr{font-size:13px;text-align:center;padding:8px 10px;border:1px dashed var(--line);border-radius:10px}
 #today .tdcal summary{font-size:13px;color:var(--muted);cursor:pointer}
@@ -573,6 +573,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 @media (max-width:480px){.tdvs .tdk{min-height:calc(1.4em*3)}}
 #today.tdload.tdl2{min-height:287px}
 .pdby .tdvs{margin:4px 0 8px}.pdby .tdvs .off{opacity:.4}.pdby .tdq{margin-bottom:8px}.pdby select{margin:6px 0}.pdby .pdop{margin:8px 0 4px}
+#pdby:empty{min-height:150px}
 </style>
 </head>
 <body>
@@ -1425,31 +1426,33 @@ function prefDraw(){ const box=$('#pref'); if(!box) return; const o=prefGet(), n
   prefBoardLater(); derbyDraw();
   $('#psel').onchange=e=>{ const x=prefGet(); x.p=e.target.value||undefined; prefSet(x); prefDraw(); };
   $('#pgo').onclick=prefGo; }
-let DBY=null, DSIDE=null, DCAT=null;
+let DBY=null, DBYJ=null, DSIDE=null, DCAT=null;
 const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
-function derbyFetch(fresh){ try{ if(!API) return Promise.resolve(null); }catch(_){ return Promise.resolve(null); }   /* ページの最初の描画では API がまだ決まっていない（あとで県対抗の表を読むときに描き直す） */ if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }
+function derbyFetch(fresh){ try{ if(!API) return Promise.resolve(null); }catch(_){ return Promise.resolve(null); }   /* ページの最初の描画では API がまだ決まっていない（あとで県対抗の表を読むときに描き直す） */ if(!DBY||fresh){ DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); DBY.then(x=>{ if(x) DBYJ=x; }); } return DBY; }
 const derbyOp=(R,q,c,day)=>{ const L=((R[q]||{})[c]||[]).slice(0,3); return L.length?L[hash('derby/'+day+'/'+c)%L.length]:null; };   /* 相手の県の代表は、その日・その種類で1つに決まる */
-async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await derbyFetch(); const el2=$('#pdby'); if(!el2||!j||!j.a) return;
+async function derbyDraw(){ const el=$('#pdby'); if(!el) return; let j=await derbyFetch(); if(j&&j.day!==jstDay()){ DSIDE=null; DCAT=null; j=await derbyFetch(true); }   /* 開いたまま日付が変わったら、その日の組み合わせを読み直す */ const el2=$('#pdby'); if(!el2||!j||!j.a) return;
   const R=await prefLoad(), me=prefGet().p, dn=derbyGet(), done=dn.day===j.day, nm=t=>t.replace(/\s*\(.*\)$/,'');
   if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
   const sd=done?dn.side:DSIDE, off=x=>sd&&sd!==x?' off':'';   /* 今日の一戦と同じ部品（.tdvs・.tdbtn）。左が青、右が赤。ついた側でないほうを薄くする */
   const head=`<div class="pbh">今日の県ダービー</div><div class="tdvs"><div class="tA${off(j.a)}"><b>${esc(j.a)}</b><small>${j.wa}勝</small></div><span class="tvx">vs</span><div class="tB${off(j.b)}"><b>${esc(j.b)}</b><small>${j.wb}勝</small></div></div>${j.d?`<div class="tdq">引き分け ${j.d}</div>`:''}`;
   let body='';
-  if(done) body=`<p class="fsub">きょうは出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">あすは ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
-  else if(!DSIDE) body=`<div class="tdq">どっちにつく？ 代表を選んで出陣しよう</div><div class="tdbtn"><button type="button" class="btn pa" data-side="${esc(j.a)}">${esc(j.a)}</button><button type="button" class="btn pb" data-side="${esc(j.b)}">${esc(j.b)}</button></div>`;
+  if(done) body=`<p class="fsub">今日は出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">明日は ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
+  else if(!DSIDE) body=`<div class="tdq">どっちにつく？ 代表を選んで出陣しよう（1日1回）</div><div class="tdbtn"><button type="button" class="btn pa" data-side="${esc(j.a)}">${esc(j.a)}</button><button type="button" class="btn pb" data-side="${esc(j.b)}">${esc(j.b)}</button></div>`;
   else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
     const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
     body=`<div class="dexfl">${cats.map(c=>`<button type="button" class="btn small${c===DCAT?' on':''}" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
       <div class="pdop">相手：${esc(q)}の<b>${esc(nm(op||''))}</b></div>
       <select id="pdsel" aria-label="出陣する代表">${mine.map(t=>`<option value="${esc(t)}">${esc(nm(t))}</option>`).join('')}</select>
-      <div class="trow"><button type="button" class="btn big" id="pdgo"${mine.length&&op?'':' disabled'}>出陣する</button></div>`; }
+      <div class="trow"><button type="button" class="btn big" id="pdgo"${mine.length&&op?'':' disabled'}>出陣する</button></div>${[j.a,j.b].includes(me)?'':'<div class="tdrow"><button type="button" class="mlink" id="pdre">県を選び直す</button></div>'}`; }
   el2.innerHTML=`<div class="pbd pdby">${head}${body}</div>`;
-  el2.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ DSIDE=b.dataset.side; derbyDraw(); });
+  el2.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ DSIDE=b.dataset.side; derbyDraw(); }); if($('#pdre')) $('#pdre').onclick=()=>{ DSIDE=null; DCAT=null; derbyDraw(); };
   el2.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{ DCAT=b.dataset.cat; derbyDraw(); });
   const go=$('#pdgo'); if(go) go.onclick=async()=>{ go.disabled=true; const q=DSIDE===j.a?j.b:j.a, op=derbyOp(R,q,DCAT,j.day), t=$('#pdsel').value;
     const a=await loadTitle(t), b=await loadTitle(op); if(a<0||b<0||a===b){ go.disabled=false; return; }
     ORIG={k:'pref',p:DSIDE,q,c:DCAT,n:0,rev:null,f:[],derby:j.day}; startBattle([a,b]); }; }
-function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return;
+function derbyTail(O,won){ let t=won===null?`${O.p}は引き分け。`:won?`${O.p}の勝ち！`:`${O.p}、惜しくも敗れた。`; const j=DBYJ;   /* ダービーの合計に、この試合を足して出す（読んだのは試合の前なので） */
+  if(j&&j.day===O.derby&&[j.a,j.b].includes(O.p)){ let wa=j.wa, wb=j.wb; if(O.fresh&&won!==null){ if((won===true)===(O.p===j.a)) wa++; else wb++; }   /* fresh：この試合で数えた（読み込み直しの再生では足さない） */ t+=`ダービーは ${j.a} ${wa}－${wb} ${j.b}`; } return t; }
+function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return; O.fresh=true;
   try{ localStorage.setItem('hk_derby',JSON.stringify({day:O.derby,side:O.p,r,me:F[c.ai][0],op:F[c.bi][0]})); }catch(_){}
   if(API&&!NOSTAT) fetch(API+'/api/derby',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({day:O.derby,side:O.p,r}),keepalive:true}).catch(()=>{}); }catch(_){} }
 function prefEv(k,p){ try{ if(!API||NOSTAT||!PREFS.includes(p)) return; fetch(API+'/api/pref/ev',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k,p}),keepalive:true}).catch(()=>{}); }catch(_){} }
@@ -1523,7 +1526,7 @@ function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今�
 function startBattle(pair){
   clearInterval(timer);
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
-  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):'')); }catch(_){}
+  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
   const {r}=an; const ring=$('#ring'); ring.hidden=false;
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
@@ -1709,10 +1712,11 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
     share=w===null?`【百科拳典 都道府県を応援】${PRF.p}代表・${me}と${PRF.q}代表・${op}は引き分け。`
       :w===ai?`【百科拳典 都道府県を応援】${PRF.p}代表・${me}が、${PRF.q}代表・${op}に${PRF.rev?'勝って仇を討った！':'勝った！'}${PRF.n+1>=2?`（${PRF.p} ${PRF.n+1}連勝）`:''}`
       :`【百科拳典 都道府県を応援】${PRF.p}代表・${me}は、${PRF.q}代表・${op}に敗れた…。仇を討つ代表は次の試合で`;
-    share+=`\nあなたの県も応援しよう #${PRF.p}を応援`; }
+    if(PRF.derby) share=`【百科拳典 今日の県ダービー】${PRF.p}の${me}${w===null?`と${PRF.q}の${op}は引き分け。`:w===ai?`が、${PRF.q}の${op}に勝った！`:`は、${PRF.q}の${op}に敗れた…`}`;
+    share+=PRF.derby?`\n#県ダービー #${PRF.p}を応援`:`\nあなたの県も応援しよう #${PRF.p}を応援`; }
   // 名場面の1行を入れる（今日の一戦は予想の文のまま）
-  const PRT=PRF?prefTail(PRF,w===null?null:w===ai):''; const SC=TDY?[]:scenes(r,ai,bi); let scI=0; const base=share;
-  const mkShare=()=>{ if(!SC.length) return fitPost(base)+'\n'+DISC; const hd=PRF?'【百科拳典 '+PRF.p+'を応援】':(base.match(/^【[^】]+】/)||['【百科拳典】'])[0], body=PRF?PRT+'\n#'+PRF.p+'を応援':base.slice(hd.length), vs=hd+F[ai][0]+' vs '+F[bi][0], room=280-24-xlen(DISC)-1;
+  const PRT=PRF?(PRF.derby?derbyTail(PRF,w===null?null:w===ai):prefTail(PRF,w===null?null:w===ai)):''; const SC=TDY?[]:scenes(r,ai,bi); let scI=0; const base=share;
+  const mkShare=()=>{ if(!SC.length) return fitPost(base)+'\n'+DISC; const hd=PRF?(PRF.derby?'【百科拳典 今日の県ダービー】':'【百科拳典 '+PRF.p+'を応援】'):(base.match(/^【[^】]+】/)||['【百科拳典】'])[0], body=PRF?PRT+'\n'+(PRF.derby?'#県ダービー ':'')+'#'+PRF.p+'を応援':base.slice(hd.length), vs=hd+F[ai][0]+' vs '+F[bi][0], room=280-24-xlen(DISC)-1;
     const tl=(base.match(/(第\d+代王者に。|王者は\d+度目の防衛。)$/)||[''])[0], short=PRF?PRT:(w===null?'引き分け。':F[w][0]+'の勝ち。')+tl, x=SC[scI];
     const LN=[x.t,x.s], TL=[body,short], ORD=PRF?LN.map(ln=>[ln,body]):LN.flatMap(ln=>TL.map(tl=>[ln,tl]));   /* 県の応援は、県の名前と #◯◯を応援 を名場面の長さより優先する */
     for(const [ln,tail] of ORD){ const t=vs+'\n'+ln+'\n'+tail; if(xlen(t)<=room) return t+'\n'+DISC; }
@@ -2193,7 +2197,7 @@ async function openShared(){ const q=new URLSearchParams(location.search);
   for(const s of [0,1]) if(why[s]) sel[s]=await rnd([sel[1-s]]);
   renderPick(0); renderPick(1); updateFight();
   for(const s of [0,1]) if(why[s]||hat[s]){ const n=$(s===0?'#pickA':'#pickB').querySelector('.pmsg'); if(n){ n.textContent=why[s]||hat[s]; n.classList.toggle('hat',!why[s]); } }
-  if(!why[0]&&!why[1]){ const ch=isChamp(sel[0])||isChamp(sel[1]); { const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; } startBattle(ch?[sel[0],sel[1]]:undefined);   // 王者が出ている共有の対戦も、観戦はできる
+  if(!why[0]&&!why[1]){ const ch=isChamp(sel[0])||isChamp(sel[1]); { const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; else if(f.startsWith('derby:')){ const [d,p,qq,c]=f.slice(6).split(':').map(x=>{ try{ return decodeURIComponent(x); }catch(_){ return ''; } }); if(d===jstDay()&&PREFS.includes(p)&&PREFS.includes(qq)&&PCATS.includes(c)) ORIG={k:'pref',p,q:qq,c,n:0,rev:null,f:[],derby:d}; } } startBattle(ch?[sel[0],sel[1]]:undefined);   // 王者が出ている共有の対戦も、観戦はできる
     if(ch) for(const s of [0,1]) if(isChamp(sel[s])){ const n=$(s===0?'#pickA':'#pickB').querySelector('.pmsg'); if(n) n.textContent='いまの王者です。共有された対戦の観戦だけで、王座は動きません'; } }
   return true; }
 const isChamp=i=>!!(THRONE&&i!==null&&i>=0&&F[i]&&F[i][1]===THRONE.champ.title);
