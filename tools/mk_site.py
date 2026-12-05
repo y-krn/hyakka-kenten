@@ -3358,6 +3358,9 @@ function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; pre
 #   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
 #   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
 #   主のボタンは「出陣する」1つにし、これまでの「応援試合」は副（btn）にする
+#   見た目は今日の一戦と同じ部品（対戦の表示 .tdvs・問いかけ .tdq・2択のボタン .tdbtn）を使う。今日の一戦だけに効いていた決まりを、ダービーの欄にも効かせる
+for _sel in ['#today .tdvs', '#today .tdq', '#today .tdbtn']:
+    repall(_sel, ':is(#today,.pdby) ' + _sel.split(' ', 1)[1])
 repall("</style>", r""".pdby .tdvs{margin:4px 0 8px}.pdby .tdvs .off{opacity:.4}.pdby .tdq{margin-bottom:8px}.pdby select{margin:6px 0}.pdby .pdop{margin:8px 0 4px}
 </style>""")
 rep("""<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div>
