@@ -3373,7 +3373,7 @@ rep("function prefBoard(){ prefReps();", "function prefBoard(){ prefReps(); derb
 rep("c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '", "c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '")   # 表を読むとき（API が使えるようになってから）にもダービーを描く
 rep("function prefEv(k,p){", r"""let DBY=null, DSIDE=null, DCAT=null;
 const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
-function derbyFetch(fresh){ if(!API) return Promise.resolve(null); if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }
+function derbyFetch(fresh){ try{ if(!API) return Promise.resolve(null); }catch(_){ return Promise.resolve(null); }   /* ページの最初の描画では API がまだ決まっていない（あとで県対抗の表を読むときに描き直す） */ if(!DBY||fresh) DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); return DBY; }
 const derbyOp=(R,q,c,day)=>{ const L=((R[q]||{})[c]||[]).slice(0,3); return L.length?L[hash('derby/'+day+'/'+c)%L.length]:null; };   /* 相手の県の代表は、その日・その種類で1つに決まる */
 async function derbyDraw(){ const el=$('#pdby'); if(!el) return; const j=await derbyFetch(); const el2=$('#pdby'); if(!el2||!j||!j.a) return;
   const R=await prefLoad(), me=prefGet().p, dn=derbyGet(), done=dn.day===j.day, nm=t=>t.replace(/\s*\(.*\)$/,'');
