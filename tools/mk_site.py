@@ -3341,6 +3341,76 @@ try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).so
 rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();",
     """function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
 function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);""")
+# ---- 175. 今日の県ダービー（2026-12-05）
+#   県の応援に「工夫の余地」と「ライバル」を足す。毎日、隣どうしの2県を全員共通の組み合わせにし（組み合わせはサーバー /api/derby が決める）、
+#   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
+#   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
+#   主のボタンは「出陣する」1つにし、これまでの「応援試合」は副（btn）にする
+#   見た目は今日の一戦と同じ部品（対戦の表示 .tdvs・問いかけ .tdq・2択のボタン .tdbtn）を使う。今日の一戦だけに効いていた決まりを、ダービーの欄にも効かせる
+for _sel in ['#today .tdvs', '#today .tdq', '#today .tdbtn', '#today .mlink']:
+    repall(_sel, ':is(#today,.pdby) ' + _sel.split(' ', 1)[1])
+repall("</style>", r""".pdby .tdvs{margin:4px 0 8px}.pdby .tdvs .off{opacity:.4}.pdby .tdq{margin-bottom:8px}.pdby select{margin:6px 0}.pdby .pdop{margin:8px 0 4px}
+</style>""")
+rep("""<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div>
+    <select id="psel\"""", """<div class="sechead"><h2>都道府県を応援</h2><span>ゆかりの県の記事で戦う</span></div><div id="pdby"></div><div class="pbd"><div class="pbh">いつもの応援試合</div></div>
+    <select id="psel\"""")
+rep("""<div class="trow"><button type="button" class="btn big" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""",
+    """<div class="trow"><button type="button" class="btn" id="pgo"${o.p?'':' disabled'}>応援試合</button></div>""")
+rep("""  prefBoardLater();
+  $('#psel').onchange=""", """  prefBoardLater(); derbyDraw();
+  $('#psel').onchange=""")
+rep("function prefBoard(){ prefReps();", "function prefBoard(){ prefReps(); derbyDraw();")
+rep("c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '", "c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '")   # 表を読むとき（API が使えるようになってから）にもダービーを描く
+rep("function prefEv(k,p){", r"""let DBY=null, DBYJ=null, DSIDE=null, DCAT=null;
+const derbyGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_derby'))||{}; }catch(_){ return {}; } };
+function derbyFetch(fresh){ try{ if(!API) return Promise.resolve(null); }catch(_){ return Promise.resolve(null); }   /* ページの最初の描画では API がまだ決まっていない（あとで県対抗の表を読むときに描き直す） */ if(!DBY||fresh){ DBY=fetch(API+'/api/derby'+(fresh?'?t='+Date.now():'')).then(r=>r.ok?r.json():null).catch(()=>null); DBY.then(x=>{ if(x) DBYJ=x; }); } return DBY; }
+const derbyOp=(R,q,c,day)=>{ const L=((R[q]||{})[c]||[]).slice(0,3); return L.length?L[hash('derby/'+day+'/'+c)%L.length]:null; };   /* 相手の県の代表は、その日・その種類で1つに決まる */
+async function derbyDraw(){ const el=$('#pdby'); if(!el) return; let j=await derbyFetch(); if(j&&j.day!==jstDay()){ DSIDE=null; DCAT=null; j=await derbyFetch(true); }   /* 開いたまま日付が変わったら、その日の組み合わせを読み直す */ const el2=$('#pdby'); if(!el2||!j||!j.a) return;
+  const R=await prefLoad(), me=prefGet().p, dn=derbyGet(), done=dn.day===j.day, nm=t=>t.replace(/\s*\(.*\)$/,'');
+  if(!DSIDE&&[j.a,j.b].includes(me)) DSIDE=me;
+  const sd=done?dn.side:DSIDE, off=x=>sd&&sd!==x?' off':'';   /* 今日の一戦と同じ部品（.tdvs・.tdbtn）。左が青、右が赤。ついた側でないほうを薄くする */
+  const head=`<div class="pbh">今日の県ダービー</div><div class="tdvs"><div class="tA${off(j.a)}"><b>${esc(j.a)}</b><small>${j.wa}勝</small></div><span class="tvx">vs</span><div class="tB${off(j.b)}"><b>${esc(j.b)}</b><small>${j.wb}勝</small></div></div>${j.d?`<div class="tdq">引き分け ${j.d}</div>`:''}`;
+  let body='';
+  if(done) body=`<p class="fsub">今日は出陣済み：${esc(dn.side)}の${esc(dn.me)}が、${esc(dn.side===j.a?j.b:j.a)}の${esc(dn.op)}${dn.r==='w'?'に勝った':dn.r==='l'?'に敗れた':'と引き分け'}</p>${j.next?`<p class="fsub">明日は ${esc(j.next[0])} 対 ${esc(j.next[1])}</p>`:''}`;
+  else if(!DSIDE) body=`<div class="tdq">どっちにつく？ 代表を選んで出陣しよう（1日1回）</div><div class="tdbtn"><button type="button" class="btn pa" data-side="${esc(j.a)}">${esc(j.a)}</button><button type="button" class="btn pb" data-side="${esc(j.b)}">${esc(j.b)}</button></div>`;
+  else { const q=DSIDE===j.a?j.b:j.a, cats=PCATS.filter(c=>((R[DSIDE]||{})[c]||[]).length&&derbyOp(R,q,c,j.day)); if(!DCAT||!cats.includes(DCAT)) DCAT=cats[0];
+    const op=DCAT?derbyOp(R,q,DCAT,j.day):null, mine=((R[DSIDE]||{})[DCAT]||[]).filter(t=>t!==op).slice(0,6);
+    body=`<div class="dexfl">${cats.map(c=>`<button type="button" class="btn small${c===DCAT?' on':''}" data-cat="${esc(c)}" aria-pressed="${c===DCAT}">${esc(c)}</button>`).join('')}</div>
+      <div class="pdop">相手：${esc(q)}の<b>${esc(nm(op||''))}</b></div>
+      <select id="pdsel" aria-label="出陣する代表">${mine.map(t=>`<option value="${esc(t)}">${esc(nm(t))}</option>`).join('')}</select>
+      <div class="trow"><button type="button" class="btn big" id="pdgo"${mine.length&&op?'':' disabled'}>出陣する</button></div>${[j.a,j.b].includes(me)?'':'<div class="tdrow"><button type="button" class="mlink" id="pdre">県を選び直す</button></div>'}`; }
+  el2.innerHTML=`<div class="pbd pdby">${head}${body}</div>`;
+  el2.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ DSIDE=b.dataset.side; derbyDraw(); }); if($('#pdre')) $('#pdre').onclick=()=>{ DSIDE=null; DCAT=null; derbyDraw(); };
+  el2.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{ DCAT=b.dataset.cat; derbyDraw(); });
+  const go=$('#pdgo'); if(go) go.onclick=async()=>{ go.disabled=true; const q=DSIDE===j.a?j.b:j.a, op=derbyOp(R,q,DCAT,j.day), t=$('#pdsel').value;
+    const a=await loadTitle(t), b=await loadTitle(op); if(a<0||b<0||a===b){ go.disabled=false; return; }
+    ORIG={k:'pref',p:DSIDE,q,c:DCAT,n:0,rev:null,f:[],derby:j.day}; startBattle([a,b]); }; }
+function derbyDone(c){ try{ const O=c.orig, w=c.an.r.w, r=w===null?'d':w===c.ai?'w':'l'; if(derbyGet().day===O.derby) return; O.fresh=API&&!NOSTAT;
+  try{ localStorage.setItem('hk_derby',JSON.stringify({day:O.derby,side:O.p,r,me:F[c.ai][0],op:F[c.bi][0]})); }catch(_){}
+  if(API&&!NOSTAT) fetch(API+'/api/derby',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({day:O.derby,side:O.p,r}),keepalive:true}).catch(()=>{}); }catch(_){} }
+function prefEv(k,p){""")
+rep("if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);",
+    "if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); }")
+rep("const go=()=>{ PBD={t:Date.now(),", "const go=()=>{ derbyFetch(true); PBD={t:Date.now(),")
+repall("current.orig&&current.orig.k==='pref'?prefBtns(w===null?null:w===ai)", "current.orig&&current.orig.k==='pref'?(current.orig.derby?'<button type=\"button\" class=\"btn big\" id=\"todby\">ダービーに戻る</button>':prefBtns(w===null?null:w===ai))")
+rep("  if($('#todg')) $('#todg').onclick=", "  if($('#todby')) $('#todby').onclick=()=>{ const d=$('#pref'); if(d) d.scrollIntoView({block:'start'}); };\n  if($('#todg')) $('#todg').onclick=")
+# ---- 176. 県ダービーの見直し（UIの決まりとの突き合わせ。2026-12-06）
+#   ・読み込み直しても戻る道を残す：ダービーの試合はアドレスに &from=derby:日付:県:相手の県:種類 を付ける（特集の from=sp と同じ）。その日のうちなら、読み込み直しても「ダービーに戻る」が出て、結果も数える（1日1回はこの端末の記録で止める）
+#   ・共有の文：見出しを【百科拳典 今日の県ダービー】にし、ダービーの合計（この試合を足したもの）と #県ダービー を入れる
+#   ・ダービーの欄が遅れて出て下がずれないよう、場所を先に空けておく
+repall("history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):''));",
+       "history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):''));")
+rep("{ const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; }",
+    "{ const f=q.get('from')||''; if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)}; else if(f.startsWith('derby:')){ const [d,p,qq,c]=f.slice(6).split(':').map(x=>{ try{ return decodeURIComponent(x); }catch(_){ return ''; } }); if(d===jstDay()&&PREFS.includes(p)&&PREFS.includes(qq)&&PCATS.includes(c)){ ORIG={k:'pref',p,q:qq,c,n:0,rev:null,f:[],derby:d}; derbyFetch(); } } }")
+rep("    share+=`\\nあなたの県も応援しよう #${PRF.p}を応援`; }",
+    "    if(PRF.derby) share=`【百科拳典 今日の県ダービー】${PRF.p}の${me}${w===null?`と${PRF.q}の${op}は引き分け。`:w===ai?`が、${PRF.q}の${op}に勝った！`:`は、${PRF.q}の${op}に敗れた…`}`;\n    share+=PRF.derby?`\\n#県ダービー #${PRF.p}を応援`:`\\nあなたの県も応援しよう #${PRF.p}を応援`; }")
+rep("const PRT=PRF?prefTail(PRF,w===null?null:w===ai):'';", "const PRT=PRF?(PRF.derby?derbyTail(PRF,w===null?null:w===ai):prefTail(PRF,w===null?null:w===ai)):'';")
+rep("const hd=PRF?'【百科拳典 '+PRF.p+'を応援】'", "const hd=PRF?(PRF.derby?'【百科拳典 今日の県ダービー】':'【百科拳典 '+PRF.p+'を応援】')")
+rep("body=PRF?PRT+'\\n#'+PRF.p+'を応援'", "body=PRF?PRT+'\\n'+(PRF.derby?'#県ダービー ':'')+'#'+PRF.p+'を応援'")
+rep("function derbyDone(c){", """function derbyTail(O,won){ let t=won===null?`${O.p}は引き分け。`:won?`${O.p}の勝ち！`:`${O.p}、惜しくも敗れた。`; const j=DBYJ;   /* ダービーの合計に、この試合を足して出す（読んだのは試合の前なので） */
+  if(j&&j.day===O.derby&&[j.a,j.b].includes(O.p)){ let wa=j.wa, wb=j.wb; if(O.fresh&&won!==null){ if((won===true)===(O.p===j.a)) wa++; else wb++; }   /* fresh：この試合で数えた（読み込み直しの再生では足さない） */ t+=`ダービーは ${j.a} ${wa}－${wb} ${j.b}`; } return t; }
+function derbyDone(c){""")
+repall("</style>", "#pdby:empty{min-height:150px}\n</style>")
 # ---- 177. 泥仕合の「決着の一撃」を、相手の体力を0にした手にする（2026-12-06）
 #   これまでは最後に出た技を決着の一撃として出していた。同じ手番の後攻は、体力が0になっていても技を出すので（エンジンの決まり。直すのは年明け）、
 #   負けた側の最後の技が決め手のように見え、本当の決め手は「技の応酬が◯手続いた」に隠れていた（湯原温泉 対 浜名湖競艇場）

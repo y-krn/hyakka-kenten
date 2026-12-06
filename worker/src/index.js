@@ -271,6 +271,36 @@ async function prefCount(env, req, rs, add) {
   const m = prefMonth();
   await env.DB.batch([...W].map(([p, o]) => env.DB.prepare('INSERT INTO pref_month (month, pref, w, l, c) VALUES (?,?,?,?,?) ON CONFLICT(month, pref) DO UPDATE SET w = w + excluded.w, l = l + excluded.l, c = c + excluded.c').bind(m, p, o.w, o.l, o.c)));
 }
+// ---------- 今日の県ダービー ----------
+//   毎日、隣どうし（と海をはさんだ因縁）の2県を全員共通の組み合わせにする。遊ぶ人はどちらかの県につき、代表を選んで1日1回出陣する
+//   数えるのは日ごとの合計だけ（pref_ev に k = dw 勝ち／dl 負け／dd 引き分け。県は出陣した側）。誰が出陣したかは持たない
+const DERBY = ('北海道-青森県 青森県-岩手県 青森県-秋田県 岩手県-宮城県 岩手県-秋田県 宮城県-秋田県 宮城県-山形県 宮城県-福島県 秋田県-山形県 山形県-福島県 山形県-新潟県 '
+  + '福島県-新潟県 福島県-群馬県 福島県-栃木県 福島県-茨城県 茨城県-栃木県 茨城県-埼玉県 茨城県-千葉県 栃木県-群馬県 栃木県-埼玉県 群馬県-埼玉県 群馬県-新潟県 群馬県-長野県 '
+  + '埼玉県-千葉県 埼玉県-東京都 埼玉県-山梨県 埼玉県-長野県 千葉県-東京都 東京都-神奈川県 東京都-山梨県 神奈川県-山梨県 神奈川県-静岡県 新潟県-長野県 新潟県-富山県 '
+  + '富山県-石川県 富山県-岐阜県 富山県-長野県 石川県-福井県 石川県-岐阜県 福井県-岐阜県 福井県-滋賀県 福井県-京都府 山梨県-長野県 山梨県-静岡県 長野県-岐阜県 長野県-静岡県 '
+  + '長野県-愛知県 岐阜県-愛知県 岐阜県-三重県 岐阜県-滋賀県 静岡県-愛知県 愛知県-三重県 三重県-滋賀県 三重県-京都府 三重県-奈良県 三重県-和歌山県 滋賀県-京都府 '
+  + '京都府-大阪府 京都府-兵庫県 京都府-奈良県 大阪府-兵庫県 大阪府-奈良県 大阪府-和歌山県 兵庫県-鳥取県 兵庫県-岡山県 兵庫県-徳島県 奈良県-和歌山県 鳥取県-島根県 鳥取県-岡山県 '
+  + '鳥取県-広島県 島根県-広島県 島根県-山口県 岡山県-広島県 岡山県-香川県 広島県-山口県 広島県-愛媛県 山口県-福岡県 徳島県-香川県 徳島県-愛媛県 徳島県-高知県 香川県-愛媛県 '
+  + '愛媛県-高知県 福岡県-佐賀県 福岡県-大分県 福岡県-熊本県 佐賀県-長崎県 熊本県-大分県 熊本県-宮崎県 熊本県-鹿児島県 大分県-宮崎県 宮崎県-鹿児島県 鹿児島県-沖縄県 東京都-大阪府').split(' ').map(x => x.split('-'));
+function derbyOf(day) {   // その日の組み合わせ。日付から決める（同じ日はみんな同じ。並びをかき混ぜて、近い日に同じ県が続きにくいように）
+  const n = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5), N = DERBY.length;
+  const k = ((n * 37) % N + N) % N;   // 37 と 93（組み合わせの数）は互いに素なので、93日で全部の組み合わせを1回ずつ回る
+  return DERBY[k];
+}
+async function derbyApi(env, req) {
+  const day = prefDay(), [a, b] = derbyOf(day);
+  if (req.method === 'POST') {
+    let x; try { x = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+    if (x.day !== day || ![a, b].includes(x.side) || !['w', 'l', 'd'].includes(x.r)) return json(env, req, { error: 'bad' }, 400);
+    try { await prefEvStmt(env, day, x.side, 'd' + x.r, 1).run(); } catch (_) {}
+    return json(env, req, { ok: true });
+  }
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT pref AS p, k, n FROM pref_ev WHERE day = ? AND pref IN (?, ?) AND k IN ('dw','dl','dd')").bind(day, a, b).all()).results || []; } catch (_) {}
+  const g = (p, k) => (rows.find(r => r.p === p && r.k === k) || {}).n || 0;
+  const res = json(env, req, { day, a, b, wa: g(a, 'dw') + g(b, 'dl'), wb: g(b, 'dw') + g(a, 'dl'), d: g(a, 'dd') + g(b, 'dd'), next: derbyOf(new Date(Date.parse(day) + 864e5).toISOString().slice(0, 10)) });
+  res.headers.set('Cache-Control', 'public, max-age=30'); return res;
+}
 async function prefBoardApi(env, req) {
   const m = prefMonth();
   let rows = [];
@@ -667,6 +697,7 @@ export default {
       if (u.pathname === '/api/plays' && req.method === 'POST') return await plays(env, req);
       if (u.pathname === '/api/pref/ev' && req.method === 'POST') return await prefEvApi(env, req);
       if (u.pathname === '/api/pref' && req.method === 'GET') return await prefBoardApi(env, req);
+      if (u.pathname === '/api/derby' && (req.method === 'GET' || req.method === 'POST')) return await derbyApi(env, req);
       if (u.pathname === '/api/visit' && req.method === 'POST') return await visit(env, req);
       if (u.pathname === '/api/report' && req.method === 'POST') return await report(env, req, ctx);
       if (u.pathname === '/api/holds' && req.method === 'GET') return await holds(env, req, ctx);
