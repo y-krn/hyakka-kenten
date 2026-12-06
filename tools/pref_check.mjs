@@ -37,19 +37,33 @@ for (let i = 0; i < NQ.length; i += 50) {
   await sleep(300);
 }
 // 3) 突き合わせ
-const short = p => p === '北海道' ? '北海道' : p.replace(/[都府県]$/, '');
-const bad = [];
+//   A：記事の冒頭が「別の県の出身・所在」と書いている（事実の誤りの見込みが高い）
+//   B：人物以外で、冒頭に県名も所在地の名前も出てこない（どこにでもある題材の見込み。例：落雁・香典）
+//   C：人物で、冒頭に出身の記述がない（確かめようがないので、数だけ出す）
+const PREFS = Object.keys(R), short = p => p === '北海道' ? '北海道' : p.replace(/[都府県]$/, '');
+const PRE = new RegExp('(' + PREFS.join('|') + ')[^。、]{0,14}?(出身|生まれ|に生まれ|出生)', 'g');
+const A = [], B = [], Cn = { n: 0 };
+const lead = w => w.ex.replace(/\s+/g, ' ').slice(0, 100);
 for (const [p, c, rk, t] of items) {
-  const w = W[t]; if (!w) { bad.push([p, c, rk, t, '記事が見つからない', '']); continue; }
-  const cl = C[w.q] || { p19: [], loc: [] }, src = (c === '人物' ? cl.p19 : cl.loc).map(x => L[x]).filter(Boolean);
-  const keys = [p, short(p), ...src.map(s => s.replace(/\s*\(.*\)$/, ''))].filter(s => s && s.length >= 2);
-  if (keys.some(k => w.ex.includes(k))) continue;
-  const lead = w.ex.replace(/\s+/g, ' ').slice(0, 90);
-  bad.push([p, c, rk, t, (c === '人物' ? '出生地' : '所在地') + '：' + (src.join('・') || 'なし'), lead]);
+  const w = W[t]; if (!w) { A.push([p, c, rk, t, '記事が見つからない', '']); continue; }
+  const cl = C[w.q] || { p19: [], loc: [] }, src = (c === '人物' ? cl.p19 : cl.loc).map(x => L[x]).filter(Boolean).map(s => s.replace(/\s*\(.*\)$/, ''));
+  const has = [p, short(p), ...src].filter(s => s && s.length >= 2).some(k => w.ex.includes(k));
+  if (c === '人物') {
+    const born = [...w.ex.matchAll(PRE)].map(m => m[1]);
+    if (born.length && !born.includes(p)) A.push([p, c, rk, t, '冒頭では「' + [...new Set(born)].join('・') + '」の出身。Wikidataの出生地：' + (src.join('・') || 'なし'), lead(w)]);
+    else if (!has) Cn.n++;
+    continue;
+  }
+  if (has) continue;
+  const other = PREFS.filter(x => x !== p && (w.ex.includes(x)));
+  if (other.length) A.push([p, c, rk, t, '冒頭では「' + other.join('・') + '」。Wikidataの所在地：' + (src.join('・') || 'なし'), lead(w)]);
+  else B.push([p, c, rk, t, 'Wikidataの所在地：' + (src.join('・') || 'なし'), lead(w)]);
 }
-const out = [`# 県の代表の食い違い（${bad.length} 件 ／ 調べた ${items.length} 件、各県・各種類の上位 ${TOP}）`, '',
-  '記事の冒頭に、県名も Wikidata の出生地・所在地の名前も出てこないもの。外すなら data/pref/fix.json の drop に入れる', '',
-  '| 県 | 種類 | 順位 | 代表 | Wikidata | 記事の冒頭 |', '|---|---|---|---|---|---|',
-  ...bad.map(b => '| ' + b.map(x => String(x).replace(/\|/g, '／')).join(' | ') + ' |')].join('\n');
+const tbl = X => ['| 県 | 種類 | 順位 | 代表 | 食い違い | 記事の冒頭 |', '|---|---|---|---|---|---|', ...X.map(b => '| ' + b.map(x => String(x).replace(/\|/g, '／')).join(' | ') + ' |')].join('\n');
+const out = [`# 県の代表の確認（調べた ${items.length} 件、各県・各種類の上位 ${TOP}）`, '',
+  `## A. 別の県と書かれている（${A.length} 件）：事実の誤りの見込みが高い。外す候補`, '', tbl(A), '',
+  `## B. 県と結び付かない題材（${B.length} 件）：どこにでもある料理・妖怪・生き物など。代表らしくないものを外す候補`, '', tbl(B), '',
+  `## C. 人物で、冒頭に出身の記述がないもの：${Cn.n} 件（出身はWikidataのとおりとみなす）`].join('\n');
 console.log(out);
 if (process.env.GITHUB_STEP_SUMMARY) (await import('node:fs')).appendFileSync(process.env.GITHUB_STEP_SUMMARY, out + '\n');
+if (W['和田毅']) console.log('\n（確認用）和田毅：', lead(W['和田毅']), C[W['和田毅'].q] && C[W['和田毅'].q].p19.map(x => L[x]));
