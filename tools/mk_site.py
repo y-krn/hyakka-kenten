@@ -3341,6 +3341,13 @@ try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).so
 rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();",
     """function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
 function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);""")
+# ---- 177. 泥仕合の「決着の一撃」を、相手の体力を0にした手にする（2026-12-06）
+#   これまでは最後に出た技を決着の一撃として出していた。同じ手番の後攻は、体力が0になっていても技を出すので（エンジンの決まり。直すのは年明け）、
+#   負けた側の最後の技が決め手のように見え、本当の決め手は「技の応酬が◯手続いた」に隠れていた（湯原温泉 対 浜名湖競艇場）
+#   実況に使う記録を、どちらかの体力が0になった手までにする。勝ち負けと試合の中身は変えない
+rep("if(type==='doro'){ const moves=[], normal=[]; r.log.forEach(x=>{",
+    "if(type==='doro'){ const moves=[], normal=[], ko=r.log.findIndex(x=>x.side>=0&&x.hp&&Math.min(x.hp[0],x.hp[1])<=0), RL=ko>=0?r.log.slice(0,ko+1):r.log; RL.forEach(x=>{")
+rep("const last=r.log[r.log.length-1]; const o={A,B,n:normal.length};", "const last=RL[RL.length-1]; const o={A,B,n:normal.length};")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
