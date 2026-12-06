@@ -3430,6 +3430,17 @@ repall("</style>", "#pdby:empty{min-height:150px}\n</style>")
 rep("if(type==='doro'){ const moves=[], normal=[]; r.log.forEach(x=>{",
     "if(type==='doro'){ const moves=[], normal=[], ko=r.log.findIndex(x=>x.side>=0&&x.hp&&Math.min(x.hp[0],x.hp[1])<=0), RL=ko>=0?r.log.slice(0,ko+1):r.log; RL.forEach(x=>{")
 rep("const last=r.log[r.log.length-1]; const o={A,B,n:normal.length};", "const last=RL[RL.length-1]; const o={A,B,n:normal.length};")
+# ---- 178. 特集の観戦で、記録と今の計算が食い違ったら注記する（2026-12-06）
+#   特集の結果（data/sp.json の w・lab）は記録として確定。観戦は今の計算で戦い直すので、計算や配布データを見直すと結果が変わることがある
+#   王座戦の再生と同じく、食い違ったら記録上の勝者と日付を注記し、決め手は出さない（docs/balance.md「過去の試合の扱い」）
+#   「引き分け、閲覧数で勝ち上がり」「相打ち」は、試合としては引き分けとして比べる。発表前（日付が今日より先）の試合は比べない（ネタばれを防ぐ）
+rep("const spMD=d=>d.replace(/-0?/g,'/');", """const spMD=d=>d.replace(/-0?/g,'/');
+function spRec(x,ta,tb){ const m=x&&(x.m||[]).find(y=>(y.a===ta&&y.b===tb)||(y.a===tb&&y.b===ta)); if(!m||!('w' in m)||m.d>jstDay()) return null;
+  const draw=m.w===null||/引き分け|相打ち/.test(m.lab||''); return {w:draw?null:(m.w==='a'?m.a:m.b), nm:draw?'':spNm(m,m.w), d:m.d}; }""")
+rep("ORIG={k:'sp',id:x.id}; startBattle([a,c]);", "ORIG={k:'sp',id:x.id,rec:spRec(x,F[a][1],F[c][1])}; startBattle([a,c]);")
+rep("if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)};", "if(f.startsWith('sp:')){ const id=f.slice(3); let rec=null; try{ rec=spRec(((await spLoad()).list||[]).find(y=>y.id===id),F[sel[0]][1],F[sel[1]][1]); }catch(_){} ORIG={k:'sp',id,rec}; }")
+rep("const recMis=!!(M&&M.replay&&(()=>{", "const spR=current&&current.orig&&current.orig.k==='sp'&&current.orig.rec, spMis=!!(spR&&spR.w!==(w===null?null:F[w][1]));\n  const recMis=spMis||!!(M&&M.replay&&(()=>{")
+rep("""決め手は出していません。</div>`; })()}""", """決め手は出していません。</div>`; })()}${spMis?`<div class="sub">※特集の記録では「${spR.w?spR.nm+'の勝ち':'引き分け'}」（${spMD(spR.d)}）。その後の計算やデータの見直しで、いまは結果が変わっています。決め手は出していません。</div>`:''}""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
