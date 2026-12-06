@@ -2374,7 +2374,7 @@ function xFit(s,max=280){ if(xWeight(s)<=max) return s; const L=s.split('\n'), k
   while(mid.length){ mid.splice(Math.floor(mid.length/2),1); L[k]=[head,...mid.slice(0,Math.ceil(mid.length/2)),'…',...mid.slice(Math.ceil(mid.length/2)),tail].join(' → '); if(xWeight(L.join('\n'))<=max) return L.join('\n'); }
   L[k]=head+' → … → '+tail; if(xWeight(L.join('\n'))<=max) return L.join('\n'); L.splice(k,1); return L.join('\n'); }
 function dgShare(...a){ return xFit(dgShare0(...a)); }
-function dgShare0(day,path,end){ const md=day.slice(5).replace('-','/').replace(/^0/,''); return `百科ダンジョン ${md}\n${path[0].t}から潜って ${dgLine(path,end)}\n${path.map(p=>DGE[p.ev]).join('')}\n${path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }
+function dgShare0(day,path,end){ const md=day.slice(5).replace(/^0?(\d+)-0?(\d+)$/,'$1/$2'); return `百科ダンジョン ${md}\n${path[0].t}から潜って ${dgLine(path,end)}\n${path.map(p=>DGE[p.ev]).join('')}\n${path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }
 function dgStart(i,practice){ DG={day:jstDay(),practice:!!practice,me:i,pos:i,floor:1,path:[{t:F[i][1],ev:'start'}],seen:new Set([F[i][1]])}; dgFloor(); }   // 記録は最初の勝負がついたときから（扉が出る前に止まっても、今日の挑戦は使わない）
 async function dgFloor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dgHead()}</div><div class="dgst">扉を探しています…</div>`;
   let doors; try{ doors=await dgDoors(); }catch(_){ doors=null; } if(!DG) return;
@@ -2417,7 +2417,7 @@ const DG2E={start:'🏁',step:'🚪',goal:'🏆',back:'↩️'};
 const dg2Path=path=>path.map((p,k)=>`${k?`<span class="dgn">${k}</span>`:''}${DG2E[p.ev]||'🚪'}${esc(p.t)}`).join(' → ');
 const dg2Line=o=>{ const n=dg2Hops(o.path); return o.end==='win'?`${n}リンクで到着！ 決戦も勝利`:o.end==='lose'?`${n}リンクで到着！ 決戦は惜しくも敗れた`:o.end==='draw'?`${n}リンクで到着！ 決戦は引き分け`:o.end==='over'?`${DG2_MAX}リンクで届かず`:`${n}リンクで中断`; };
 function dg2Share(o){ return xFit(dg2Share0(o)); }
-function dg2Share0(o){ const md=o.day.slice(5).replace('-','/').replace(/^0/,''), n=dg2Hops(o.path), arr=['win','lose','draw'].includes(o.end);
+function dg2Share0(o){ const md=o.day.slice(5).replace(/^0?(\d+)-0?(\d+)$/,'$1/$2'), n=dg2Hops(o.path), arr=['win','lose','draw'].includes(o.end);
   const head=arr?`${o.s} から ${o.goal} へ：${n}リンクで到着！`:`${o.s} から ${o.goal} へ：${dg2Line(o)}`;
   const fin=arr?`
 決戦：${o.end==='win'?'勝利':o.end==='draw'?'引き分け':'惜しくも敗れた'}（相棒：${o.me}）`:'';
