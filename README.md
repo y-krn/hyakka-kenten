@@ -25,7 +25,7 @@ Wikipediaの記事が、事実だけで殴り合う。
 
 ## 収録している記事
 
-- 2026年10月18日時点の日本語版Wikipediaの記事のうち、約140万記事
+- 2026年11月19日時点の日本語版Wikipediaの記事のうち、約141万記事
 - 次のものは収録していません
   - 一覧・曖昧さ回避のページ
   - 災害・事故・事件・テロなど、人が亡くなった出来事（1900年以降）
@@ -62,7 +62,7 @@ curl -X POST https://<APIのURL>/api/admin/hide -H "Authorization: Bearer <ADMIN
 
 訪問数などを知るために、Cloudflare Web Analytics を使っています。Cookieは使わず、個人を特定する情報も集めません。
 
-ゲームの側でも、ページを開いたブラウザの数を1日1回だけ数えています。送るのは、ブラウザごとの乱数の番号（サーバーで別の値に変換して保存）、来た元のサイトの名前（URLの残りは送りません）、スマホかどうか、初めて開いたかどうかだけです。
+ゲームの側でも、来た数（1日1回）・遊んだ対戦の数・都道府県の応援と県ダービーの勝ち負けの数を、誰のものかを持たずに日ごとの合計として数えています。ブラウザに保存するもの・サーバーに保存するもの・残す期間は、ページの「データの扱い」（`privacy.html`）にまとめています。
 
 ## お断り
 
@@ -76,12 +76,13 @@ curl -X POST https://<APIのURL>/api/admin/hide -H "Authorization: Bearer <ADMIN
 
 記事データの持ち方は3段です。Git には、作ってできる記事データを入れません。
 - 正本（Releases の `src-時点`）：作り直しの材料。Wikidata の取得データ（`raw.tar.zst`）と、Wikipedia の検索用ダンプから取り出した記事本文データ（`cirrus.tar`）・リンク・転送ページ・本文。「正本を保存する」「正本にダンプからの取り出しを足す」で置く
-- 配布データ（Releases の `data-時点-実行ID`）：配る記事データ一式（記事・索引・仲間・代表戦の索引・百科ダンジョンのつながりとお題、`data.tar` と目録 `manifest.json`）。「配る記事データを作る（正本から）」が、正本と手で直す表から毎回ゼロから作る。いま配っている配布データの名前は `data.lock` に書く（書き換えて `main` に push すると、その配布データに切り替わる）
-- 手で直す表（Git の `data/`）：`exclude.json`・`fix.json`・`unhold.json`・`movedex.json`・`playerdex.json`・`fixa/`・`pref/`。画面が遊ぶときに読む表（`unhold.json` 以外）は、デプロイのときに配布データの上に重ねるので、直したらすぐ届く。`unhold.json` は記事の索引に関わるので、配布データを作り直すと届く
+- 配布データ（Releases の `data-時点-実行ID`）：配る記事データ一式（記事・索引・仲間・代表戦の索引・百科ダンジョンのつながりとお題・都道府県の応援の代表と県ごとの共有画像、`data.tar` と目録 `manifest.json`）。「配る記事データを作る（正本から）」が、正本と手で直す表から毎回ゼロから作る。いま配っている配布データの名前は `data.lock` に書く（書き換えて `main` に push すると、その配布データに切り替わる）
+- 手で直す表（Git の `data/`）：`exclude.json`・`fix.json`・`unhold.json`・`movedex.json`・`playerdex.json`・`fixa/`・`sp.json`・`sp/`（特集）・`pref/fix.json`・`pref/ng.json`（県の代表の手直し）。`exclude.json`・`fix.json`・`movedex.json`・`playerdex.json`・`fixa/`・`sp.json`・`sp/` は、デプロイのときに配布データの上に重ねるので、直したらすぐ届く（`tools/getdata.sh`）。`unhold.json`・`pref/` は配布データを作るときの材料なので、配布データを作り直して `data.lock` を切り替えると届く
 - 手元や調査用のワークフローで記事データを読むときは `sh tools/getdata.sh data`（`data.lock` の配布データを `data/` に広げる。Git にある表はそのまま）
 
+- 決まりと記録：画面の決まりは `docs/ui-policy.md`（画面を作る・直す前に読む）、試合の強さの釣り合いの調べと年明けに直す候補は `docs/balance.md`
 - 画面は `tools/mk_site.py` で作る：`HK_API=same python3 tools/mk_site.py <元のページ> index.html`（`worker/src/engine.mjs` も一緒に書き出されるので、`worker/src/` にコピーする）
-- 共有URL（`?c=挑戦の番号` / `?a=記事&b=記事`）で開かれたときは、Workerが共有カード（OGP）の文字だけをその試合用に書き換える
+- 共有URL（`?c=挑戦の番号` / `?a=記事&b=記事` / `?today=1&d=日付`（今日の一戦）/ `?sp=特集` / `?pref=県名` / `?fam=仲間図鑑の一門`）で開かれたときは、Workerが共有カード（OGP）の文字と画像をそのページ用に書き換える（`worker/src/index.js` の `cardFor`）
 - 「あなたの代表戦」の一覧（`data/bd/`：誕生日・生まれた年・出身地ごとの人物）は `tools/build_bd.py` で作る。配布データを作るときに、正本の Wikidata から一緒に作る（`--raw`。Wikidata には問い合わせない）。記事の追加で足した記事も、配布データを作り直すと代表の候補に入る
 - 数値の訂正表（`data/fix.json`）：Wikidata の明らかな誤りを、出どころを確かめたうえで直す。1件ごとに正しい値・「出典」・「確認日」を書く（例：富士山の標高）。数字の項目名は 標高・高さ・重さ・面積・人口・長さ・深さ・速さ。値を null にすると、その数字を使わない（誤った値しかないとき）。「職業」も直せる（文字で置き換え、null で出さない）。保存すると自動でデプロイされる
 - 動作確認に使うブラウザは、一度 `https://hyakkakenten.com/?nostat=1` を開いておく。そのブラウザでは Cloudflare Web Analytics を読み込まず、利用回数（/api/plays）も送らないので、確認で数字が水増しされない（`?nostat=0` で外す。プレビューも同じ）
