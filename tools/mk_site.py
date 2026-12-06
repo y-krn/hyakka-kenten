@@ -3441,6 +3441,17 @@ rep("ORIG={k:'sp',id:x.id}; startBattle([a,c]);", "ORIG={k:'sp',id:x.id,rec:spRe
 rep("if(f.startsWith('sp:')) ORIG={k:'sp',id:f.slice(3)};", "if(f.startsWith('sp:')){ const id=f.slice(3); let rec=null; try{ rec=spRec(((await spLoad()).list||[]).find(y=>y.id===id),F[sel[0]][1],F[sel[1]][1]); }catch(_){} ORIG={k:'sp',id,rec}; }")
 rep("const recMis=!!(M&&M.replay&&(()=>{", "const spR=current&&current.orig&&current.orig.k==='sp'&&current.orig.rec, spMis=!!(spR&&spR.w!==(w===null?null:F[w][1]));\n  const recMis=spMis||!!(M&&M.replay&&(()=>{")
 rep("""決め手は出していません。</div>`; })()}""", """決め手は出していません。</div>`; })()}${spMis?`<div class="sub">※特集の記録では「${spR.w?spR.nm+'の勝ち':'引き分け'}」（${spMD(spR.d)}）。その後の計算やデータの見直しで、いまは結果が変わっています。決め手は出していません。</div>`:''}""")
+# ---- 179. 百科ダンジョンの共有文を、𝕏 の長さの上限に収める（2026-12-07）
+#   通った記事の名前を全部「→」でつなぐ行があり、新しいダンジョン（最大10リンク）では 𝕏 の上限（重み280。日本語は1文字2）を超えていた
+#   上限を超えるときは、道のりの行を「最初 → … → 最後」に向けて真ん中から縮め、それでも入らなければ外す。URL は 𝕏 では23として数える
+rep("function dgShare(day,path,end){", """function xWeight(s){ let n=0; for(const ch of s.replace(/https?:\\/\\/\\S+/g,'x'.repeat(23))){ const c=ch.codePointAt(0); n+=(c<=4351||(c>=8192&&c<=8205)||(c>=8208&&c<=8223)||(c>=8242&&c<=8247))?1:2; } return n; }
+function xFit(s,max=280){ if(xWeight(s)<=max) return s; const L=s.split('\\n'), k=L.findIndex(x=>x.includes(' → ')); if(k<0) return s;
+  let t=L[k].split(' → '); const head=t[0], tail=t[t.length-1]; let mid=t.slice(1,-1);
+  while(mid.length){ mid.splice(Math.floor(mid.length/2),1); L[k]=[head,...mid.slice(0,Math.ceil(mid.length/2)),'…',...mid.slice(Math.ceil(mid.length/2)),tail].join(' → '); if(xWeight(L.join('\\n'))<=max) return L.join('\\n'); }
+  L[k]=head+' → … → '+tail; if(xWeight(L.join('\\n'))<=max) return L.join('\\n'); L.splice(k,1); return L.join('\\n'); }
+function dgShare(...a){ return xFit(dgShare0(...a)); }
+function dgShare0(day,path,end){""")
+rep("function dg2Share(o){", "function dg2Share(o){ return xFit(dg2Share0(o)); }\nfunction dg2Share0(o){")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
