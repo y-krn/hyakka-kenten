@@ -1144,12 +1144,12 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
     an.r={...r,log,w,kind:'比べ合い',tick:n,hp,how:Math.max(sa,sb)+'勝'+Math.min(sa,sb)+'敗で勝利',summoned:[]}; an.dec=[]; an.upset=false; return an; }
 
   /* ---------- 泥仕合 ---------- */
-  if(type==='doro'){ const moves=[], normal=[]; r.log.forEach(x=>{ if(x.side<0) return; (/【/.test(x.s)?moves:normal).push(x); });
+  if(type==='doro'){ const moves=[], normal=[], ko=r.log.findIndex(x=>x.side>=0&&x.hp&&Math.min(x.hp[0],x.hp[1])<=0), RL=ko>=0?r.log.slice(0,ko+1):r.log; RL.forEach(x=>{ if(x.side<0) return; (/【/.test(x.s)?moves:normal).push(x); });
     const log=[sys(P(['【泥仕合】両者、記事の情報量に恵まれているとは言いがたい。','【泥仕合】互いに決め手を持たない者同士の戦いが始まる。','【泥仕合】本日の対戦、事前の予想は「どちらでもいい」が最多だった。']))];
     if(moves.length>5){ midKai(moves.slice(0,4),K0,ai,bi).forEach(m=>log.push(m)); const pre=moves[moves.length-2], n=moves.length-5;
       log.push(sys('（このあとも技の応酬が'+n+'手続いた）',pre.hp)); log.push(moves[moves.length-1]); }   /* 決着の一撃 */
     else midKai(moves,K0,ai,bi).forEach(m=>log.push(m));
-    const last=r.log[r.log.length-1]; const o={A,B,n:normal.length};
+    const last=RL[RL.length-1]; const o={A,B,n:normal.length};
     if(normal.length>=2) log.push({...last,side:-1,d:0,s:P(['（{A}、地道に殴る。{B}、地道に殴り返す。これが{n}回続いた。観客の一部が帰り始める）','（以後、技のない殴り合いが{n}回続く。実況席では弁当が配られた）','（{n}回の殴り合い。どちらも相手の記事を読んでいないことが明らかになっていく）'],o)});
     if(r.kind==='判定'){ const C=[['_ch','記事の文字数','文字数の多いほう'],['m0','名前の音の数','名前が長いほう']];
       const c=C[hash(K0)%C.length]; const va=c[0]==='m0'?F[ai][4]:dimv(ai,c[0]), vb=c[0]==='m0'?F[bi][4]:dimv(bi,c[0]);
