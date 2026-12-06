@@ -3452,6 +3452,8 @@ function xFit(s,max=280){ if(xWeight(s)<=max) return s; const L=s.split('\\n'), 
 function dgShare(...a){ return xFit(dgShare0(...a)); }
 function dgShare0(day,path,end){""")
 rep("function dg2Share(o){", "function dg2Share(o){ return xFit(dg2Share0(o)); }\nfunction dg2Share0(o){")
+# ---- 180. 百科ダンジョンの共有文の日付を「12/7」の形にする（2026-12-07。日の頭の0が残って「12/07」になっていた）
+repall("slice(5).replace('-','/').replace(/^0/,'')", "slice(5).replace(/^0?(\\d+)-0?(\\d+)$/,'$1/$2')")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
