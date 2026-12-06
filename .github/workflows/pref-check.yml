@@ -1,0 +1,28 @@
+# 県の代表（data/pref/roster.json）に事実の誤りがないかを確かめる（手動で実行）。結果は実行結果の Summary とログに出る
+name: 県の代表を確かめる
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: roster.json を読むサイト
+        default: https://hyakkakenten.com
+      top:
+        description: 各県・各種類の上位何件を調べるか
+        default: '6'
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/pref_check.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 突き合わせる
+        env:
+          SITE: ${{ inputs.site }}
+          TOP: ${{ inputs.top }}
+        run: node tools/pref_check.mjs
