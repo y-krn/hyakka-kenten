@@ -3431,6 +3431,21 @@ function dgShare0(day,path,end){""")
 rep("function dg2Share(o){", "function dg2Share(o){ return xFit(dg2Share0(o)); }\nfunction dg2Share0(o){")
 # ---- 180. 百科ダンジョンの共有文の日付を「12/7」の形にする（2026-12-07。日の頭の0が残って「12/07」になっていた）
 repall("slice(5).replace('-','/').replace(/^0/,'')", "slice(5).replace(/^0?(\\d+)-0?(\\d+)$/,'$1/$2')")
+# ---- 181. 同時に動く手番で決着したとき、倒した側の技を最後に並べる（2026-12-09）
+#   2人の行動がちょうど同時のとき、記録は「倒した側の技（相手の体力0）→ 倒れた側の技」の順に並び、負けた側が倒れたあとに攻撃しているように見えた（野々村友紀子 対 バタシー）
+#   同時なので順番を入れ替えても事実は変わらない。倒れた側の技を先、決め手を後に並べ、体力の数字をその順に付け直す。勝ち負け・残り体力は変えない
+#   決着の解説「最後は【…】」も、勝った側の最後の技を拾う（これまでは最後に当たった技で、負けた側の技を勝者の技として語ることがあった）
+rep("function analyze0(ai,bi,lite){", """function koLast(r){ const L=r.log;
+  for(let i=0;i+1<L.length;i++){ const e=L[i], f=L[i+1]; if(!(e.side>=0&&f.side>=0&&e.side!==f.side&&e.t===f.t&&e.hp&&f.hp&&e.hp[f.side]<=0&&e.hp[e.side]>0)) continue;
+    let k=i-1; while(k>=0&&!L[k].hp) k--; const pre=k>=0?L[k].hp:r.max;
+    const h1=pre.map((v,s)=>Math.max(0,v+(f.hp[s]-e.hp[s])));
+    L[i]={...f,hp:h1}; L[i+1]={...e,hp:f.hp.slice()}; break; }
+  return r; }
+function analyze0(ai,bi,lite){""")
+rep("const r=simC(ai,bi); const base=lite?", "const r=koLast(simC(ai,bi)); const base=lite?")
+rep("""L=r.w===null?'':F[r.w===ai?bi:ai][0];
+    const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0);""", """L=r.w===null?'':F[r.w===ai?bi:ai][0];
+    const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0&&(r.w===null||x.side===(r.w===ai?0:1)));""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
