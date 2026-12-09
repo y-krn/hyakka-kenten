@@ -336,8 +336,14 @@ function analyze(ai,bi,lite){ if(lt(ai,bi)) return analyze0(ai,bi,lite);
 // 技を1つ外してやり直した試合で、その技の代わりに最初に出した技（[技名, 種類]）
 function repMove(r,c,sd,m){ let k=0; while(k<r.log.length&&k<c.log.length&&r.log[k].s===c.log[k].s) k++;
   for(let j=k;j<c.log.length;j++){ const e=c.log[j]; if(e.side===sd&&e.mv&&e.mv[1]!==m) return [e.mv[8]||e.mv[1],e.mv[0]]; } return null; }
+function koLast(r){ const L=r.log;
+  for(let i=0;i+1<L.length;i++){ const e=L[i], f=L[i+1]; if(!(e.side>=0&&f.side>=0&&e.side!==f.side&&e.t===f.t&&e.hp&&f.hp&&e.hp[f.side]<=0&&e.hp[e.side]>0)) continue;
+    let k=i-1; while(k>=0&&!L[k].hp) k--; const pre=k>=0?L[k].hp:r.max;
+    const h1=pre.map((v,s)=>Math.max(0,v+(f.hp[s]-e.hp[s])));
+    L[i]={...f,hp:h1}; L[i+1]={...e,hp:f.hp.slice()}; break; }
+  return r; }
 function analyze0(ai,bi,lite){   // lite：勝敗だけ分かればよいとき（サーバー）。決め手・番狂わせの計算をしない
-  const r=simC(ai,bi); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true});
+  const r=koLast(simC(ai,bi)); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true});
   const dec=[]; if(!lite){
   for(const i of [ai,bi]) for(const m of [...new Set(r.used[i])]){ const c=simC(ai,bi,{disable:{[i]:m}}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:i,move:m,alt:c.w,ak:c.kind,at:c.tick,rep:repMove(r,c,i===ai?0:1,m)}); }
   if(r.riv){ const c=simC(ai,bi,{noRiv:true}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:-1,move:'因縁',alt:c.w}); } }
@@ -529,7 +535,7 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
 
   /* ---------- 通常の試合：決着に解説を一言 ---------- */
   if(r.log.length){ const last=r.log[r.log.length-1]; const W=r.w===null?'':F[r.w][0], L=r.w===null?'':F[r.w===ai?bi:ai][0];
-    const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0); const lm=lastHit?(lastHit.s.match(/【(.+?)】/)||[])[1]:null;
+    const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0&&(r.w===null||x.side===(r.w===ai?0:1))); const lm=lastHit?(lastHit.s.match(/【(.+?)】/)||[])[1]:null;
     const o={W,L,lm:lm||'通常攻撃'};
     const wS=r.w===ai?0:1, rem=r.w===null?0:r.hp[wS]/r.max[wS];
     const pool=r.w===null?['相打ちです。事実と事実がぶつかると、こういうことも起きます','両者同時に倒れました。Wikidata上は、どちらも健在です','引き分け。記事の編集合戦なら、まだ続いていたでしょう']
