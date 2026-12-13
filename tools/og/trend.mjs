@@ -30,12 +30,16 @@ const page = await browser.newPage();
 await page.goto(SITE + '/?nostat=1', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => typeof loadTitle === 'function' && typeof VER !== 'undefined' && VER, null, { timeout: 60000 });
 const ok = await page.evaluate(async list => {
-  const ng = new Set([...(await norandGet().catch(() => [])), ...(await holdsGet().catch(() => []))]);
+  // 扱わない分類（ページのランダム選びの NGc と同じ中身。ページの中の定数は外から読めないので写す）
+  const NG = /宗教|民族|人種|性的|犯罪|事件|戦争|紛争|兵器|武器|テロ|災害|病|死刑/;
+  const get = async f => { try { return typeof f === 'function' ? (await f()) || [] : []; } catch (_) { return []; } };
+  const ng = new Set([...(await get(typeof norandGet === 'function' ? norandGet : null)), ...(await get(typeof holdsGet === 'function' ? holdsGet : null))]);
+  const blocked = i => (typeof BLOCK !== 'undefined' && BLOCK.has(i)) || (typeof NORAND !== 'undefined' && NORAND.has(F[i][1]));
   const out = [];
   for (const a of list) {
     let i = -1; try { i = await loadTitle(a.t); } catch (_) {}
-    if (i < 0 || BLOCK.has(i) || ng.has(F[i][1]) || NORAND.has(F[i][1])) continue;
-    const c = ((GEN[i] || {}).c || ''); if (NGc.test(c) || NGc.test(F[i][1])) continue;
+    if (i < 0 || blocked(i) || ng.has(F[i][1])) continue;
+    const c = ((typeof GEN !== 'undefined' && GEN[i]) || {}).c || ''; if (NG.test(c) || NG.test(F[i][1])) continue;
     out.push({ ...a, i, name: F[i][0], title: F[i][1], q: F[i][2], c });
   }
   return out;
