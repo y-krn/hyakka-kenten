@@ -3446,6 +3446,11 @@ rep("const r=simC(ai,bi); const base=lite?", "const r=koLast(simC(ai,bi)); const
 rep("""L=r.w===null?'':F[r.w===ai?bi:ai][0];
     const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0);""", """L=r.w===null?'':F[r.w===ai?bi:ai][0];
     const lastHit=[...r.log].reverse().find(x=>x.side>=0&&x.d>0&&(r.w===null||x.side===(r.w===ai?0:1)));""")
+# ---- 182. 特集の不戦勝の行（m.bye）では「観戦」「結果を見る」を出さず、結果をそのまま見せる（2026-12-13）
+#   M-1 の「最後の1枠」（12/14）は、しんみの記事のデータがそろわず（Wikidata の項目がない）、ジョックロックの不戦勝にした。しんみは選手として読み込めないので、観戦を押しても開けない
+rep("const row=m=>{ const hide=m.d===t,", "const row=m=>{ const hide=m.d===t&&!m.bye,")
+rep("""+'</div><div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div></li>'; };""",
+    """+'</div>'+(m.bye?'':'<div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div>')+'</li>'; };""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
