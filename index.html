@@ -1523,8 +1523,10 @@ prefDraw();
 let timer=null, current=null, MODE=null;   // MODE：王座戦の挑戦なら {res, no}
 function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):'自由対戦')+'</div>';
   return `<div class="ringhead th">${m.replay?'王座戦の記録（'+esc(dt(m.res.at))+'）':'王座戦'} ／ 第${m.no}代王者 ${esc(m.res.champ.display)} に ${esc(m.res.challenger.display)} が挑む</div>`; }
+/* 入場の演出を消す。アニメを止めて中身を空にし、0.8秒は透明の覆いとして残して連打を受け止めてから取り除く */
+function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.dataset.gone) return; o.dataset.gone='1'; [o,...o.querySelectorAll('*')].forEach(x=>{ x.style.animation='none'; }); o.innerHTML=''; o.style.opacity='0'; o.style.background='transparent'; setTimeout(()=>o.remove(),800); }); }
 function startBattle(pair){
-  clearInterval(timer);
+  clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
   if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
   const {r}=an; const ring=$('#ring'); ring.hidden=false;
@@ -1638,13 +1640,13 @@ function startBattle(pair){
   let follow=true; const unf=()=>{ follow=false; }; ['wheel','touchmove','keydown'].forEach(ev=>addEventListener(ev,unf,{once:true,passive:true}));
   const noIntro=reduce||(current.orig&&current.orig.k==='dg'&&!current.orig.live);   /* ダンジョンの決戦は、着いてすぐの1回目だけ入場の演出から */
   const subOf=i=>{ const c=(GEN[i]||{}).c||''; return c==='ヒト'?'人物':c; };
-  let introT=null; const begin=()=>{ introT=null; document.querySelectorAll('.intro').forEach(o=>o.remove()); step(); window.__fnStep=step; window.__fnIv=reduce?350:1000; timer=setInterval(step,window.__fnIv); };
+  let introT=null; const begin=()=>{ introT=null; window.__introT=null; introGone(); step(); window.__fnStep=step; window.__fnIv=reduce?350:1000; timer=setInterval(step,window.__fnIv); };
   try{ const ae=document.activeElement; if(ae&&ae!==document.body&&ae.blur) ae.blur(); }catch(_){}
   if(noIntro) begin();
   else { const o=document.createElement('div'); o.className='intro';
     o.innerHTML=`<div class="inwrap"><div class="inbg"></div><div class="inA"><span class="cn">青コーナー</span><b>${esc(F[ai][0])}</b>${subOf(ai)?`<small>${esc(subOf(ai))}</small>`:''}</div><div class="inB"><span class="cn">赤コーナー</span><b>${esc(F[bi][0])}</b>${subOf(bi)?`<small>${esc(subOf(bi))}</small>`:''}</div><div class="inslash"></div><div class="inring"></div><div class="invs">VS</div><div class="inflash"></div></div>`;
-    o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); }
-  $('#skip').onclick=()=>{ if(introT){ clearTimeout(introT); introT=null; document.querySelectorAll('.intro').forEach(o=>o.remove()); } clearInterval(timer); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); showResult(); { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
+    o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); window.__introT=introT; }
+  $('#skip').onclick=()=>{ if(introT){ clearTimeout(introT); introT=null; window.__introT=null; introGone(); } clearInterval(timer); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); showResult(); { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
 }
 function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>{ if(!nw.length) return; const box=$('#ring .result'); if(!box||box.querySelector('.plnew')) return;
     box.insertAdjacentHTML('afterbegin','<div class="plnew"><i>選手図鑑に初登録</i>'+nw.map(([k,n])=>'<b>'+esc(k)+'</b><small>（'+esc(n)+'）</small>').join('')+'</div>'); }).catch(()=>{}); }catch(_){} try{ const h=new Date().getHours(); if(h<4) achFlag('night'); if(current&&current.an&&current.an.r&&current.an.r.w===null) achFlag('draw'); setTimeout(()=>achCheck(true),1800); }catch(_){}
