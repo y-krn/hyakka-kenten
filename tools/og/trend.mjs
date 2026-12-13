@@ -67,8 +67,8 @@ const text = lines.join('\n');
 const wp = t => 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_'));
 const msg = ['■投稿の本文', text, '',
   '■投稿する前に：2つの記事がなぜ話題か確かめてください（事件・訃報・炎上がらみなら見送る）',
-  `・${A.title}（${A.views.toLocaleString()}回）${wp(A.title)}`, `・${B.title}（${B.views.toLocaleString()}回）${wp(B.title)}`, '',
-  '■ほかの候補（入れ替えるとき用）', ...picks.slice(2).map(p => `・${p.title}（${p.views.toLocaleString()}回）`)].join('\n');
+  `・${A.title}（${A.v.toLocaleString()}回）${wp(A.title)}`, `・${B.title}（${B.v.toLocaleString()}回）${wp(B.title)}`, '',
+  '■ほかの候補（入れ替えるとき用）', ...picks.slice(2).map(p => `・${p.title}（${p.v.toLocaleString()}回）`)].join('\n');
 console.log(msg);
 if (!NTFY) { console.log('NTFY_TOPIC がないので、通知は送りません'); process.exit(0); }
 const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
