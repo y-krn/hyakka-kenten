@@ -3476,10 +3476,10 @@ rep("""+'</div><div class="trow"><a class="btn small spgo" href="?a='+encodeURIC
     """+'</div>'+(m.bye?'':'<div class="trow"><a class="btn small spgo" href="?a='+encodeURIComponent(m.a)+'&b='+encodeURIComponent(m.b)+'">観戦</a>'+(hide?'<button type="button" class="btn small spshow">結果を見る</button>':'')+'</div>')+'</li>'; };""")
 # ---- 183. 入場の演出（VS）の連打への備え（2026-12-14）
 #   1. 演出の途中で次の対戦が始まると、前の対戦の「演出が終わるのを待つタイマー」が止まらず、実況が2本同時に進んでいた → 対戦を始めるときに前の演出とタイマーも止める
-#   2. 演出を1回のタップで消したあと、続くタップが下のページ（見つける・コレクションなど）に当たり、ページが動いていた → 消したあと0.4秒は透明の覆いを残してタップを受け止める
+#   2. 演出を1回のタップで消したあと、続くタップが下のページ（見つける・コレクションなど）に当たり、ページが動いていた → 消したあと0.8秒は透明の覆いを残してタップを受け止める
 #   3. iPhone の Safari で、アニメの途中の演出を取り除くと古い絵が半分残ることがあった → アニメを止め、中身を空にして透明にしてから取り除く
-rep("function startBattle(pair){\n  clearInterval(timer);", """/* 入場の演出を消す。アニメを止めて中身を空にし、0.4秒は透明の覆いとして残して連打を受け止めてから取り除く */
-function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.dataset.gone) return; o.dataset.gone='1'; [o,...o.querySelectorAll('*')].forEach(x=>{ x.style.animation='none'; }); o.innerHTML=''; o.style.opacity='0'; o.style.background='transparent'; setTimeout(()=>o.remove(),400); }); }
+rep("function startBattle(pair){\n  clearInterval(timer);", """/* 入場の演出を消す。アニメを止めて中身を空にし、0.8秒は透明の覆いとして残して連打を受け止めてから取り除く */
+function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.dataset.gone) return; o.dataset.gone='1'; [o,...o.querySelectorAll('*')].forEach(x=>{ x.style.animation='none'; }); o.innerHTML=''; o.style.opacity='0'; o.style.background='transparent'; setTimeout(()=>o.remove(),800); }); }
 function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());""")
 rep("let introT=null; const begin=()=>{ introT=null; document.querySelectorAll('.intro').forEach(o=>o.remove()); step();",
