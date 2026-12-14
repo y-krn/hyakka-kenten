@@ -592,7 +592,6 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 
 
 
-  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   <section id="setup" class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
     <div class="sechead"><h2>自由対戦</h2><span>好きな2記事を選んで戦わせる</span></div>
     <div class="setup">
@@ -608,10 +607,12 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </section>
 
   <section id="ring" class="ring" hidden></section>
+
+  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   <nav class="toc" aria-label="遊びの目次"><div class="toch">目次</div><ol>
     <li><a href="#today" onclick="event.preventDefault();document.getElementById('today').scrollIntoView()">今日の一戦</a><small>毎日入れ替わる、みんな同じ対戦</small></li>
-    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>
     <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>
+    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>
     <li><a href="#throne" onclick="event.preventDefault();document.getElementById('throne').scrollIntoView()">王座戦</a><small>王者に挑んで王座を奪う</small></li>
     <li><a href="#dg" onclick="event.preventDefault();document.getElementById('dg').scrollIntoView()">百科ダンジョン</a><small>リンクをたどって目的地へ</small></li>
     <li><a href="#find" onclick="event.preventDefault();document.getElementById('find').scrollIntoView()">見つける</a><small>意外な仲間や一門を探す</small></li>
@@ -1201,7 +1202,7 @@ const REC_KEY='wb-record-v1';
 let rec={battles:0,upsets:0,best:0};
 try{ const s=JSON.parse(localStorage.getItem(REC_KEY)||'null'); if(s) rec={...rec,...s}; }catch(_){}
 const saveRec=()=>{ try{ localStorage.setItem(REC_KEY,JSON.stringify(rec)); }catch(_){} };
-function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
+function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
   $('#record').innerHTML=A+`<div class="mine"><span class="you">あなた</span><span class="st"><b>${rec.battles}</b><small>観戦した試合</small></span><span class="st"><b>${rec.upsets}</b><small>見た番狂わせ</small></span><span class="st"><b>${rec.best}</b><small>見た最長の連勝</small></span></div><div class="cols"><span class="you">コレクション</span><button type="button" class="btn small colb" id="dexbtn"><span>技図鑑</span><span class="dexp" id="dexp"></span></button><button type="button" class="btn small colb" id="plbtn"><span>選手図鑑</span><span class="dexp" id="plp"></span></button><button type="button" class="btn small colb" id="achbtn"><span>称号</span><span class="dexp" id="achp"></span></button></div>`; dexBind(); plBind(); achBind(); }
 const colP=p=>{ const m=String(p.textContent).match(/(\d+)／(\d+)/), b=p.closest('.colb'); if(m&&b) b.style.setProperty('--p',(+m[1]/Math.max(1,+m[2])*100).toFixed(1)+'%'); };
 const PL_KEY='hk-pldex';
@@ -1484,6 +1485,7 @@ function prefBoard(){ prefReps(); derbyDraw(); const el=$('#pboard'); if(!el||!A
     const S=j.rows.map(x=>({...x,s:x.w-x.l})).sort((a,b)=>b.s-a.s||b.w-a.w||(a.p<b.p?-1:a.p>b.p?1:0)), rk=S.findIndex(x=>x.p===me);
     const T=S.slice(0,10); if(rk>=10){ if(rk>10) T.push(null); T.push(S[rk]); }   /* 間が空くときは「…」 */
     const mon=+String(j.m||'').slice(5,7);
+    if(j.rows.reduce((n,x)=>n+(x.w||0)+(x.l||0),0)<100){ el.innerHTML=''; return; }   /* 試合が少ないうちは順位表を出さない */
     el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗<small class="fsub">（勝ち越し順）</small></div>${S.length?`<ol>${T.map(x=>{ if(!x) return '<li class="pgap" aria-hidden="true">…</li>'; const i=S.indexOf(x); return `<li class="${x.p===me?'me':''}"><i>${i+1}</i><b>${esc(x.p)}</b><em>${x.s>0?'+'+x.s:x.s<0?'−'+(-x.s):'±0'}</em><span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span></li>`; }).join('')}</ol>`:`<p class="fsub">${mon?mon+'月の':'今月の'}県対抗が始まりました。最初に勝ち星をあげた県が1位になります。</p>`}</div>`; }); }
 async function prefBattle(o){ o=o||{}; prefFetch(); /* 共有の文に県の成績を入れるため、試合のあいだに読んでおく */ const p=prefGet().p; if(!p) return; const btn=$('#pgo'); if(btn) btn.disabled=true;
   try{ const R=await prefLoad(); const pick=L=>L[Math.floor(Math.random()*L.length)];
@@ -2113,9 +2115,19 @@ function tdGrid(o){ const first=Object.keys(o).filter(k=>o[k]&&o[k].done).sort()
 function tdShareURL(day,a,b,me,o){ const st=tdStreak(o), md=(+day.slice(5,7))+'/'+(+day.slice(8,10));
   const mon=day.slice(0,7); let W=0,L=0; for(const [k,x] of Object.entries(o)) if(k.slice(0,7)===mon&&x&&x.done&&x.p!==null&&x.p!==undefined) (x.hit?W++:L++);
   const pr=me.p===null||me.p===undefined?'予想なしで観戦':'予想 '+(me.hit?'当たり🎯'+(st>1?'（'+st+'日連続）':''):'外れ');
-  const t=fitPost(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`)+'\n'+DISC;
+  const t=tdWithQuote(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`,me.q)+'\n'+DISC;
   return 'https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1&d='+day); }
+/* 名場面：決着の手番より前で、いちばん効いた一手の実況（「（…）」の前置きと、構えで軽減した後書きは省く） */
+function tdQuote(r){ const c=[]; for(const l of (r&&r.log)||[]){ if(!l||!l.s||!l.mv||l.kai||l.side<0||l.t>=r.tick) continue;
+    const s=l.s.replace(/^（[^）]*）/,'').replace(/\s*[^\s。！]*の構えで\d+軽減。?\s*$/,'').replace(/^[^【]{1,40}?の【(.+?)】！\s*/,'【$1】').trim(); if(s&&!c.some(x=>x[1]===s)) c.push([l.d||0,s]); }
+  return c.sort((x,y)=>y[0]-x[0]).slice(0,5).map(x=>x[1]); }
+/* 候補（効いた順）のうち、まるごと入る一文を選ぶ。入らなければ一番の候補を句読点で切る。それも短すぎれば付けない */
+function tdWithQuote(base,q){ const room=280-24-xlen(DISC)-1; const L=Array.isArray(q)?q:(q?[q]:[]); if(!L.length||xlen(base)>=room) return fitPost(base); const left=room-xlen(base)-xlen('\n「」'); if(left<24) return base;
+  let s=L.find(x=>xlen(x)<=left);
+  if(!s){ let o=''; for(const c of L[0]){ if(xlen(o+c)>left-2) break; o+=c; } const k=Math.max(o.lastIndexOf('、'),o.lastIndexOf('！'),o.lastIndexOf('。')); if(k<10) return base; s=o.slice(0,k)+'…'; }
+  return base+'\n「'+s+'」'; }
 function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
+  if(!Array.isArray(me.q)){ const q=tdQuote(cur.an.r); if(q.length){ me.q=q; o[TD.day]=me; tdSave(o); } }
   const wi=w===null?null:(w===TD.a?0:1); if(!me.done){ me.done=1; me.w=wi; me.hit=me.p!==null&&me.p!==undefined&&me.p===wi; o[TD.day]=me; tdSave(o); }
   todayDraw();
   const res=$('#res'); if(res&&me.p!==null&&me.p!==undefined){ const st=tdStreak(o); const n=document.createElement('div'); n.className='tdnote';
