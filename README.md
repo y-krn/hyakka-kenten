@@ -4,6 +4,8 @@ Wikipediaの記事が、事実だけで殴り合う。
 
 **遊ぶ：https://hyakkakenten.com/**
 
+PLiCy でも遊べます：https://plicy.net/GamePlay/244071 （中身は同じで、記事のデータと記録は本家を使います）
+
 日本語版Wikipediaの記事を2つ選ぶと、WikidataとWikipediaに載っている事実（高さ・人口・作品数・言語版の数など）だけで、真面目に戦います。
 
 ## 遊び方
@@ -82,6 +84,7 @@ curl -X POST https://<APIのURL>/api/admin/hide -H "Authorization: Bearer <ADMIN
 
 - 決まりと記録：画面の決まりは `docs/ui-policy.md`（画面を作る・直す前に読む）、試合の強さの釣り合いの調べと年明けに直す候補は `docs/balance.md`
 - 画面は `tools/mk_site.py` で作る：`HK_API=same python3 tools/mk_site.py <元のページ> index.html`（`worker/src/engine.mjs` も一緒に書き出されるので、`worker/src/` にコピーする）
+- PLiCy に載せた版（https://plicy.net/GamePlay/244071）：`tools/mk_site.py` が毎回 `plicy/`（index.html と game.js）も書き出す。game.js は本家と同じで、HTML 側の `window.HK_ORIGIN` で記事のデータ・API・共有のリンクを本家に向ける。記事のデータは `_headers` で、API は `worker/wrangler.toml` の `ALLOWED_ORIGINS`（`https://html5.plicy.net`）で読み込みを許している。本家を直したら、`plicy/` を zip にして PLiCy の作品管理から上げ直す（上げ直さなくても、記事のデータと API は本家のものなので動く）
 - 共有URL（`?c=挑戦の番号` / `?a=記事&b=記事` / `?today=1&d=日付`（今日の一戦）/ `?sp=特集` / `?pref=県名` / `?fam=仲間図鑑の一門`）で開かれたときは、Workerが共有カード（OGP）の文字と画像をそのページ用に書き換える（`worker/src/index.js` の `cardFor`）
 - 「あなたの代表戦」の一覧（`data/bd/`：誕生日・生まれた年・出身地ごとの人物）は `tools/build_bd.py` で作る。配布データを作るときに、正本の Wikidata から一緒に作る（`--raw`。Wikidata には問い合わせない）。記事の追加で足した記事も、配布データを作り直すと代表の候補に入る
 - 数値の訂正表（`data/fix.json`）：Wikidata の明らかな誤りを、出どころを確かめたうえで直す。1件ごとに正しい値・「出典」・「確認日」を書く（例：富士山の標高）。数字の項目名は 標高・高さ・重さ・面積・人口・長さ・深さ・速さ。値を null にすると、その数字を使わない（誤った値しかないとき）。「職業」も直せる（文字で置き換え、null で出さない）。保存すると自動でデプロイされる

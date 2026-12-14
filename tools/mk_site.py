@@ -3498,6 +3498,10 @@ rep('  <section id="ring" class="ring" hidden></section>\n  <nav class="toc"', '
 rep("""    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>\n    <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>\n""", """    <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>\n    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>\n""")
 rep("""    el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗""", """    if(j.rows.reduce((n,x)=>n+(x.w||0)+(x.l||0),0)<100){ el.innerHTML=''; return; }   /* 試合が少ないうちは順位表を出さない */\n    el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗""")
 rep("function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL)?", "function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?")
+# ---- 190. PLiCy に載せた版から来た人を「PLiCy」として数える（2026-12-14）
+#   載せた版（window.HK_ORIGIN あり）で遊んだ分と、plicy.net から来た分を、来た元の種類 plicy にする
+rep(r"""sessionStorage.setItem('hk-src',!h?'direct':""", r"""sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':!h?'direct':""")
+rep(r"""if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){}""", r"""if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){} if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
