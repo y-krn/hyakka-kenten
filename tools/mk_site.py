@@ -3493,6 +3493,11 @@ rep('.tdnote{margin:0 0 10px;padding:8px 12px;', '.tdnsh{margin:-4px 0 12px;text
 rep("  if($('#tdsh')){ const st=tdStreak(o); const t=fitPost(`【百科拳典 今日の一戦 ${mdJ(day)}】${nm(a)} vs ${nm(b)}`+(me.p!==null&&me.p!==undefined?`\\n予想は${me.hit?'当たり！'+(st>1?`（${tdTitle(st)?tdTitle(st)+'・':''}${st}日連続）`:''):'外れ…'}`:'')+'\\nあなたはどっちが勝つと思う？')+'\\n'+DISC;\n    $('#tdsh').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1'+(TD&&TD.day?'&d='+TD.day:'')); } }\n", "  if($('#tdsh')) $('#tdsh').href=tdShareURL(day,a,b,me,o); }\n")
 rep("(res.querySelector('.result')||res).prepend(n); } }", '(res.querySelector(\'.result\')||res).prepend(n); const sh=document.createElement(\'p\'); sh.className=\'tdnsh\'; sh.innerHTML=\'<a class="btn small" target="_blank" rel="noopener" href="\'+tdShareURL(TD.day,TD.a,TD.b,me,o)+\'">予想を共有</a>\'; n.after(sh); } }')
 rep('function todayDone(cur){', "/* 今日の一戦の共有（Wordle型）：ここ7日の当たり外れを絵文字の列にし、勝った記事は書かない（ネタばれにしない）。\n   🟩当たり 🟥外れ ⬜予想なしで観戦 ⬛来なかった日（初めて来た日より前は並べない）。記事名は最後に置き、長いときは記事名から切る */\nfunction tdGrid(o){ const first=Object.keys(o).filter(k=>o[k]&&o[k].done).sort()[0]; if(!first) return ''; let s='';\n  for(let k=6;k>=0;k--){ const d=jstDay(k); if(d<first) continue; const x=o[d]; s+=x&&x.done?(x.p===null||x.p===undefined?'⬜':x.hit?'🟩':'🟥'):(k===0?'':'⬛'); } return s; }\nfunction tdShareURL(day,a,b,me,o){ const st=tdStreak(o), md=(+day.slice(5,7))+'/'+(+day.slice(8,10));\n  const mon=day.slice(0,7); let W=0,L=0; for(const [k,x] of Object.entries(o)) if(k.slice(0,7)===mon&&x&&x.done&&x.p!==null&&x.p!==undefined) (x.hit?W++:L++);\n  const pr=me.p===null||me.p===undefined?'予想なしで観戦':'予想 '+(me.hit?'当たり🎯'+(st>1?'（'+st+'日連続）':''):'外れ');\n  const t=fitPost(`百科拳典 今日の一戦 ${md}\\n${tdGrid(o)}\\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\\n${F[a][0]} vs ${F[b][0]}`)+'\\n'+DISC;\n  return 'https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1&d='+day); }\nfunction todayDone(cur){")
+# ---- 185. 検索から来た人向けに、対戦ページの本文へ試合のはじまりを書き込む（2026-12-14）
+#   サーバー（worker/src/index.js の preFor）が #ring に実況の最初の数行を書き込んで返す。再生が始まればそのまま置き換わる
+#   再生できなかったとき（記事がない・王座戦の記録が読めない）は、書き込まれた数行を消す
+rep('.tdnsh{margin:-4px 0 12px;text-align:center}', '.prelog{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px;line-height:1.7}\n.tdnsh{margin:-4px 0 12px;text-align:center}')
+rep('  if(await openShared()) return;\n  const [x,y]', "  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す\n  const [x,y]")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
@@ -3518,7 +3523,10 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
 function verdict(ai,bi){ const an=analyze(ai,bi,true); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
 function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i)}; }
-export {setup, loadOne, verdict, info};
+// 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
+function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
+  for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }
+export {setup, loadOne, verdict, info, opening};
 """
 open(os.path.join(os.path.dirname(dst), 'engine.mjs'), 'w', encoding='utf-8').write(eng)
 print('engine', len(eng))
