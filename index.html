@@ -438,6 +438,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 #today .hf{display:flex;gap:12px;align-items:baseline;justify-content:center;margin-top:10px}#today .hf b{font-family:var(--f-display);font-weight:400;font-size:24px;letter-spacing:.05em}#today .hf span{font-size:13px;color:var(--muted)}
 #today .hk{font-size:10px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.6}
 #today .belt{align-self:center;font-style:normal;font-family:var(--f-display);font-weight:400;font-size:14px;letter-spacing:.12em;color:#1b1b1b;background:linear-gradient(180deg,#ffe36b,#f2c230);border:2px solid #1b1b1b;border-radius:4px;padding:3px 14px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.prelog{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px;line-height:1.7}
 .tdnsh{margin:-4px 0 12px;text-align:center}
 .tdnote{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--hl) 25%,transparent);font-size:14px;text-align:center}
 #mine .trow{display:flex;gap:8px}
@@ -2551,7 +2552,7 @@ renderRec();
   const [m,ex]=await Promise.all([fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()), fetch('data/exclude.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
   N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; POPULAR=m.popular||[]; EXCL=new Set(ex); setCount(); famToday(); mineInit(); todayInit(); dgInit();
   const nrP=Promise.all([norandGet(),holdsGet()]).then(([a,h])=>{ NORAND=new Set([...a,...h]); }).catch(()=>{});
-  if(await openShared()) return;
+  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
   const [x,y]=await Promise.all([rnd([],1),rnd([],1)]); await nrP;   // 2記事を同時に読む。ランダムに出さない記事に当たっていたら引き直す
   sel[0]=NORAND.has(F[x][1])?await rnd([y],1):x; sel[1]=(y===sel[0]||NORAND.has(F[y][1]))?await rnd([sel[0]],1):y;
 }catch(e){ $('#pickA').innerHTML='<div class="empty">記事データを読み込めませんでした。ページを再読み込みしてください。</div>'; return; }

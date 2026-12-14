@@ -581,4 +581,7 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
 function verdict(ai,bi){ const an=analyze(ai,bi,true); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
 function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i)}; }
-export {setup, loadOne, verdict, info};
+// 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
+function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
+  for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }
+export {setup, loadOne, verdict, info, opening};
