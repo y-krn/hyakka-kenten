@@ -4,7 +4,9 @@
 #  必要な設定: Secrets の NTFY_TOPIC
 name: 王座戦の夜のまとめ
 on:
-  schedule:
+  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 21:07ごろに頼む。GitHub の予定実行は混むと半日近く遅れるため
+    types: [throne-digest]
+  schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
     - cron: '52 11 * * *'   # 11:52（UTC）＝ 日本時間 20:52
   workflow_dispatch:
     inputs:
@@ -12,7 +14,30 @@ on:
         description: 試すときの日付（YYYY-MM-DD。空なら今日）
         default: ''
 jobs:
+  # きょうの分をもう送ってあれば止める（サーバーからの依頼と、遅れて動いた予定実行が二重に送らないように）
+  #   予定実行が日付をまたいで遅れて、本来の時刻（日本時間 21時）より前に動いたときも止める（前の日の分なので）。手動の実行は止めない
+  once:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # 止めるときは、この実行を「取り消し」にする（「成功」のまま残すと、次の実行が送ったものと見なしてしまうため）
+    outputs:
+      skip: ${{ steps.c.outputs.skip }}
+    steps:
+      - id: c
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(TZ=Asia/Tokyo date +%-H)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt 21 ]; then echo "前の日の遅れた予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
+          since=$(date -u -d "$(TZ=Asia/Tokyo date +%F) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow throne-digest.yml --created ">=$since" -L 50 --json databaseId,status,conclusion \
+            -q '[.[] | select(.databaseId != ${{ github.run_id }}) | select(.conclusion == "success" or (.status != "completed" and .databaseId < ${{ github.run_id }}))] | length')
+          echo "きょう送った（送っている）実行：$n"
+          if [ "$n" -gt 0 ]; then echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; fi
   digest:
+    needs: once
+    if: needs.once.outputs.skip != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

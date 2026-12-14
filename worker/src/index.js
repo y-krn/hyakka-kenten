@@ -359,6 +359,19 @@ async function todayAsk(env) {
     return r.status;
   } catch (e) { return String(e); }
 }
+// 毎日の通知：決まった時刻（日本時間）に、GitHub の通知のワークフローを今すぐ動かすよう頼む（毎時7分の定期処理から）
+//   GitHub の予定実行は混むと半日近く遅れたり飛んだりするため。ワークフローの側で、その日の分を送ってあれば何もしない
+const NOTIFY_AT = { 7: 'today-notify', 12: 'trend', 21: 'throne-digest' };   // 今日の一戦（7:07）・話題の記事（12:07）・王座戦のまとめ（21:07）
+async function notifyAsk(env, t) {
+  const ev = NOTIFY_AT[new Date((t || Date.now()) + 9 * 3600000).getUTCHours()];
+  if (!ev || !env.GH_DISPATCH_TOKEN) return null;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: ev, client_payload: { sent: now() } }) });
+    return r.status;
+  } catch (e) { return String(e); }
+}
 async function ogPending(env, req) {
   if (!isAdmin(env, req)) return json(env, req, { error: 'forbidden' }, 403);
   // 画像待ちを探すのは、いちばん新しい画像の50件前から先だけ（毎回すべての記録を読むと、読み取り行数が記録の数に比例して増えるため）
@@ -727,7 +740,7 @@ async function cleanup(env) {
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.all([cleanup(env), todayAsk(env)])); },   // 1時間ごとの片付けと、今日の一戦の共有画像の頼み（wrangler.toml の triggers）
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.all([cleanup(env), todayAsk(env), notifyAsk(env, ev.scheduledTime)])); },   // 1時間ごとの片付けと、今日の一戦の共有画像の頼みと、毎日の通知の頼み（wrangler.toml の triggers）
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.hostname === 'www.hyakkakenten.com') return Response.redirect(SITE + u.pathname + u.search, 301);
