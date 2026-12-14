@@ -50,7 +50,7 @@ for (const L of sp.list || []) {
     }
     posts.push([`${short}①：投票の本文（${nm(m, 'a')} vs ${nm(m, 'b')}）`, body, intent(body)]);
     // ②③ 選択肢（25字まで）
-    const ch = s => isSpecial(m) ? nm(m, s) : L.kind === 'kh' ? (s === 'a' ? '紅 ' : '白 ') + nm(m, s) : nm(m, s);
+    const ch = s => nm(m, s);   // 選択肢は名前だけ（紅白も「紅」「白」は付けない）
     posts.push([`${short}②：選択肢1（期間 1日）`, [...ch('a')].slice(0, 25).join(''), []]);
     posts.push([`${short}③：選択肢2（期間 1日）`, [...ch('b')].slice(0, 25).join(''), []]);
     // ④ 前回の投票への返信（結果）
