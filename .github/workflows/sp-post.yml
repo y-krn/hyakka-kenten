@@ -1,0 +1,58 @@
+# 特集（Wikipedia M-1・Wikipedia紅白など）の、その日の試合の投稿の通知（半自動・無料）
+#  - 毎朝 7時7分ごろ（日本時間）。投票の本文・選択肢・前回の結果の返信を、写すものごとに1通知ずつ ntfy で送る（投稿は本人が押す）
+#  - 日程と勝敗は data/sp.json（特集ページと同じもの）から読む。特集の期間外の日は何も送らない
+#  必要な設定: Secrets の NTFY_TOPIC
+name: 特集の投稿の通知
+on:
+  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 7:07ごろに頼む（今日の一戦の通知と同じ合図）
+    types: [today-notify]
+  schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
+    - cron: '30 22 * * *'   # 22:30（UTC）＝ 日本時間 7:30
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 試すときの日付（YYYY-MM-DD。空なら今日）
+        default: ''
+      dry:
+        description: 通知は送らず、文だけログに出す（1）
+        default: ''
+jobs:
+  # きょうの分をもう送ってあれば止める（サーバーからの依頼と、遅れて動いた予定実行が二重に送らないように）
+  #   予定実行が日付をまたいで遅れて、本来の時刻（日本時間 7時）より前に動いたときも止める（前の日の分なので）。手動の実行は止めない
+  once:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # 止めるときは、この実行を「取り消し」にする（「成功」のまま残すと、次の実行が送ったものと見なしてしまうため）
+    outputs:
+      skip: ${{ steps.c.outputs.skip }}
+    steps:
+      - id: c
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(TZ=Asia/Tokyo date +%-H)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt 7 ]; then echo "前の日の遅れた予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
+          since=$(date -u -d "$(TZ=Asia/Tokyo date +%F) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow sp-post.yml --created ">=$since" -L 50 --json databaseId,status,conclusion \
+            -q '[.[] | select(.databaseId != ${{ github.run_id }}) | select(.conclusion == "success" or (.status != "completed" and .databaseId < ${{ github.run_id }}))] | length')
+          echo "きょう送った（送っている）実行：$n"
+          if [ "$n" -gt 0 ]; then echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; fi
+  notify:
+    needs: once
+    if: needs.once.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/og/sp_post.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 投稿文を作って通知する
+        env:
+          NTFY_TOPIC: ${{ inputs.dry != '1' && secrets.NTFY_TOPIC || '' }}
+          DAY: ${{ inputs.day }}
+        run: node tools/og/sp_post.mjs
