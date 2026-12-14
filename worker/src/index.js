@@ -14,8 +14,8 @@
 //   PUT  /api/og/today/日付?a=&b= … 今日の一戦の共有画像を預ける（管理用）
 //   POST /api/admin/hide        … {id} 不適切な名前を非表示にする（ヘッダー Authorization: Bearer ADMIN_TOKEN）
 //   POST /api/admin/cleanup     … 1時間ごとの片付けを手で動かす（同じく ADMIN_TOKEN）
-//   GET  /sitemap.xml           … 検索エンジン向けの一覧（トップ・王座戦の試合の記録・仲間さがしの一門・県の応援の入口）。1日覚えておく
-//   GET  / （?c=番号 / ?a=記事&b=記事） … ゲームの画面。共有カード（OGP）の文字だけ、その試合用に書き換えて返す
+//   GET  /sitemap.xml           … 検索エンジン向けの一覧（トップ・王座戦の試合の記録・仲間さがしの一門・県の応援の入口・特集の試合）。1日覚えておく
+//   GET  / （?c=番号 / ?a=記事&b=記事） … ゲームの画面。共有カード（OGP）の文字をその試合用に書き換え、本文には試合のはじまり（実況の最初の数行）を書き込んで返す
 //   それ以外（data/ や画像）は静的ファイルとしてそのまま配る（Workerを通らないので無料枠を使わない）
 import * as E from './engine.mjs';
 
@@ -488,7 +488,7 @@ async function spImg(env, u, id, k) {
   const p = '/data/sp/og/' + id + '-' + k + '.jpg';
   try { const r = await env.ASSETS.fetch(new Request(new URL(p, u))); return r.ok ? SITE + p : null; } catch (_) { return null; }
 }
-async function cardFor(env, u) {
+async function cardFor(env, u, pre) {
   const q = u.searchParams, clip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
   const c = q.get('c');
   if (c && /^\d{1,9}$/.test(c)) {
@@ -527,8 +527,44 @@ async function cardFor(env, u) {
     for (const x of await spList(env, u)) { const k = x.m.findIndex(m => m.a === a && m.b === b); if (k < 0) continue; const m = x.m[k];
       return { title: `【${x.title} ${m.r}】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b), image: await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝つのはどっち？ 予想してから観戦しよう。' }; }
   }
-  if (a && b && a !== b && (await Promise.all([known(env, a), known(env, b)])).every(Boolean)) return { title: `${clip(a, 40)} vs ${clip(b, 40)} ― 百科拳典`, desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝ったのはどちらか。', url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) };
+  if (a && b && a !== b && (pre && pre.ok || (await Promise.all([known(env, a), known(env, b)])).every(Boolean))) return { title: `${clip(a, 40)} vs ${clip(b, 40)} ― 百科拳典`, desc: pre && pre.ok && pre.lines.length ? preDesc(pre) : 'Wikipediaの記事どうしが、事実だけで殴り合う。勝ったのはどちらか。', url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) };
   return null;
+}
+// 試合のはじまり：対戦ページ（?a=&b= と王座戦の記録 ?c=）の本文に書き込む、実況の最初の数行
+//   ゲームの画面は、スクリプトが動くまで中身がない。検索エンジンが読んだときにも、その試合ならではの中身（記事名と事実）が載るようにする
+//   画面のスクリプトが動けば、同じ試合の再生でそのまま置き換わる。勝敗は書かない（予想してから観戦してもらうため）
+//   記事の読み込みと試合の計算は、組み合わせごとに覚えておく（記事データが替わるまで）
+const PRE_N = 6;
+async function preLines(env, ctx, ta, tb) {
+  if (!ta || !tb || ta === tb || ta.length > 200 || tb.length > 200) return null;
+  const m = await meta(env), key = new Request(SITE + '/__cache/pre?v=' + encodeURIComponent(m.build || m.asof) + '&a=' + encodeURIComponent(ta) + '&b=' + encodeURIComponent(tb));
+  const hit = await caches.default.match(key); if (hit) return hit.json();
+  const [ai, bi] = await Promise.all([E.loadOne(ta), E.loadOne(tb)]);
+  let out = { ok: false };
+  if (ai >= 0 && bi >= 0 && ai !== bi) { const A = E.info(ai), B = E.info(bi);
+    if (!A.blocked && !B.blocked) out = { ok: true, a: A.name, b: B.name, lines: E.opening(ai, bi, PRE_N).map(l => l.s) }; }
+  ctx.waitUntil(caches.default.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=604800' } })));
+  return out;
+}
+async function preFor(env, ctx, u) {
+  const q = u.searchParams, c = q.get('c');
+  if (c && /^\d{1,9}$/.test(c)) {
+    const x = await env.DB.prepare('SELECT c.title, r.title AS ctitle FROM challenges c JOIN reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(+c).first();
+    return x ? preLines(env, ctx, x.title, x.ctitle) : null;
+  }
+  if (q.has('today') || q.has('fam') || q.has('pref') || q.has('sp')) return null;
+  return preLines(env, ctx, q.get('a'), q.get('b'));
+}
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 本文に書き込む形：見出し（記事名 vs 記事名）と、実況の数行。王座戦の記録は、共有カードと同じ結果の1行を見出しの横に添える
+function preHTML(pre, sub) {
+  return '<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div class="sechead"><h2>' + escH(pre.a) + ' vs ' + escH(pre.b) + '</h2>' + (sub ? '<span>' + escH(sub) + '</span>' : '') + '</div>' +
+    '<ol class="prelog">' + pre.lines.map(s => '<li>' + escH(s).replace(/【(.+?)】/g, '<b>$1</b>') + '</li>').join('') + '</ol></div>';
+}
+// 共有カード・検索結果の説明文：実況の最初の2行（技の行だけ）。記事ごとに違う中身にする
+function preDesc(pre) {
+  const t = pre.lines.filter(s => !/^解説「/.test(s)).slice(0, 2).map(s => s.replace(/[【】]/g, '')).join(' ');
+  return (t.length > 110 ? t.slice(0, 110) + '…' : t) + ' 勝つのはどっち？';
 }
 // 検索エンジン向けのサイトマップ。中身のあるページ（共有カードの文字を書き換えているページ）だけを並べる
 async function sitemap(req, env, ctx) {
@@ -549,21 +585,33 @@ async function sitemap(req, env, ctx) {
     if (r.ok) for (const g of ((await r.json()).featured || [])) if (/^[pcosw]Q\d{1,12}$/.test(g[0])) urls.push([SITE + '/?fam=' + g[0], null, 'monthly', '0.4']);
   } catch (_) {}
   if (typeof PREFS !== 'undefined') for (const p of PREFS) urls.push([SITE + '/?pref=' + encodeURIComponent(p), null, 'weekly', '0.6']);   // 都道府県の応援の入口
+  try {   // 特集（M-1・紅白など）の試合のうち、投稿日を過ぎたもの。話題の記事名どうしの対戦なので、検索から来やすい
+    const jst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    for (const x of await spList(env, new URL(req.url))) {
+      if (/^[\w-]{1,40}$/.test(x.id || '')) urls.push([SITE + '/?sp=' + encodeURIComponent(x.id), null, 'weekly', '0.5']);
+      for (const m of x.m || []) if (m.a && m.b && m.d && m.d <= jst) urls.push([SITE + '/?a=' + encodeURIComponent(m.a) + '&b=' + encodeURIComponent(m.b), m.d, null, '0.5']);
+    }
+  } catch (_) {}
   const body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     urls.map(([l, m, c, p]) => `  <url><loc>${esc(l)}</loc>${m ? `<lastmod>${m}</lastmod>` : ''}${c ? `<changefreq>${c}</changefreq>` : ''}<priority>${p}</priority></url>`).join('\n') + '\n</urlset>\n';
   const res = new Response(body, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
-async function page(req, env, u) {
+async function page(req, env, u, ctx) {
   const res0 = await env.ASSETS.fetch(new Request(new URL('/', u), req));
   // 数えない印（?nostat=1）で開いたときは、最初のHTMLから manifest を ?nostat=1 で開くものに替える（iPhone のホーム画面のWebアプリにも印が付くように）
   const res = u.searchParams.get('nostat') === '1' ? new HTMLRewriter().on('link[rel="manifest"]', { element(e) { e.setAttribute('href', 'manifest-nostat.webmanifest'); } }).transform(res0) : res0;
-  let card = null; try { card = await cardFor(env, u); } catch (_) {}
-  if (u.hostname !== 'hyakkakenten.com') { const h = new Headers(res.headers); h.set('X-Robots-Tag', 'noindex'); return new Response(res.body, { status: res.status, headers: h }); }   // 試作版は検索に載せない
-  if (!card || !res.ok) return res;
+  let pre = null; try { pre = await preFor(env, ctx, u); } catch (_) {}
+  let card = null; try { card = await cardFor(env, u, pre); } catch (_) {}
+  let out = res;
+  if (u.hostname !== 'hyakkakenten.com') { const h = new Headers(res.headers); h.set('X-Robots-Tag', 'noindex'); out = new Response(res.body, { status: res.status, headers: h }); }   // 試作版は検索に載せない（書き換えは本番と同じにして、プレビューで確かめられるようにする）
+  if (!res.ok) return out;
+  const rw = new HTMLRewriter();
+  if (pre && pre.ok && pre.lines.length) rw.on('section#ring', { element(e) { e.removeAttribute('hidden'); e.setAttribute('data-pre', '1'); e.setInnerContent(preHTML(pre, card && u.searchParams.has('c') ? card.desc.replace(/ 試合の一部始終はこちら。$/, '') : ''), { html: true }); } });
+  if (!card) return rw.transform(out);
   const set = v => ({ element(e) { e.setAttribute('content', v); } });
-  return new HTMLRewriter()
+  return rw
     .on('title', { element(e) { e.setInnerContent(card.title); } })
     .on('meta[property="og:title"]', set(card.title))
     .on('meta[property="og:description"]', set(card.desc))
@@ -572,7 +620,7 @@ async function page(req, env, u) {
     .on('link[rel="canonical"]', { element(e) { if (card.url && (!u.searchParams.has('today') || u.searchParams.has('d'))) e.setAttribute('href', card.url); } })
     .on('meta[property="og:image"]', set(card.image || SITE + '/og.png'))
     .on('meta[name="twitter:card"]', set(card.image ? 'summary_large_image' : 'summary'))
-    .transform(res);
+    .transform(out);
 }
 
 // 利用者からの報告（数字や事実の誤り・内容が不適切）。GitHubのアカウントがなくても送れる。名前やメールアドレスは集めない
@@ -679,7 +727,7 @@ export default {
     if (u.hostname === 'www.hyakkakenten.com') return Response.redirect(SITE + u.pathname + u.search, 301);
     if (u.hostname === 'hyakka-kenten-api.y-krn.workers.dev') return Response.redirect(SITE + u.pathname + u.search, 301);   // 古いアドレス（試作版のプレビュー用URLは別の名前なので対象外）
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env, req) });
-    if (env.ASSETS && (u.pathname === '/' || u.pathname === '/index.html') && (req.method === 'GET' || req.method === 'HEAD')) return page(req, env, u);
+    if (env.ASSETS && (u.pathname === '/' || u.pathname === '/index.html') && (req.method === 'GET' || req.method === 'HEAD')) return page(req, env, u, ctx);
     if (env.ASSETS && u.pathname === '/sitemap.xml' && (req.method === 'GET' || req.method === 'HEAD')) return sitemap(req, env, ctx);
     const og = u.pathname.match(/^\/og\/c\/(\d{1,9})\.jpg$/); if (og && req.method === 'GET') return ogGet(req, env, ctx, +og[1]);
     const ot = u.pathname.match(/^\/og\/t\/(\d{4}-\d\d-\d\d)\.jpg$/); if (ot && req.method === 'GET') return todayOgGet(req, env, ctx, ot[1]);
