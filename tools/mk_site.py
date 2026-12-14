@@ -3498,6 +3498,18 @@ rep('function todayDone(cur){', "/* 今日の一戦の共有（Wordle型）：�
 #   再生できなかったとき（記事がない・王座戦の記録が読めない）は、書き込まれた数行を消す
 rep('.tdnsh{margin:-4px 0 12px;text-align:center}', '.prelog{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px;line-height:1.7}\n.tdnsh{margin:-4px 0 12px;text-align:center}')
 rep('  if(await openShared()) return;\n  const [x,y]', "  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す\n  const [x,y]")
+# ---- 186. 今日の一戦の共有に「名場面」の一文を足す（2026-12-14）
+#   決着の手番より前の技のうち、いちばん効いた一手の実況を「【技】説明」の形で添える（決め手は勝者が分かるので使わない）
+#   文字数が足りないときは句読点で切り、それでも短すぎるときは付けない。結果の画面で一度選んだら、その日の記録に残す（上の欄の共有にも使う）
+rep(r"""  const t=fitPost(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`)+'\n'+DISC;""", r"""  const t=tdWithQuote(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`,me.q)+'\n'+DISC;""")
+rep(r"""function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;""", r"""/* 名場面：決着の手番より前で、いちばん効いた一手の実況（「（…）」の前置きと、構えで軽減した後書きは省く） */
+function tdQuote(r){ let best=null; for(const l of (r&&r.log)||[]){ if(!l||!l.s||!l.mv||l.kai||l.side<0||l.t>=r.tick) continue; if(!best||(l.d||0)>(best.d||0)) best=l; }
+  return best?best.s.replace(/^（[^）]*）/,'').replace(/\s*[^\s。！]*の構えで\d+軽減。?\s*$/,'').replace(/^[^【]{1,40}?の【(.+?)】！\s*/,'【$1】').trim():''; }
+function tdWithQuote(base,q){ const room=280-24-xlen(DISC)-1; if(!q||xlen(base)>=room) return fitPost(base); const left=room-xlen(base)-xlen('\n「」'); if(left<24) return base;
+  let s=q; if(xlen(s)>left){ let o=''; for(const c of s){ if(xlen(o+c)>left-2) break; o+=c; } const k=Math.max(o.lastIndexOf('、'),o.lastIndexOf('！'),o.lastIndexOf('。')); s=(k>=o.length*0.7?o.slice(0,k):o)+'…'; }
+  return base+'\n「'+s+'」'; }
+function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
+  if(!me.q){ const q=tdQuote(cur.an.r); if(q){ me.q=q; o[TD.day]=me; tdSave(o); } }""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
