@@ -3543,3 +3543,24 @@ gv = hashlib.sha1(code.encode('utf-8')).hexdigest()[:10]
 open(os.path.join(os.path.dirname(dst), 'game.js'), 'w', encoding='utf-8').write(code)
 open(dst, 'w', encoding='utf-8').write(html[:i] + '<script src="game.js?v=' + gv + '"></script>' + html[j + 9:])
 print('game.js', len(code), gv, 'index.html', len(html) - len(code))
+
+# ---- 189. 別のサイト（PLiCy）に載せる版（2026-12-14）
+#   game.js は本家と同じもの。HTML 側で window.HK_ORIGIN に本家のアドレスを入れると、記事のデータ・API・共有のリンクが本家を向く（入れなければ今までどおり）
+#   本家の記事データは _headers でよそのサイトからの読み込みを許し、API は ALLOWED_ORIGINS で許す
+#   PLiCy に上げる一式は plicy/（index.html と game.js）。manifest は外し、アイコンは本家のものを使う
+g = os.path.join(os.path.dirname(dst), 'game.js'); code = open(g, encoding='utf-8').read()
+nd, no = code.count("'data/"), code.count('location.origin')
+code = ("/* 置き場所：別のサイトに載せるときは、HTML 側で window.HK_ORIGIN に本家のアドレスを入れる */\n"
+        "const HK_SITE=window.HK_ORIGIN||location.origin, HKD=window.HK_ORIGIN?window.HK_ORIGIN+'/':'';\n"
+        + code.replace("'data/", "HKD+'data/").replace('location.origin', 'HK_SITE'))
+open(g, 'w', encoding='utf-8').write(code)
+gv2 = hashlib.sha1(code.encode('utf-8')).hexdigest()[:10]
+html = open(dst, encoding='utf-8').read().replace('<script src="game.js?v=' + gv + '"></script>', '<script src="game.js?v=' + gv2 + '"></script>')
+open(dst, 'w', encoding='utf-8').write(html)
+pd = os.path.join(os.path.dirname(dst), 'plicy'); os.makedirs(pd, exist_ok=True)
+ph = html.replace('<script src="game.js?v=' + gv2 + '"></script>', '<script>window.HK_ORIGIN=\'https://hyakkakenten.com\';</script><script src="game.js?v=' + gv2 + '"></script>')
+ph = re.sub(r'<link rel="manifest"[^>]*>\n?', '', ph)
+for a in ['favicon.ico', 'favicon-32.png', 'favicon-16.png', 'apple-touch-icon.png']: ph = ph.replace('href="' + a + '"', 'href="https://hyakkakenten.com/' + a + '"')
+open(os.path.join(pd, 'index.html'), 'w', encoding='utf-8').write(ph)
+open(os.path.join(pd, 'game.js'), 'w', encoding='utf-8').write(code)
+print('plicy', nd, no, gv2, len(ph))
