@@ -15,7 +15,7 @@
 //   POST /api/admin/hide        … {id} 不適切な名前を非表示にする（ヘッダー Authorization: Bearer ADMIN_TOKEN）
 //   POST /api/admin/cleanup     … 1時間ごとの片付けを手で動かす（同じく ADMIN_TOKEN）
 //   GET  /sitemap.xml           … 検索エンジン向けの一覧（トップ・王座戦の試合の記録・仲間さがしの一門・県の応援の入口・特集の試合）。1日覚えておく
-//   GET  / （?c=番号 / ?a=記事&b=記事） … ゲームの画面。共有カード（OGP）の文字をその試合用に書き換え、本文には試合のはじまり（実況の最初の数行）を書き込んで返す
+//   GET  / （?c=番号 / ?a=記事&b=記事 / ?today=1&d=日付） … ゲームの画面。共有カード（OGP）の文字をその試合用に書き換え、本文には試合のはじまり（実況の最初の数行）を書き込んで返す
 //   それ以外（data/ や画像）は静的ファイルとしてそのまま配る（Workerを通らないので無料枠を使わない）
 import * as E from './engine.mjs';
 
@@ -539,7 +539,13 @@ async function preFor(env, ctx, u) {
     const x = await env.DB.prepare('SELECT c.title, r.title AS ctitle FROM challenges c JOIN reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(+c).first();
     return x ? preLines(env, ctx, x.title, x.ctitle) : null;
   }
-  if (q.has('today') || q.has('fam') || q.has('pref') || q.has('sp')) return null;
+  if (q.has('today')) {   // 今日の一戦（過去の日付も sitemap に並ぶ）：その日の組み合わせの、試合のはじまり
+    const jst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), d0 = q.get('d'), day = /^\d{4}-\d\d-\d\d$/.test(d0 || '') ? d0 : jst;
+    let x = null; try { x = await env.DB.prepare('SELECT a, b FROM today_og WHERE day = ?').bind(day).first(); } catch (_) {}
+    const tt = v => { const p = String(v || '').split('\t'); return p[1] || p[0]; };   // 預けた組み合わせ（表示名\t記事名）から記事名を取り出す
+    return x ? preLines(env, ctx, tt(x.a), tt(x.b)) : null;
+  }
+  if (q.has('fam') || q.has('pref') || q.has('sp')) return null;
   return preLines(env, ctx, q.get('a'), q.get('b'));
 }
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
