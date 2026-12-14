@@ -592,7 +592,6 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 
 
 
-  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   <section id="setup" class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
     <div class="sechead"><h2>自由対戦</h2><span>好きな2記事を選んで戦わせる</span></div>
     <div class="setup">
@@ -608,10 +607,12 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </section>
 
   <section id="ring" class="ring" hidden></section>
+
+  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   <nav class="toc" aria-label="遊びの目次"><div class="toch">目次</div><ol>
     <li><a href="#today" onclick="event.preventDefault();document.getElementById('today').scrollIntoView()">今日の一戦</a><small>毎日入れ替わる、みんな同じ対戦</small></li>
-    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>
     <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>
+    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>
     <li><a href="#throne" onclick="event.preventDefault();document.getElementById('throne').scrollIntoView()">王座戦</a><small>王者に挑んで王座を奪う</small></li>
     <li><a href="#dg" onclick="event.preventDefault();document.getElementById('dg').scrollIntoView()">百科ダンジョン</a><small>リンクをたどって目的地へ</small></li>
     <li><a href="#find" onclick="event.preventDefault();document.getElementById('find').scrollIntoView()">見つける</a><small>意外な仲間や一門を探す</small></li>
@@ -1201,7 +1202,7 @@ const REC_KEY='wb-record-v1';
 let rec={battles:0,upsets:0,best:0};
 try{ const s=JSON.parse(localStorage.getItem(REC_KEY)||'null'); if(s) rec={...rec,...s}; }catch(_){}
 const saveRec=()=>{ try{ localStorage.setItem(REC_KEY,JSON.stringify(rec)); }catch(_){} };
-function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
+function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
   $('#record').innerHTML=A+`<div class="mine"><span class="you">あなた</span><span class="st"><b>${rec.battles}</b><small>観戦した試合</small></span><span class="st"><b>${rec.upsets}</b><small>見た番狂わせ</small></span><span class="st"><b>${rec.best}</b><small>見た最長の連勝</small></span></div><div class="cols"><span class="you">コレクション</span><button type="button" class="btn small colb" id="dexbtn"><span>技図鑑</span><span class="dexp" id="dexp"></span></button><button type="button" class="btn small colb" id="plbtn"><span>選手図鑑</span><span class="dexp" id="plp"></span></button><button type="button" class="btn small colb" id="achbtn"><span>称号</span><span class="dexp" id="achp"></span></button></div>`; dexBind(); plBind(); achBind(); }
 const colP=p=>{ const m=String(p.textContent).match(/(\d+)／(\d+)/), b=p.closest('.colb'); if(m&&b) b.style.setProperty('--p',(+m[1]/Math.max(1,+m[2])*100).toFixed(1)+'%'); };
 const PL_KEY='hk-pldex';
@@ -1492,6 +1493,7 @@ function prefBoard(){ prefReps(); derbyDraw(); const el=$('#pboard'); if(!el||!A
     const S=j.rows.map(x=>({...x,s:x.w-x.l})).sort((a,b)=>b.s-a.s||b.w-a.w||(a.p<b.p?-1:a.p>b.p?1:0)), rk=S.findIndex(x=>x.p===me);
     const T=S.slice(0,10); if(rk>=10){ if(rk>10) T.push(null); T.push(S[rk]); }   /* 間が空くときは「…」 */
     const mon=+String(j.m||'').slice(5,7);
+    if(j.rows.reduce((n,x)=>n+(x.w||0)+(x.l||0),0)<100){ el.innerHTML=''; return; }   /* 試合が少ないうちは順位表を出さない */
     el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗<small class="fsub">（勝ち越し順）</small></div>${S.length?`<ol>${T.map(x=>{ if(!x) return '<li class="pgap" aria-hidden="true">…</li>'; const i=S.indexOf(x); return `<li class="${x.p===me?'me':''}"><i>${i+1}</i><b>${esc(x.p)}</b><em>${x.s>0?'+'+x.s:x.s<0?'−'+(-x.s):'±0'}</em><span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span></li>`; }).join('')}</ol>`:`<p class="fsub">${mon?mon+'月の':'今月の'}県対抗が始まりました。最初に勝ち星をあげた県が1位になります。</p>`}</div>`; }); }
 async function prefBattle(o){ o=o||{}; prefFetch(); /* 共有の文に県の成績を入れるため、試合のあいだに読んでおく */ const p=prefGet().p; if(!p) return; const btn=$('#pgo'); if(btn) btn.disabled=true;
   try{ const R=await prefLoad(); const pick=L=>L[Math.floor(Math.random()*L.length)];

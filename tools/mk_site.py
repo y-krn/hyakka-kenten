@@ -3513,6 +3513,14 @@ function tdWithQuote(base,q){ const room=280-24-xlen(DISC)-1; const L=Array.isAr
   return base+'\n「'+s+'」'; }
 function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
   if(!Array.isArray(me.q)){ const q=tdQuote(cur.an.r); if(q.length){ me.q=q; o[TD.day]=me; tdSave(o); } }""")
+# ---- 187. トップの並びと、少ない数字の出し方（2026-12-14）
+#   自由対戦を今日の一戦のすぐ下へ（県を応援はその下）。目次の順も合わせる
+#   人がまだ少ないうちは、少なさが見える数字を出さない：県対抗の順位表は今月の試合が合わせて100に届くまで、「みんなで N試合」は1万に届くまで出さない
+rep('\n\n\n\n  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>', '\n\n\n')
+rep('  <section id="ring" class="ring" hidden></section>\n  <nav class="toc"', '  <section id="ring" class="ring" hidden></section>\n\n  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>\n  <nav class="toc"')
+rep("""    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>\n    <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>\n""", """    <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>\n    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>\n""")
+rep("""    el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗""", """    if(j.rows.reduce((n,x)=>n+(x.w||0)+(x.l||0),0)<100){ el.innerHTML=''; return; }   /* 試合が少ないうちは順位表を出さない */\n    el.innerHTML=`<div class="pbd"><div class="pbh">${mon?mon+'月の':'今月の'}県対抗""")
+rep("function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL)?", "function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
