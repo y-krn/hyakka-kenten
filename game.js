@@ -1,3 +1,5 @@
+/* 置き場所：別のサイトに載せるときは、HTML 側で window.HK_ORIGIN に本家のアドレスを入れる */
+const HK_SITE=window.HK_ORIGIN||location.origin, HKD=window.HK_ORIGIN?window.HK_ORIGIN+'/':'';
 
 const NOSTAT=(()=>{ try{ const q=new URLSearchParams(location.search).get('nostat'); if(q==='1') localStorage.setItem('hk-nostat','1'); if(q==='0') localStorage.removeItem('hk-nostat'); return localStorage.getItem('hk-nostat')==='1'; }catch(_){ return false; } })();   // 動作確認に使うブラウザは数えない
 /* ---------- 記事データ：必要になった記事だけを読み込む ---------- */
@@ -6,13 +8,13 @@ const fnv=t=>{ let h=0x811c9dc5; for(let k=0;k<t.length;k++){ h^=t.charCodeAt(k)
 const BUCKET={};   // 読み込んだ振り分けファイル {番号: {記事名: レコード}}
 const TIX={};      // 記事名 → 番号
 const TIDX={};     // 記事名だけの索引（data/t/）：候補を収録記事に絞るため
-async function tindex(k){ if(!TIDX[k]) TIDX[k]=fetch('data/t/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
+async function tindex(k){ if(!TIDX[k]) TIDX[k]=fetch(HKD+'data/t/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
     return new Set(JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text())); }).catch(()=>{ delete TIDX[k]; return new Set(); }); return TIDX[k]; }
 async function inData(t){ return (await tindex(fnv(t)%NB)).has(t); }
 // 入力に合う候補：Wikipediaの検索候補（読み・転送ページにも強い）から、収録している記事だけを残す
 // 部分一致：記事名を2文字ずつに切った索引（data/g/）から、いちばん絞り込める2文字の一覧を取り、全体を含むものだけ残す
 const GIDX={};
-async function gindex(k){ if(!GIDX[k]) GIDX[k]=fetch('data/g/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
+async function gindex(k){ if(!GIDX[k]) GIDX[k]=fetch(HKD+'data/g/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
     return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(()=>{ delete GIDX[k]; return {}; }); return GIDX[k]; }
 const normQ=s=>s.normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));   // ひらがなはカタカナにそろえる
 async function partial(v){ const n=normQ(v); if(n.length<2) return [];
@@ -46,7 +48,7 @@ function showSugg(inp,ul,list){ ul.innerHTML=list.map((t,i)=>`<li role="option" 
     else if(e.key==='Escape'){ ul.hidden=true; } }); }
 const champTitle=()=>THRONE&&THRONE.champ?THRONE.champ.title:null;
 // 振り分けファイルは gzip のまま置いてあるので、ブラウザで展開して読む
-async function bucket(k){ if(!BUCKET[k]) BUCKET[k]=fetch('data/a/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
+async function bucket(k){ if(!BUCKET[k]) BUCKET[k]=fetch(HKD+'data/a/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status);
     const ds=new DecompressionStream('gzip'); return JSON.parse((await new Response(r.body.pipeThrough(ds)).text()).replace(/"所属先：/g,'"〜の一部：')); }).catch(e=>{ delete BUCKET[k]; throw e; }); return BUCKET[k]; }
 const REDIR={};   // 転送ページの名前 → 転送先の記事名（問い合わせた結果を覚えておく）
 function redirTo(t){ if(typeof document==='undefined') return Promise.resolve(null);   /* サーバーでは問い合わせない（ブラウザが正式な記事名で送ってくる） */ if(!(t in REDIR)) REDIR[t]=fetch('https://ja.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',origin:'*',redirects:1,titles:t})).then(r=>r.json()).then(j=>{ const q=j.query||{}; const n=((q.normalized||[])[0]||{}).to||t; return ((q.redirects||[]).find(x=>x.from===n)||{}).to||(n!==t?n:null); }).catch(()=>null); return REDIR[t]; }
@@ -562,7 +564,7 @@ function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.thro
 const colP=p=>{ const m=String(p.textContent).match(/(\d+)／(\d+)/), b=p.closest('.colb'); if(m&&b) b.style.setProperty('--p',(+m[1]/Math.max(1,+m[2])*100).toFixed(1)+'%'); };
 const PL_KEY='hk-pldex';
 function plGet(){ try{ const d=JSON.parse(localStorage.getItem(PL_KEY)||'{}'); return d&&typeof d==='object'?d:{}; }catch(_){ return {}; } }
-let PLCAT=null; const plCat=()=>PLCAT||(PLCAT=fetch('data/playerdex.json?v=1').then(r=>r.ok?r.json():[]).catch(()=>[]));
+let PLCAT=null; const plCat=()=>PLCAT||(PLCAT=fetch(HKD+'data/playerdex.json?v=1').then(r=>r.ok?r.json():[]).catch(()=>[]));
 const plKey=i=>{ const P=POOL[i]||[]; const j=P.find(m=>m[1]==='本業'), c=P.find(m=>m[1]==='正体開示'); return j?'j:'+j[2]:c?'c:'+c[2]:null; };
 async function plRec(list){ const cat=await plCat(), has=new Set(cat.map(x=>x[0])), d=plGet(), nw=[];
   for(const i of list){ if(i==null||i<0||!F[i]) continue; const k=plKey(i); if(!k||!has.has(k)) continue; const x=d[k]||(d[k]={n:0,f:F[i][0]}); if(!x.n) nw.push([k.slice(2),F[i][0]]); x.n++; x.l=F[i][0]; }
@@ -618,7 +620,7 @@ setTimeout(()=>achCheck(false),1500);
 const DEX_KEY='hk-mvdex';
 function dexGet(){ try{ const d=JSON.parse(localStorage.getItem(DEX_KEY)||'{}'); return d&&typeof d==='object'?d:{}; }catch(_){ return {}; } }
 function dexSee(nm){ if(!nm) return false; const d=dexGet(); const nw=!d[nm]; d[nm]=(d[nm]||0)+1; try{ localStorage.setItem(DEX_KEY,JSON.stringify(d)); }catch(_){} if(nw) setTimeout(dexBind,0); return nw; }
-let DEXCAT=null; const dexCat=()=>DEXCAT||(DEXCAT=fetch('data/movedex.json?v=4').then(r=>r.ok?r.json():[]).catch(()=>[]));
+let DEXCAT=null; const dexCat=()=>DEXCAT||(DEXCAT=fetch(HKD+'data/movedex.json?v=4').then(r=>r.ok?r.json():[]).catch(()=>[]));
 function dexBind(){ const b=$('#dexbtn'); if(!b) return; b.onclick=dexOpen; dexCat().then(c=>{ const d=dexGet(), n=c.filter(x=>d[x[0]]).length, p=$('#dexp'); if(p) (p.textContent=n+'／'+c.length,colP(p)); }); }
 function dexOpen(){ dexCat().then(c=>{ const d=dexGet(); let dl=$('#dexdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='dexdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','技図鑑'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
     const K=[['STRIKE','打撃'],['SUMMON','召喚'],['MULTI','連撃'],['GUARD','守り'],['HEAL','回復'],['BIND','縛る'],['SLOW','鈍らせる'],['HASTE','速さ'],['*','そのほか']], T=['ふつう','めずらしい','激レア'];
@@ -642,7 +644,7 @@ function dexOpen(){ dexCat().then(c=>{ const d=dexGet(); let dl=$('#dexdlg'); if
 
 /* ---------- 特集（𝕏で1日1試合ずつ投稿する企画の一覧。data/sp.json） ---------- */
 let SPP=null;
-const spLoad=()=>SPP||(SPP=fetch('data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
+const spLoad=()=>SPP||(SPP=fetch(HKD+'data/sp.json?v='+(VER||Date.now())).then(r=>r.ok?r.json():{list:[]}).catch(()=>({list:[]})));
 const spNm=(m,s)=>esc(m['n'+s]||m[s].replace(/ \([^)]*\)$/,''));
 const spMD=d=>d.replace(/-0?/g,'/');
 function spRec(x,ta,tb){ const m=x&&(x.m||[]).find(y=>(y.a===ta&&y.b===tb)||(y.a===tb&&y.b===ta)); if(!m||!('w' in m)||m.d>jstDay()) return null;
@@ -717,10 +719,10 @@ const HOLD={};            // 事件の疑いがあり、確認するまで対戦
 const QIX={};
 const FIXK={'標高':'e','高さ':'h','重さ':'m','面積':'a','人口':'p','長さ':'l','深さ':'d','速さ':'s'};
 let FIX=null, FIXP=null, UNH=null;
-function fixLoad(){ if(FIX) return Promise.resolve(); return FIXP||(FIXP=Promise.all([fetch('data/fix.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({})),fetch('data/unhold.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([o,u])=>{ UNH=u||{}; FIX=o||{}; })); }
+function fixLoad(){ if(FIX) return Promise.resolve(); return FIXP||(FIXP=Promise.all([fetch(HKD+'data/fix.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({})),fetch(HKD+'data/unhold.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([o,u])=>{ UNH=u||{}; FIX=o||{}; })); }
 const unheld=(t,why)=>!!UNH&&(!!(UNH['記事']||{})[t]||!!(UNH['理由']||{})[String(why).replace(/（[^（）]*年[^（）]*）$/,'')]);   // 確かめて対戦に戻した記事
 const FXNB=256, FXA={}, FXAP={};
-function fixAuto(t){ const k=fnv(t)%FXNB; return FXAP[k]||(FXAP[k]=fetch('data/fixa/'+k+'.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(o=>{ Object.assign(FXA,o); })); }
+function fixAuto(t){ const k=fnv(t)%FXNB; return FXAP[k]||(FXAP[k]=fetch(HKD+'data/fixa/'+k+'.json').then(r=>r.ok?r.json():{}).catch(()=>({})).then(o=>{ Object.assign(FXA,o); })); }
 function register(rec){ const t=rec.f[1]; { const fc=FIX&&FIX[t]&&FIX[t]['記事の作成']; if(typeof fc==='string'&&/^\d{4}-\d{2}$/.test(fc)&&rec.gen) rec={...rec,gen:{...rec.gen,ct:fc}}; } if(rec.hold&&unheld(t,rec.hold)){ rec={...rec}; delete rec.hold; }
   { const fx=(FIX&&FIX[t])||FXA[t]?{...(FXA[t]||{}),...((FIX&&FIX[t])||{})}:null; if(fx){ rec.qt={...(rec.qt||{})}; const PN={e:'標高落とし',h:'急降下',m:'のしかかり',a:'領土拡大',p:'人海戦術',l:'全長包囲',d:'深淵送り'};
     for(const [p,d] of Object.entries(MAP)) if(Array.isArray(fx[d[2]])&&fx[d[2]].length) rec.ext=(rec.ext||[]).map(e=>e[0]===p?[e[0],e[1],fx[d[2]]]:e);
@@ -781,7 +783,7 @@ $('#fight').onclick=()=>startBattle();
 /* ---------- 都道府県を応援（試作） ---------- */
 const PREFS='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
 const PCATS=['人物','名所','自然','名物・文化'];
-let PREFR=null; function prefLoad(){ return PREFR||(PREFR=fetch('data/pref/roster.json?v=7').then(r=>r.ok?r.json():{}).catch(()=>{ PREFR=null; return {}; })); }
+let PREFR=null; function prefLoad(){ return PREFR||(PREFR=fetch(HKD+'data/pref/roster.json?v=7').then(r=>r.ok?r.json():{}).catch(()=>{ PREFR=null; return {}; })); }
 const prefGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_pref'))||{}; }catch(_){ return {}; } };
 const prefSet=o=>{ try{ localStorage.setItem('hk_pref',JSON.stringify(o)); }catch(_){} };
 function prefDraw(){ const box=$('#pref'); if(!box) return; const o=prefGet(), n=o.p&&o.c?o.c[o.p]||0:0;
@@ -1095,7 +1097,7 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
     return fitPost(vs+'\n'+x.s+'\n'+short)+'\n'+DISC; };
   share=mkShare();
   const sh1=!TDY&&!M&&!current.orig&&LAND==='battle'&&!SH1_DONE; if(sh1) SH1_DONE=true;
-  const SHAREURL=TDY?location.origin+'/?today=1'+(TD&&TD.day?'&d='+TD.day:''):PRF?location.origin+'/?pref='+encodeURIComponent(PRF.p):battleURL();
+  const SHAREURL=TDY?HK_SITE+'/?today=1'+(TD&&TD.day?'&d='+TD.day:''):PRF?HK_SITE+'/?pref='+encodeURIComponent(PRF.p):battleURL();
   const seen=new Map(); r.summoned.forEach(t=>seen.set(t[2],t));
   const gloss=[...seen.values()];
   const wHP=w===null?'':(w===ai?r.hp[0]:r.hp[1]);
@@ -1230,13 +1232,13 @@ function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>
 
 /* 初期表示：見本の対戦カード */
 /* ---------- 王座戦 ---------- */
-const API=(location.hostname.endsWith('github.io')?'https://hyakka-kenten-api.y-krn.workers.dev':location.origin);
+const API=(location.hostname.endsWith('github.io')?'https://hyakka-kenten-api.y-krn.workers.dev':HK_SITE);
 let THRONE=null, CHOPT=new Set();
 /* ---------- 仲間さがし ---------- */
 const FAMK={p:n=>n+'の一門',c:n=>n+'が生んだもの',o:n=>n+'から名前をもらったもの',s:n=>/シリーズ$/.test(n)?n:n+'シリーズ',w:n=>n+'が戦った戦い'};
 const FKIND={'親分召喚':'p','生みの親召喚':'c','本家召喚':'o','シリーズ召喚':'s','両陣営召喚':'w'};
 let FAMNB=512, FEAT=[]; const FAMB={};
-function famShard(key){ const k=fnv(key)%FAMNB; if(!FAMB[k]) FAMB[k]=fetch('data/fam/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw 0; return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(()=>{ delete FAMB[k]; return {}; }); return FAMB[k]; }
+function famShard(key){ const k=fnv(key)%FAMNB; if(!FAMB[k]) FAMB[k]=fetch(HKD+'data/fam/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw 0; return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(()=>{ delete FAMB[k]; return {}; }); return FAMB[k]; }
 async function famGet(key){ return (await famShard(key))[key]||null; }
 function famKeys(i){ const out=[]; for(const m of F[i][7]||[]){ if(m[0]==='SUMMON'&&FKIND[m[1]]&&Array.isArray(m[7])) for(const t of m[7]) if(t[2]) out.push(FKIND[m[1]]+t[2]); } return [...new Set(out)]; }
 const famChip=(g,big)=>`<button type="button" class="famchip${big?' big':''}" data-fam="${g.k}${esc(g.q)}">${esc(FAMK[g.k](g.n))}<b>${g.c}</b></button>`;
@@ -1262,7 +1264,7 @@ async function openFam(key,cur){ const g=await famGet(key); const dlg=$('#famdlg
   $('#famset').onclick=()=>famApply(false); $('#famgo').onclick=()=>{ ORIG={k:'fam',key}; famApply(true); };
   famMark(); if(!dlg.open) dlg.showModal(); dlg.scrollTop=0; }
 let FP=[null,null];
-const famURL=key=>location.origin+'/?fam='+encodeURIComponent(key);
+const famURL=key=>HK_SITE+'/?fam='+encodeURIComponent(key);
 function famText(g){ const top=g.m.slice(0,3).map(m=>m[1]); return `【百科拳典 仲間さがし】${FAMK[g.k](g.n)}は${g.c}記事。${top.join('、')}${g.c>top.length?'…':''}
 Wikipediaのつながりから見つけた仲間たち`; }
 function famMark(){ const dlg=$('#famdlg'); if(!dlg) return;
@@ -1284,8 +1286,8 @@ async function mineFind(v){ v=String(v||'').trim(); if(!v) return null; if(await
   try{ const c=await suggest(v,null); return c[0]||null; }catch(_){ return null; } }
 // 誕生日・出身地・同い年は、百科拳典に置いた索引（tools/build_bd.py で作る）から探す。外には問い合わせない
 const gzj=u=>fetch(u).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); });
-const BDF={}; const bdFile=p=>BDF[p]||(BDF[p]=gzj('data/bd/'+p+'.json.gz?v='+VER).catch(e=>{ delete BDF[p]; throw e; }));
-let BDM=null; const bdMeta=()=>BDM||(BDM=fetch('data/bd/meta.json?v='+VER).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).catch(e=>{ BDM=null; throw e; }));
+const BDF={}; const bdFile=p=>BDF[p]||(BDF[p]=gzj(HKD+'data/bd/'+p+'.json.gz?v='+VER).catch(e=>{ delete BDF[p]; throw e; }));
+let BDM=null; const bdMeta=()=>BDM||(BDM=fetch(HKD+'data/bd/meta.json?v='+VER).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).catch(e=>{ BDM=null; throw e; }));
 const births=(m,d)=>bdFile('d/'+m).then(o=>(o[m+'/'+d]||[]).map(a=>({t:a[0],n:a[1],y:a[2]})));
 async function placeKey(v){ const M=await bdMeta(); const get=async k=>{ const o=await bdFile('p/'+(fnv(k)%M.nbp)); return o[k]?k:null; };
   if(/[都道府県市区町村]$/.test(v)&&await get(v)) return v;   // 「岡山市」「岡山県」のように書いてあれば、そのまま
@@ -1345,7 +1347,7 @@ function openMine(){ const dlg=$('#famdlg'); if(!dlg) return; const sv=mineLoad(
     if($('#mopp')) $('#mopp').onclick=()=>{ ST.oi=(ST.oi+1)%ST.opps.length; ST.opp=ST.opps[ST.oi]; draw(); };
     box.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ const g=groups[+b.dataset.g]; const x=g.L[+b.dataset.i]; const k=reps.findIndex(q=>q.k===g.k);
       if(k>=0){ reps[k]={k:g.k,x}; ST.pick=k; } draw(); dlg.scrollTo({top:0,behavior:'smooth'}); });
-    const upd=()=>{ const t=shareText(); $('#mpv').textContent=t+'\n'+location.origin+'/?me=1'; $('#mtw').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?me=1'); };
+    const upd=()=>{ const t=shareText(); $('#mpv').textContent=t+'\n'+HK_SITE+'/?me=1'; $('#mtw').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(HK_SITE+'/?me=1'); };
     $('#mshr').onclick=()=>{ const p=$('#mshp'); p.hidden=!p.hidden; $('#mshr').setAttribute('aria-expanded',!p.hidden); if(!p.hidden) upd(); };
     $('#mwhy').onchange=upd;
     $('#mrepgo').onclick=()=>{ if(!opp) return; const c=[r.x,opp].find(x=>notCh(x));   // 開いている間に王座が替わっていたら、探し直して知らせる
@@ -1401,7 +1403,7 @@ const mdJ=d=>(+d.slice(5,7))+'月'+(+d.slice(8,10))+'日';
 function tdDays(o){ let n=0; for(let k=0;k<400;k++){ const x=o[jstDay(k)]; if(x&&x.done) n++; else if(k===0) continue; else break; } return n; }   /* 今日の一戦を見た日の連続日数（今日まだなら昨日まで） */
 function tdStreak(o){ let n=0; for(let k=0;k<400;k++){ const x=o[jstDay(k)]; if(x&&x.hit) n++; else if(k===0&&!(x&&x.done)) continue; else break; } return n; }
 // 組み合わせ：日付から決める。人気の記事（POPULAR）と、収録記事からランダムに選んだ記事
-let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }
+let NRP=null; function norandGet(){ return NRP||(NRP=fetch(HKD+'data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }
 let HOLDS=null; function holdsGet(){ return HOLDS||(HOLDS=API?fetch(API+'/api/holds').then(r=>r.ok?r.json():{}).then(o=>Array.isArray(o.titles)?o.titles:[]).catch(()=>[]):Promise.resolve([])); }
 async function todaySaved(day){ if(!API||day>jstDay()) return null;
   try{ const j=await fetch(API+'/api/today?d='+day).then(r=>r.ok?r.json():null); if(!j||!j.a||!j.b) return null;
@@ -1480,7 +1482,7 @@ function tdShareURL(day,a,b,me,o){ const st=tdStreak(o), md=(+day.slice(5,7))+'/
   const mon=day.slice(0,7); let W=0,L=0; for(const [k,x] of Object.entries(o)) if(k.slice(0,7)===mon&&x&&x.done&&x.p!==null&&x.p!==undefined) (x.hit?W++:L++);
   const pr=me.p===null||me.p===undefined?'予想なしで観戦':'予想 '+(me.hit?'当たり🎯'+(st>1?'（'+st+'日連続）':''):'外れ');
   const t=tdWithQuote(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`,me.q)+'\n'+DISC;
-  return 'https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1&d='+day); }
+  return 'https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(HK_SITE+'/?today=1&d='+day); }
 /* 名場面：決着の手番より前で、いちばん効いた一手の実況（「（…）」の前置きと、構えで軽減した後書きは省く） */
 function tdQuote(r){ const c=[]; for(const l of (r&&r.log)||[]){ if(!l||!l.s||!l.mv||l.kai||l.side<0||l.t>=r.tick) continue;
     const s=l.s.replace(/^（[^）]*）/,'').replace(/\s*[^\s。！]*の構えで\d+軽減。?\s*$/,'').replace(/^[^【]{1,40}?の【(.+?)】！\s*/,'【$1】').trim(); if(s&&!c.some(x=>x[1]===s)) c.push([l.d||0,s]); }
@@ -1499,7 +1501,7 @@ function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; con
 function sgClose(except){ document.querySelectorAll('ul.sg:not([hidden]),ul.msug:not([hidden])').forEach(ul=>{ if(except&&ul.parentElement.contains(except)) return; ul.hidden=true; const i=ul.parentElement.querySelector('input'); if(i) i.setAttribute('aria-expanded','false'); }); }
 addEventListener('scroll',()=>{ document.querySelectorAll('ul.sg:not([hidden])').forEach(ul=>{ const i=ul.parentElement.querySelector('input'); if(!i) return; const r=i.getBoundingClientRect(); if(r.bottom<0||r.top>innerHeight) sgClose(); }); },{passive:true});
 document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.sgw')) sgClose(); },true);
-async function famToday(){ try{ const d=await fetch('data/fam/featured.json?v='+VER).then(r=>r.json()); FAMNB=d.nb||512; FEAT=d.featured||[]; }catch(_){ return; }
+async function famToday(){ try{ const d=await fetch(HKD+'data/fam/featured.json?v='+VER).then(r=>r.json()); FAMNB=d.nb||512; FEAT=d.featured||[]; }catch(_){ return; }
   const z=$('#zukan'); if(z&&FEAT.length){ const day=Math.floor((Date.now()+9*3600e3)/86400e3); const pickF=n=>FEAT[(n%FEAT.length+FEAT.length)%FEAT.length];
     let k=hash('fam'+day), other=false; const draw=()=>{ const f=pickF(k); const g={k:f[0][0],q:f[0].slice(1),n:f[1],c:f[2]};
       z.querySelector('.today').innerHTML=`<button type="button" class="famcard" data-fam="${g.k}${esc(g.q)}"><small>${other?'こんな一門も':'今日の一門'}</small><b>${esc(FAMK[g.k](g.n))}</b><span>${g.c}記事 ›</span></button>`; z.querySelector('[data-fam]').onclick=()=>openFam(f[0]); };
@@ -1566,7 +1568,7 @@ function sendVisit(){ if(!API||NOSTAT) return; try{ const day=new Date(Date.now(
   if(!bot){ const EV=['pointerdown','keydown','touchstart','wheel']; const go=e=>{ if(e&&e.isTrusted===false) return; if(document.visibilityState!=='visible') return; EV.forEach(x=>removeEventListener(x,go,true)); sendVisit(); };
     EV.forEach(e=>addEventListener(e,go,{capture:true,passive:true})); } }
 function clientId(){ try{ let c=localStorage.getItem('hk-cid'); if(!/^[a-z0-9]{16,40}$/.test(c||'')){ const a=new Uint8Array(12); crypto.getRandomValues(a); c=[...a].map(x=>x.toString(16).padStart(2,'0')).join(''); localStorage.setItem('hk-cid',c); } return c; }catch(_){ return ''; } }
-function battleURL(){ const base=location.origin+location.pathname; if(!current) return base;
+function battleURL(){ const base=HK_SITE+location.pathname; if(!current) return base;
   if(current.mode&&current.mode.res&&current.mode.res.id) return base+'?c='+current.mode.res.id;
   return base+'?a='+encodeURIComponent(F[current.ai][1])+'&b='+encodeURIComponent(F[current.bi][1]); }
 // 共有URLから開いたとき：その試合を再生する。うまくいかなければ false
@@ -1768,7 +1770,7 @@ function xFit(s,max=280){ if(xWeight(s)<=max) return s; const L=s.split('\n'), k
   while(mid.length){ mid.splice(Math.floor(mid.length/2),1); L[k]=[head,...mid.slice(0,Math.ceil(mid.length/2)),'…',...mid.slice(Math.ceil(mid.length/2)),tail].join(' → '); if(xWeight(L.join('\n'))<=max) return L.join('\n'); }
   L[k]=head+' → … → '+tail; if(xWeight(L.join('\n'))<=max) return L.join('\n'); L.splice(k,1); return L.join('\n'); }
 function dgShare(...a){ return xFit(dgShare0(...a)); }
-function dgShare0(day,path,end){ const md=day.slice(5).replace(/^0?(\d+)-0?(\d+)$/,'$1/$2'); return `百科ダンジョン ${md}\n${path[0].t}から潜って ${dgLine(path,end)}\n${path.map(p=>DGE[p.ev]).join('')}\n${path.map(p=>p.t).join(' → ')}\n${location.origin}/`; }
+function dgShare0(day,path,end){ const md=day.slice(5).replace(/^0?(\d+)-0?(\d+)$/,'$1/$2'); return `百科ダンジョン ${md}\n${path[0].t}から潜って ${dgLine(path,end)}\n${path.map(p=>DGE[p.ev]).join('')}\n${path.map(p=>p.t).join(' → ')}\n${HK_SITE}/`; }
 function dgStart(i,practice){ DG={day:jstDay(),practice:!!practice,me:i,pos:i,floor:1,path:[{t:F[i][1],ev:'start'}],seen:new Set([F[i][1]])}; dgFloor(); }   // 記録は最初の勝負がついたときから（扉が出る前に止まっても、今日の挑戦は使わない）
 async function dgFloor(){ const box=$('#dgbox'); box.innerHTML=`<div class="dgst">${dgHead()}</div><div class="dgst">扉を探しています…</div>`;
   let doors; try{ doors=await dgDoors(); }catch(_){ doors=null; } if(!DG) return;
@@ -1819,11 +1821,11 @@ function dg2Share0(o){ const md=o.day.slice(5).replace(/^0?(\d+)-0?(\d+)$/,'$1/$
 ${head}
 ${o.path.map(p=>DG2E[p.ev]||'🚪').join('')}
 ${o.path.map(p=>p.t).join(' → ')}${fin}
-${location.origin}/`; }
+${HK_SITE}/`; }
 /* リンクのつながり（data/l。Releases から配る）：1ファイルに振り分け4つ分。記事の番号 = 振り分け番号×1024 + data/t の並び順 */
 const TLIST={}, LFILE={};
-function tlist(k){ if(!TLIST[k]) TLIST[k]=fetch('data/t/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete TLIST[k]; throw e; }); return TLIST[k]; }
-function lfile(j){ if(!LFILE[j]) LFILE[j]=fetch('data/l/'+j+'.bin?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const b=new Uint8Array(await r.arrayBuffer()); let p=0;
+function tlist(k){ if(!TLIST[k]) TLIST[k]=fetch(HKD+'data/t/'+k+'.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete TLIST[k]; throw e; }); return TLIST[k]; }
+function lfile(j){ if(!LFILE[j]) LFILE[j]=fetch(HKD+'data/l/'+j+'.bin?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const b=new Uint8Array(await r.arrayBuffer()); let p=0;
     const rd=()=>{ let x=0, s=1, c; do{ c=b[p++]; x+=(c&0x7f)*s; s*=128; }while(c&0x80); return x; };
     const out=[]; for(let q=0;q<4;q++){ const n=rd(), rows=new Array(n); for(let i=0;i<n;i++){ const m=rd(), L=new Array(m); let prev=-1; for(let z=0;z<m;z++){ prev=prev+1+rd(); L[z]=prev; } rows[i]=L; } out.push(rows); } return out; }).catch(e=>{ delete LFILE[j]; throw e; }); return LFILE[j]; }
 async function tid(t){ const k=fnv(t)%NB, T=await tlist(k), i=T.indexOf(t); return i<0?-1:(k<<10)|i; }
@@ -1831,7 +1833,7 @@ async function linkIds(t){ const k=fnv(t)%NB, T=await tlist(k), i=T.indexOf(t); 
 async function idTitle(id){ const T=await tlist(id>>10); return T[id&1023]; }
 /* 今日のお題（data/dg/YYYY-MM.json。つながりと一緒に前もって作ってある）：入口の候補と、目的地までの最短の道の候補。
    ここでは「入口のままでは目的地に勝てず、道中のどれかの記事なら勝てる」最初のものを選ぶ（誰が開いても同じになる） */
-async function dg2Puzzle(day){ const j=await fetch('data/dg/'+day.slice(0,7)+'.json?v='+VER).then(r=>r.ok?r.json():null).catch(()=>null); const opts=j&&j[day]; if(!opts) return null;
+async function dg2Puzzle(day){ const j=await fetch(HKD+'data/dg/'+day.slice(0,7)+'.json?v='+VER).then(r=>r.ok?r.json():null).catch(()=>null); const opts=j&&j[day]; if(!opts) return null;
   for(const o of opts){ const i0=await loadTitle(o.s).catch(()=>-1); if(i0<0||BLOCK.has(i0)||isChamp(i0)||NORAND.has(F[i0][1])) continue;
     for(const p of o.g){ const ids=await Promise.all(p.map(t=>loadTitle(t).catch(()=>-1))); if(ids.some(x=>x<0)) continue; const gi=ids[ids.length-1]; if(BLOCK.has(gi)||isChamp(gi)) continue;
       const wins=i=>analyze(i,gi,true).r.w===i; if(!wins(i0)&&ids.slice(1,-1).some(wins)) return {i0,gi,walk:p}; } }
@@ -1925,7 +1927,7 @@ function dgPick(o,t0){ const box=$('#dgbox'), cur=sel[0]!==null&&sel[0]>=0?F[sel
 
 renderRec();
 (async()=>{ try{
-  const [m,ex]=await Promise.all([fetch('data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()), fetch('data/exclude.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+  const [m,ex]=await Promise.all([fetch(HKD+'data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()), fetch(HKD+'data/exclude.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
   N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; POPULAR=m.popular||[]; EXCL=new Set(ex); setCount(); famToday(); mineInit(); todayInit(); dgInit();
   const nrP=Promise.all([norandGet(),holdsGet()]).then(([a,h])=>{ NORAND=new Set([...a,...h]); }).catch(()=>{});
   const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
