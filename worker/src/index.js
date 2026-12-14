@@ -556,7 +556,7 @@ function preHTML(pre, sub) {
 }
 // 共有カード・検索結果の説明文：実況の最初の2行（技の行だけ）。記事ごとに違う中身にする
 function preDesc(pre) {
-  const t = pre.lines.filter(s => !/^解説「/.test(s)).slice(0, 2).map(s => s.replace(/[【】]/g, '')).join(' ');
+  const t = pre.lines.filter(s => !/^解説「/.test(s)).slice(0, 2).map(s => s.replace(/^（[^）]*）/, '').replace(/[【】]/g, '')).join(' ');   // 「（〜を察して）」の前置きは説明文では省く
   return (t.length > 110 ? t.slice(0, 110) + '…' : t) + ' 勝つのはどっち？';
 }
 // 検索エンジン向けのサイトマップ。中身のあるページ（共有カードの文字を書き換えているページ）だけを並べる
