@@ -3530,3 +3530,16 @@ export {setup, loadOne, verdict, info, opening};
 """
 open(os.path.join(os.path.dirname(dst), 'engine.mjs'), 'w', encoding='utf-8').write(eng)
 print('engine', len(eng))
+
+# ---- 188. ゲームのプログラムを game.js に分ける（2026-12-14）
+#   index.html は共有カードの文字を書き換えるため毎回 Worker から配る。プログラムを別のファイルにすれば、ブラウザが覚えておけて2回目から速い
+#   ファイル名に中身の印（?v=）を付け、直すたびに別のファイルとして読ませる（古い game.js と新しい HTML が食い違わないように）
+#   置く場所は元の <script> と同じ（同期で読み込むので、動く順番は変わらない）。PLiCy 版も同じ game.js を使う
+import hashlib
+html = open(dst, encoding='utf-8').read()
+i = html.index('<script>\nconst NOSTAT='); j = html.index('</script>', i)
+code = html[i + 8:j]
+gv = hashlib.sha1(code.encode('utf-8')).hexdigest()[:10]
+open(os.path.join(os.path.dirname(dst), 'game.js'), 'w', encoding='utf-8').write(code)
+open(dst, 'w', encoding='utf-8').write(html[:i] + '<script src="game.js?v=' + gv + '"></script>' + html[j + 9:])
+print('game.js', len(code), gv, 'index.html', len(html) - len(code))

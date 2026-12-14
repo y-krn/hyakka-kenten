@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['worker/**', 'index.html', 'data/**', 'data.lock', 'tools/getdata.sh', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
+    paths: ['worker/**', 'index.html', 'game.js', '_headers', 'data/**', 'data.lock', 'tools/getdata.sh', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p public
-          cp ../index.html ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
+          cp ../index.html ../game.js ../_headers ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
           # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
           (cd .. && sh tools/getdata.sh worker/public/data)
       - name: デプロイ
