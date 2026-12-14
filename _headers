@@ -1,0 +1,4 @@
+# 静的ファイルに付けるヘッダー（Cloudflare Workers の静的ファイル。Worker を通るページ・API には効かない）
+# game.js は ?v= に中身の印が付くので、長く覚えておいてよい
+/game.js
+  Cache-Control: public, max-age=31536000, immutable
