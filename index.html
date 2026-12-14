@@ -438,6 +438,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 #today .hf{display:flex;gap:12px;align-items:baseline;justify-content:center;margin-top:10px}#today .hf b{font-family:var(--f-display);font-weight:400;font-size:24px;letter-spacing:.05em}#today .hf span{font-size:13px;color:var(--muted)}
 #today .hk{font-size:10px;color:var(--muted);text-align:center;margin-top:6px;line-height:1.6}
 #today .belt{align-self:center;font-style:normal;font-family:var(--f-display);font-weight:400;font-size:14px;letter-spacing:.12em;color:#1b1b1b;background:linear-gradient(180deg,#ffe36b,#f2c230);border:2px solid #1b1b1b;border-radius:4px;padding:3px 14px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.tdnsh{margin:-4px 0 12px;text-align:center}
 .tdnote{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--hl) 25%,transparent);font-size:14px;text-align:center}
 #mine .trow{display:flex;gap:8px}
 #famdlg [hidden]{display:none!important}
@@ -2112,13 +2113,21 @@ function todayDraw(){ const box=$('#today'); if(!box||!TD) return; const {day,a,
   if($('#tdno')) $('#tdno').onclick=()=>{ const o=tdLoad(); o[day]={p:null}; tdSave(o); todayDraw(); go(); };
   if($('#tdgo')) $('#tdgo').onclick=go;
   if($('#tdre')) $('#tdre').onclick=go;
-  if($('#tdsh')){ const st=tdStreak(o); const t=fitPost(`【百科拳典 今日の一戦 ${mdJ(day)}】${nm(a)} vs ${nm(b)}`+(me.p!==null&&me.p!==undefined?`\n予想は${me.hit?'当たり！'+(st>1?`（${tdTitle(st)?tdTitle(st)+'・':''}${st}日連続）`:''):'外れ…'}`:'')+'\nあなたはどっちが勝つと思う？')+'\n'+DISC;
-    $('#tdsh').href='https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1'+(TD&&TD.day?'&d='+TD.day:'')); } }
+  if($('#tdsh')) $('#tdsh').href=tdShareURL(day,a,b,me,o); }
+/* 今日の一戦の共有（Wordle型）：ここ7日の当たり外れを絵文字の列にし、勝った記事は書かない（ネタばれにしない）。
+   🟩当たり 🟥外れ ⬜予想なしで観戦 ⬛来なかった日（初めて来た日より前は並べない）。記事名は最後に置き、長いときは記事名から切る */
+function tdGrid(o){ const first=Object.keys(o).filter(k=>o[k]&&o[k].done).sort()[0]; if(!first) return ''; let s='';
+  for(let k=6;k>=0;k--){ const d=jstDay(k); if(d<first) continue; const x=o[d]; s+=x&&x.done?(x.p===null||x.p===undefined?'⬜':x.hit?'🟩':'🟥'):(k===0?'':'⬛'); } return s; }
+function tdShareURL(day,a,b,me,o){ const st=tdStreak(o), md=(+day.slice(5,7))+'/'+(+day.slice(8,10));
+  const mon=day.slice(0,7); let W=0,L=0; for(const [k,x] of Object.entries(o)) if(k.slice(0,7)===mon&&x&&x.done&&x.p!==null&&x.p!==undefined) (x.hit?W++:L++);
+  const pr=me.p===null||me.p===undefined?'予想なしで観戦':'予想 '+(me.hit?'当たり🎯'+(st>1?'（'+st+'日連続）':''):'外れ');
+  const t=fitPost(`百科拳典 今日の一戦 ${md}\n${tdGrid(o)}\n${pr}・${+day.slice(5,7)}月 ${W}勝${L}敗\n${F[a][0]} vs ${F[b][0]}`)+'\n'+DISC;
+  return 'https://x.com/intent/tweet?text='+encodeURIComponent(t)+'&url='+encodeURIComponent(location.origin+'/?today=1&d='+day); }
 function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
   const wi=w===null?null:(w===TD.a?0:1); if(!me.done){ me.done=1; me.w=wi; me.hit=me.p!==null&&me.p!==undefined&&me.p===wi; o[TD.day]=me; tdSave(o); }
   todayDraw();
   const res=$('#res'); if(res&&me.p!==null&&me.p!==undefined){ const st=tdStreak(o); const n=document.createElement('div'); n.className='tdnote';
-    n.textContent='今日の一戦の予想は'+(me.hit?'当たり！'+(st>1?'（'+(tdTitle(st)?'称号「'+tdTitle(st)+'」・':'')+st+'日連続）':''):'外れでした'); (res.querySelector('.result')||res).prepend(n); } }
+    n.textContent='今日の一戦の予想は'+(me.hit?'当たり！'+(st>1?'（'+(tdTitle(st)?'称号「'+tdTitle(st)+'」・':'')+st+'日連続）':''):'外れでした'); (res.querySelector('.result')||res).prepend(n); const sh=document.createElement('p'); sh.className='tdnsh'; sh.innerHTML='<a class="btn small" target="_blank" rel="noopener" href="'+tdShareURL(TD.day,TD.a,TD.b,me,o)+'">予想を共有</a>'; n.after(sh); } }
 function sgClose(except){ document.querySelectorAll('ul.sg:not([hidden]),ul.msug:not([hidden])').forEach(ul=>{ if(except&&ul.parentElement.contains(except)) return; ul.hidden=true; const i=ul.parentElement.querySelector('input'); if(i) i.setAttribute('aria-expanded','false'); }); }
 addEventListener('scroll',()=>{ document.querySelectorAll('ul.sg:not([hidden])').forEach(ul=>{ const i=ul.parentElement.querySelector('input'); if(!i) return; const r=i.getBoundingClientRect(); if(r.bottom<0||r.top>innerHeight) sgClose(); }); },{passive:true});
 document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.sgw')) sgClose(); },true);
