@@ -14,7 +14,7 @@ routes = [
 
 [vars]
 DATA_BASE = "https://hyakkakenten.com/data/"
-ALLOWED_ORIGINS = "https://hyakkakenten.com,https://y-krn.github.io,http://localhost:8765"
+ALLOWED_ORIGINS = "https://hyakkakenten.com,https://html5.plicy.net,https://y-krn.github.io,http://localhost:8765"
 
 [[d1_databases]]
 binding = "DB"
