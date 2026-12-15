@@ -3547,6 +3547,27 @@ rep(r"""renderPick(0); renderPick(1); updateFight(); loadThrone(); })();""", r""
     copy(text).then(ok=>say(!ok?'この画面の中では新しいタブを開けません。hyakkakenten.com で遊ぶと開けます。'
       :post?'この画面の中では𝕏を開けないため、投稿文をコピーしました。𝕏に貼り付けて投稿できます。':'この画面の中では新しいタブを開けないため、リンクをコピーしました。ブラウザに貼り付けて開けます。')); },true);
 })();""")
+# ---- 193. 実況の速さを選べるように。実況が最後まで流れたら「結果を見る」を押して結果を開く（2026-12-16）
+#   無料ゲームnet から「実況が速くて追いにくく、最後の結果だけが目立つ」と指摘された
+#   速さは「ゆっくり（1.8秒）・ふつう（1秒）・はやい（0.5秒）」を押すたびに切り替え、ブラウザに覚える（動きを減らす設定の人は今までどおり速い）
+#   結果の欄は今までどおり作る（記録・今日の一戦の当たり外れなどはそのまま）。自動で流れ切ったときだけ、欄を隠して「結果を見る」を置く。「結果に移動」は今までどおりすぐ出す
+rep(r"""window.__fnStep=step; window.__fnIv=reduce?350:1000;""", r"""window.__fnStep=step; window.__fnIv=reduce?350:spdIv();""")
+rep(r"""<div style="display:flex;gap:6px"><button type="button" class="btn small" id="skip">結果に移動</button></div>""", r"""<div style="display:flex;gap:6px"><button type="button" class="btn small" id="spd" aria-label="実況の速さを切り替える">速さ：${SPD_LB[spdGet()]}</button><button type="button" class="btn small" id="skip">結果に移動</button></div>""")
+rep(r"""$('#skip').onclick=()=>{""", r"""$('#spd').onclick=()=>{ const n=(spdGet()+1)%3; try{ localStorage.setItem('hk-speed',String(n)); }catch(_){} $('#spd').textContent='速さ：'+SPD_LB[n];
+    window.__fnIv=reduce?350:spdIv(); if(timer&&current&&!current.shown&&k<items.length){ clearInterval(timer); timer=setInterval(step,window.__fnIv); } };
+  $('#skip').onclick=()=>{ { const p=document.querySelector('.reshold'); if(p){ p.remove(); const rs=$('#res'); if(rs) rs.hidden=false; } }   /* 「結果を見る」が出ていれば、それも開く */""")
+rep(r"""if(k>=items.length){ clearInterval(timer); stamp(); showResult(); if(follow) setTimeout(()=>{ const rs=$('#res'); if(rs) rs.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'}); },700); return; }""", r"""if(k>=items.length){ clearInterval(timer); stamp(); showResult(); resHold(follow); return; }""")
+rep(r"""function showResult(){""", r"""/* 実況の速さ（0 ゆっくり・1 ふつう・2 はやい） */
+const SPD_LB=['ゆっくり','ふつう','はやい'], SPD_IV=[1800,1000,500];
+function spdGet(){ try{ const v=+localStorage.getItem('hk-speed'); return v>=0&&v<=2&&localStorage.getItem('hk-speed')!==null?v:1; }catch(_){ return 1; } }
+function spdIv(){ return SPD_IV[spdGet()]; }
+/* 実況が最後まで流れたら、結果の欄を隠して「結果を見る」を置く（押すと開く） */
+function resHold(follow){ const rs=$('#res'); if(!rs||!rs.innerHTML.trim()) return; rs.hidden=true;
+  const p=document.createElement('p'); p.className='reshold'; p.style.cssText='text-align:center;margin:18px 0';
+  p.innerHTML='<button type="button" class="btn big" id="resgo">結果を見る</button>'; rs.before(p);
+  p.querySelector('#resgo').onclick=()=>{ p.remove(); rs.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
+  if(follow) setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'center'}),400); }
+function showResult(){""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
