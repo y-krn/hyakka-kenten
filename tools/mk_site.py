@@ -3505,6 +3505,25 @@ rep(r"""if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){}""", r"""if
 # ---- 191. わいわいタウン（waiwai.town）から来た人を「わいわいタウン」として数える（2026-12-15）
 #   わいわいタウンは本家のページをそのまま枠で埋め込むので、来た元（document.referrer）が waiwai.town になる
 rep(r"""?'plicy':!h?'direct':""", r"""?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':""")
+# ---- 192. 新しいタブを開けない枠の中（わいわいタウン・PLiCy など）で、記事のリンクと𝕏への共有を生かす（2026-12-15）
+#   枠の sandbox に allow-popups がないと、target="_blank" のリンクを押しても何も起きない
+#   置き場所は game.js の最後（先頭はサーバーの engine.mjs にも書き出されるので触らない）
+#   枠の中のときだけ、押したら自分で新しいタブを開いてみて、開けなかったら投稿文（𝕏の作成リンクなら本文とURL）やリンクをコピーして知らせる
+rep(r"""renderPick(0); renderPick(1); updateFight(); loadThrone(); })();""", r"""renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
+/* 新しいタブを開けない枠の中（わいわいタウン・PLiCy など）：開けなかったときだけ、投稿文やリンクをコピーして知らせる */
+(()=>{ if(window.top===window) return;
+  const say=t=>{ let d=document.getElementById('popnote'); if(!d){ d=document.createElement('div'); d.id='popnote'; d.setAttribute('role','status');
+      d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);background:#fff;color:#1b2130;border:2px solid #1b2130;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.5;z-index:9999;box-shadow:4px 4px 0 #1b2130'; document.body.appendChild(d); }
+    d.textContent=t; d.hidden=false; clearTimeout(d._t); d._t=setTimeout(()=>{ d.hidden=true; },5000); };
+  const fallback=t=>{ try{ const a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.cssText='position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return ok; }catch(_){ return false; } };
+  const copy=t=>{ try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(()=>true,()=>fallback(t)); }catch(_){} return Promise.resolve(fallback(t)); };
+  document.addEventListener('click',e=>{ const a=e.target&&e.target.closest&&e.target.closest('a[target="_blank"]'); if(!a||!a.href||e.defaultPrevented) return;
+    let w=null; try{ w=window.open(a.href,'_blank'); }catch(_){}
+    e.preventDefault(); if(w){ try{ w.opener=null; }catch(_){} return; }
+    let text=a.href, post=false; try{ const u=new URL(a.href); if(/(^|\.)(x|twitter)\.com$/.test(u.hostname)&&/intent/.test(u.pathname)){ text=[u.searchParams.get('text'),u.searchParams.get('url')].filter(Boolean).join('\n'); post=true; } }catch(_){}
+    copy(text).then(ok=>say(!ok?'この画面の中では新しいタブを開けません。hyakkakenten.com で遊ぶと開けます。'
+      :post?'この画面の中では𝕏を開けないため、投稿文をコピーしました。𝕏に貼り付けて投稿できます。':'この画面の中では新しいタブを開けないため、リンクをコピーしました。ブラウザに貼り付けて開けます。')); },true);
+})();""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
