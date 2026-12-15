@@ -3,9 +3,13 @@
 //   1試合につき、次の通知を送る（iPhone の ntfy は長押しで通知の文を丸ごと写せるので、写すものを1通知に1つずつ分ける）
 //     ① 投票の本文（「𝕏を開く」で本文とURLが入った投稿画面が開く。𝕏の作成リンクでは投票は付けられないので、投票は手で付ける）
 //     ② 選択肢1　③ 選択肢2（期間は1日）
-//     ④ 前回の試合の投票の投稿への返信（結果）。その特集の最初の試合と、前回が不戦勝のときは送らない
-//   勝ち抜き戦で回戦が変わる最初の日は、前の回戦の勝ち上がりを知らせる投稿も送る。紅白の最終日は、夜に出す振り返りの下書きも送る
-//   環境変数: SITE（既定 https://hyakkakenten.com）, NTFY_TOPIC（なければ文をログに出すだけ）, DAY（試すときの日付 YYYY-MM-DD）, SP_FILE（試すとき、手元の sp.json を読む）
+//     ④ 前回の試合の結果の投稿（前回の投票の投稿を「引用」して出す。結果の画面の画像つき）。その特集の最初の試合と、前回が不戦勝のときは送らない
+//        決め手の一文と画像は、実際のページ（?nostat=1 で数えない）を開いて試合を最後まで進め、共有の文と結果の欄から取る
+//   投票の本文は、最初の1行を問いかけにする（タイムラインで最初に目に入る行なので）。回戦名は2行目
+//   勝ち抜き戦で回戦が変わる最初の日は、前の回戦の勝ち上がりを知らせる投稿も送る。勝ち抜き戦の最終日の翌日は、決勝の結果と総まとめを送る
+//   紅白の最終日は、夜に出す振り返りの下書きも送る
+//   環境変数: SITE（既定 https://hyakkakenten.com）, NTFY_TOPIC（なければ文をログに出すだけ）, DAY（試すときの日付 YYYY-MM-DD）, SP_FILE（試すとき、手元の sp.json を読む）,
+//   NOSHOT（1 ならページを開かない＝決め手の一文と画像なし）, CHROME（省略時はインストール済みの Chrome）
 const SITE = process.env.SITE || 'https://hyakkakenten.com', NTFY = process.env.NTFY_TOPIC;
 const day = process.env.DAY || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const sp = process.env.SP_FILE ? JSON.parse((await import('node:fs')).readFileSync(process.env.SP_FILE, 'utf8'))   // 試すとき：手元の data/sp.json
@@ -22,13 +26,41 @@ const resLab = m => won(m) ? `${won(m)}の勝ち（${m.lab}）` : `引き分け�
 // 紅白：その試合より前の成績（特別試合と引き分けは数えない）
 const score = (L, i) => { let r = 0, w = 0; for (const m of L.m.slice(0, i)) { if (isSpecial(m) || m.bye) continue; if (m.w === 'a') r++; else if (m.w === 'b') w++; } return [r, w]; };
 
-const posts = [];   // [title, message, actions]
+// 試合の画面を開いて、決め手の一文（共有の文の2行目）と、結果の欄の画像を取る
+let browser = null;
+async function shot(m) {
+  if (process.env.NOSHOT === '1') return { line: '', png: null };
+  try {
+    if (!browser) { const { chromium } = await import('playwright-core'); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }); }
+    const page = await browser.newPage({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 });
+    await page.goto(url(m) + '&nostat=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#skip', { timeout: 60000 }); await page.click('#skip');
+    await page.waitForSelector('#share', { timeout: 30000 }); await page.waitForTimeout(800);
+    const line = await page.$eval('#share', e => (e.textContent.split('\n')[1] || '').trim()).catch(() => '');
+    const el = await page.$('.result'); let png = null;
+    if (el) { const b = await el.boundingBox(); png = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 620) } }); }
+    await page.close(); return { line, png };
+  } catch (e) { console.log('試合の画面を開けませんでした', String(e).slice(0, 200)); return { line: '', png: null }; }
+}
+// 前回の試合の結果の投稿（前回の投票の投稿を引用して出す）
+async function resultPost(L, i, short, head) {
+  const m = L.m[i], { line, png } = await shot(m);
+  const lines = [`【きのうの結果】${head} ${m.r}`, `${nm(m, 'a')} vs ${nm(m, 'b')} → ${resLab(m)}`];
+  if (L.kind === 'kh' && !isSpecial(m)) { const [r, w] = score(L, i + 1); lines.push(`ここまで 紅${r}勝・白${w}勝`); }
+  if (line) lines.push('決め手：' + line);
+  lines.push('', '予想、当たった人いる？', `${L.tag} #百科拳典`);
+  let t = lines.join('\n');
+  if (xlen(t) > 280 && line) t = t.replace('決め手：' + line + '\n', '');   // 長すぎるときは決め手の一文を外す
+  return [`${short}④：結果の投稿（${md(m.d)}の投票を引用して出す・画像つき）`, t, [{ action: 'view', label: '公式Xを開く（投票の投稿を引用）', url: 'https://x.com/hyakkakenten' }], png];
+}
+const posts = [];   // [title, message, actions, 画像]
 const intent = text => [{ action: 'view', label: '𝕏を開く（本文入り）', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text), clear: true }];
 for (const L of sp.list || []) {
-  if (day < L.start || day > L.end) continue;
+  const after = new Date(Date.parse(L.end + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);   // 最終日の翌日
+  if (day < L.start || (day > L.end && !(L.kind === 'ko' && day === after))) continue;
   const short = L.kind === 'kh' ? '紅白' : 'M-1', head = L.kind === 'kh' ? 'Wikipedia紅白' : (L.title || '').replace(/^Wikipedia\s*/, 'Wikipedia ');
-  L.m.forEach((m, i) => {
-    if (m.d !== day || m.bye) return;
+  for (let i = 0; i < L.m.length; i++) { const m = L.m[i];
+    if (m.d !== day || m.bye) continue;
     const prev = L.m[i - 1];
     // 回戦が変わる最初の日：前の回戦の勝ち上がり
     if (L.kind === 'ko' && prev && prev.r !== m.r && L.m.some(x => x.r === prev.r && !x.bye)) {   // 不戦勝だけの回（最後の1枠など）は知らせない
@@ -40,39 +72,51 @@ for (const L of sp.list || []) {
     let body;
     if (L.kind === 'kh') {
       const [r, w] = score(L, i), first = i === 0;
-      const vs = isSpecial(m) ? `特別企画 ${nm(m, 'a')} vs 白組 ${nm(m, 'b')}（勝ち負けに数えない）` : `紅組 ${nm(m, 'a')} vs 白組 ${nm(m, 'b')}`;
+      const vs = isSpecial(m) ? `特別企画 ${nm(m, 'a')} ／ 白組 ${nm(m, 'b')}（勝ち負けに数えない）` : `紅組 ${nm(m, 'a')} ／ 白組 ${nm(m, 'b')}`;
       const last = i === L.m.length - 1;
-      body = `【${head} ${m.r}】\n${vs}\n${first ? '' : `ここまで 紅${r}勝・白${w}勝\n`}\n${last ? '今夜の本家の前に、Wikipedia紅白の大トリ。優勝の行方は？\n' : ''}事実だけで殴り合ったら、勝つのはどっち？\n観戦（押すと結果が出ます）→ ${url(m)}\n${L.tag} #百科拳典`;
+      const mk = ask => `${nm(m, 'a')}と${nm(m, 'b')}、Wikipediaの記事だけで殴り合ったら勝つのはどっち？\n【${head} ${m.r}】\n${vs}\n${first ? '' : `ここまで 紅${r}勝・白${w}勝\n`}${last ? '今夜の本家の前に、Wikipedia紅白の大トリ。優勝の行方は？\n' : ''}\n${ask}観戦（押すと結果が出ます）→ ${url(m)}\n${L.tag} #百科拳典`;
+      body = mk('予想の理由もリプで教えて\n'); if (xlen(body) > 280) body = mk('');
     } else {
       const fin = m.r === '決勝';
-      const mk = lead => `【${head} ${m.r}】\n${nm(m, 'a')} vs ${nm(m, 'b')}\n\n${fin ? '今夜の本家の決勝の前に、Wikipedia M-1 の王者が決まる\n' : ''}${lead}事実だけで殴り合ったら、勝つのはどっち？\n観戦（押すと結果が出ます）→ ${url(m)}\n${L.tag} #百科拳典`;
-      body = mk('Wikipediaの記事どうしが'); if (xlen(body) > 280) body = mk('');
+      const mk = ask => `${nm(m, 'a')}と${nm(m, 'b')}、Wikipediaの記事だけで殴り合ったら勝つのはどっち？\n【${head} ${m.r}】\n${fin ? '今夜の本家の決勝の前に、Wikipedia M-1 の王者が決まる\n' : ''}\n${ask}観戦（押すと結果が出ます）→ ${url(m)}\n${L.tag} #百科拳典`;
+      body = mk('予想の理由もリプで教えて\n'); if (xlen(body) > 280) body = mk('');
     }
     posts.push([`${short}①：投票の本文（${nm(m, 'a')} vs ${nm(m, 'b')}）`, body, intent(body)]);
     // ②③ 選択肢（25字まで）
     const ch = s => nm(m, s);   // 選択肢は名前だけ（紅白も「紅」「白」は付けない）
     posts.push([`${short}②：選択肢1（期間 1日）`, [...ch('a')].slice(0, 25).join(''), []]);
     posts.push([`${short}③：選択肢2（期間 1日）`, [...ch('b')].slice(0, 25).join(''), []]);
-    // ④ 前回の投票への返信（結果）
-    if (prev && !prev.bye) {
-      let t = `結果：${resLab(prev)}。予想は当たりましたか？`;
-      if (L.kind === 'kh' && !isSpecial(prev)) { const [r, w] = score(L, i); t += `\nここまで 紅${r}勝・白${w}勝`; }
-      posts.push([`${short}④：前回（${md(prev.d)}）の投票への返信`, t, [{ action: 'view', label: '公式Xを開く', url: 'https://x.com/hyakkakenten' }]]);
-    }
+    // ④ 前回の試合の結果の投稿（前回の投票の投稿を引用して出す）
+    if (prev && !prev.bye) posts.push(await resultPost(L, i - 1, short, head));
     // 紅白の最終日：夜に出す振り返りの下書き（大トリの結果が出たあと）
     if (L.kind === 'kh' && i === L.m.length - 1 && m.w) {
       const [r, w] = score(L, i + 1), dr = L.m.filter(x => !x.bye && !isSpecial(x) && !x.w).length;
       const t = `【${head} 結果】\n紅組${r}勝・白組${w}勝${dr ? '・' + dr + '分' : ''}で、${r > w ? '紅組' : r < w ? '白組' : '引き分け'}${r === w ? '' : 'の優勝'}！\n大トリは ${resLab(m)}\n全試合の結果 → ${SITE}/?sp=${L.id}\n${L.tag} #百科拳典`;
       posts.push([`${short}：最終結果の振り返り（夜に投稿）`, t, intent(t)]);
     }
-  });
+  }
+  // 勝ち抜き戦の最終日の翌日：決勝の結果と総まとめ
+  if (L.kind === 'ko' && day === after) {
+    const fi = L.m.length - 1, f = L.m[fi];
+    if (f && f.w) {
+      posts.push(await resultPost(L, fi, short, head));
+      const t = `【${head} 結果】王者は ${won(f)}！\n記事の事実だけで、準々決勝から決勝まで勝ち抜いた\n決勝 ${nm(f, 'a')} vs ${nm(f, 'b')}（${f.lab}）\n全試合の結果 → ${SITE}/?sp=${L.id}\n${L.tag} #百科拳典`;
+      posts.push([`${short}：総まとめ（結果の投稿のあとに）`, t, intent(t)]);
+    }
+  }
 }
 if (!posts.length) { console.log(day, '特集の試合はありません'); process.exit(0); }
 // ntfy は新しいものが上に並ぶので、最後の通知から送る（一覧で上から①②③④の順に見えるように）
-for (const [title, message, actions] of posts.slice().reverse()) {
-  console.log('----', title, '(' + xlen(message) + '/280)\n' + message);
+for (const [title, message, actions, png] of posts.slice().reverse()) {
+  console.log('----', title, '(' + xlen(message) + '/280)' + (png ? ' 画像 ' + png.length + 'B' : '') + '\n' + message);
   if (!NTFY) continue;
-  const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: NTFY, title: '百科拳典 ' + title, message, tags: ['microphone'], actions }) });
+  let r;
+  if (png) {   // 画像つき：本体に画像を載せ、題名・本文・ボタンは URL の引数で渡す（ヘッダーには日本語を入れられないため）
+    const q = new URLSearchParams({ title: '百科拳典 ' + title, message, tags: 'microphone', filename: 'hyakkakenten-result.png',
+      actions: actions.map(a => `view, ${a.label.replace(/[,;]/g, ' ')}, ${a.url}`).join('; ') });
+    r = await fetch('https://ntfy.sh/' + NTFY + '?' + q, { method: 'PUT', body: png });
+  } else r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: NTFY, title: '百科拳典 ' + title, message, tags: ['microphone'], actions }) });
   if (!r.ok) { console.log('ntfy', r.status, await r.text()); process.exitCode = 1; }
   await new Promise(r => setTimeout(r, 1200));
 }
+if (browser) await browser.close();
