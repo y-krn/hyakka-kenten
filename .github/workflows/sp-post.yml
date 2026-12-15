@@ -16,6 +16,9 @@ on:
       dry:
         description: 通知は送らず、文だけログに出す（1）
         default: ''
+      only:
+        description: 結果の投稿（④）だけ送る（1）
+        default: ''
 jobs:
   # きょうの分をもう送ってあれば止める（サーバーからの依頼と、遅れて動いた予定実行が二重に送らないように）
   #   予定実行が日付をまたいで遅れて、本来の時刻（日本時間 7時）より前に動いたときも止める（前の日の分なので）。手動の実行は止めない
@@ -59,4 +62,5 @@ jobs:
         env:
           NTFY_TOPIC: ${{ inputs.dry != '1' && secrets.NTFY_TOPIC || '' }}
           DAY: ${{ inputs.day }}
+          ONLY_RESULT: ${{ inputs.only }}
         run: node sp_post.mjs

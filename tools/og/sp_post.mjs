@@ -3,7 +3,8 @@
 //   1試合につき、次の通知を送る（iPhone の ntfy は長押しで通知の文を丸ごと写せるので、写すものを1通知に1つずつ分ける）
 //     ① 投票の本文（「𝕏を開く」で本文とURLが入った投稿画面が開く。𝕏の作成リンクでは投票は付けられないので、投票は手で付ける）
 //     ② 選択肢1　③ 選択肢2（期間は1日）
-//     ④ 前回の試合の結果の投稿（前回の投票の投稿を「引用」して出す。結果の画面の画像つき）。その特集の最初の試合と、前回が不戦勝のときは送らない
+//     ④ 前回の試合の結果の投稿（「𝕏を開く」ひと押しで本文とURLが入る。URLの共有カードに試合の絵が出るので、画像を保存して付ける手間は要らない。
+//        結果の画面の画像も添えるので、付けたいときだけ使う）。その特集の最初の試合と、前回が不戦勝のときは送らない
 //        決め手（結果の欄の「決め手：」）・名場面（共有の文の一文）・画像（結果の欄の上の部分）は、実際のページ（?nostat=1 で数えない）を開いて試合を最後まで進めて取る
 //   投票の本文は、最初の1行を問いかけにする（タイムラインで最初に目に入る行なので）。回戦名は2行目
 //   勝ち抜き戦で回戦が変わる最初の日は、前の回戦の勝ち上がりを知らせる投稿も送る。勝ち抜き戦の最終日の翌日は、決勝の結果と総まとめを送る
@@ -50,11 +51,11 @@ async function resultPost(L, i, short, head) {
   if (L.kind === 'kh' && !isSpecial(m)) { const [r, w] = score(L, i + 1); lines.push(`ここまで 紅${r}勝・白${w}勝`); }
   if (kime && m.w) lines.push('決め手：' + kime);
   if (line) lines.push('名場面：' + line);
-  lines.push('', '予想、当たった人いる？', `${L.tag} #百科拳典`);
+  lines.push('', '予想、当たった人いる？', `試合を見る → ${url(m)}`, `${L.tag} #百科拳典`);
   let t = lines.join('\n');
   if (xlen(t) > 280) t = t.replace(/\n名場面：[^\n]*/, '');   // 長すぎるときは名場面を外し、それでも長ければ決め手も外す
   if (xlen(t) > 280) t = t.replace(/\n決め手：[^\n]*/, '');
-  return [`${short}④：結果の投稿（${md(m.d)}の投票を引用して出す・画像つき）`, t, [{ action: 'view', label: '公式Xを開く（投票の投稿を引用）', url: 'https://x.com/hyakkakenten' }], png];
+  return [`${short}④：${md(m.d)}の結果の投稿`, t, intent(t), png];
 }
 const posts = [];   // [title, message, actions, 画像]
 const intent = text => [{ action: 'view', label: '𝕏を開く（本文入り）', url: 'https://x.com/intent/post?text=' + encodeURIComponent(text), clear: true }];
@@ -110,7 +111,9 @@ for (const L of sp.list || []) {
 }
 if (!posts.length) { console.log(day, '特集の試合はありません'); process.exit(0); }
 // ntfy は新しいものが上に並ぶので、最後の通知から送る（一覧で上から①②③④の順に見えるように）
+const only = process.env.ONLY_RESULT === '1';   // 結果の投稿だけ送り直すとき
 for (const [title, message, actions, png] of posts.slice().reverse()) {
+  if (only && !/④/.test(title)) continue;
   console.log('----', title, '(' + xlen(message) + '/280)' + (png ? ' 画像 ' + png.length + 'B' : '') + '\n' + message);
   if (!NTFY) continue;
   let r;
