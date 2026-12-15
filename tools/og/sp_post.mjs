@@ -4,7 +4,7 @@
 //     ① 投票の本文（「𝕏を開く」で本文とURLが入った投稿画面が開く。𝕏の作成リンクでは投票は付けられないので、投票は手で付ける）
 //     ② 選択肢1　③ 選択肢2（期間は1日）
 //     ④ 前回の試合の結果の投稿（前回の投票の投稿を「引用」して出す。結果の画面の画像つき）。その特集の最初の試合と、前回が不戦勝のときは送らない
-//        決め手の一文と画像は、実際のページ（?nostat=1 で数えない）を開いて試合を最後まで進め、共有の文と結果の欄から取る
+//        決め手（結果の欄の「決め手：」）・名場面（共有の文の一文）・画像（結果の欄の上の部分）は、実際のページ（?nostat=1 で数えない）を開いて試合を最後まで進めて取る
 //   投票の本文は、最初の1行を問いかけにする（タイムラインで最初に目に入る行なので）。回戦名は2行目
 //   勝ち抜き戦で回戦が変わる最初の日は、前の回戦の勝ち上がりを知らせる投稿も送る。勝ち抜き戦の最終日の翌日は、決勝の結果と総まとめを送る
 //   紅白の最終日は、夜に出す振り返りの下書きも送る
@@ -29,28 +29,31 @@ const score = (L, i) => { let r = 0, w = 0; for (const m of L.m.slice(0, i)) { i
 // 試合の画面を開いて、決め手の一文（共有の文の2行目）と、結果の欄の画像を取る
 let browser = null;
 async function shot(m) {
-  if (process.env.NOSHOT === '1') return { line: '', png: null };
+  if (process.env.NOSHOT === '1') return { line: '', kime: '', png: null };
   try {
     if (!browser) { const { chromium } = await import('playwright-core'); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }); }
     const page = await browser.newPage({ viewport: { width: 420, height: 900 }, deviceScaleFactor: 2 });
     await page.goto(url(m) + '&nostat=1', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#skip', { timeout: 60000 }); await page.click('#skip');
     await page.waitForSelector('#share', { timeout: 30000 }); await page.waitForTimeout(800);
-    const line = await page.$eval('#share', e => (e.textContent.split('\n')[1] || '').trim()).catch(() => '');
+    const line = await page.$eval('#share', e => (e.textContent.split('\n')[1] || '').trim()).catch(() => '');   // 共有の文の名場面（決め手とは限らない）
+    const kime = await page.$eval('.result', e => { const x = [...e.querySelectorAll('p,div,span')].find(x => /^決め手：/.test(x.textContent.trim()) && x.textContent.length < 120); return x ? x.textContent.trim().replace(/^決め手：\s*/, '') : ''; }).catch(() => '');   // 結果の欄の「決め手：…」
     const el = await page.$('.result'); let png = null;
     if (el) { const b = await el.boundingBox(); png = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: Math.min(b.height, 620) } }); }
-    await page.close(); return { line, png };
-  } catch (e) { console.log('試合の画面を開けませんでした', String(e).slice(0, 200)); return { line: '', png: null }; }
+    await page.close(); return { line, kime, png };
+  } catch (e) { console.log('試合の画面を開けませんでした', String(e).slice(0, 200)); return { line: '', kime: '', png: null }; }
 }
 // 前回の試合の結果の投稿（前回の投票の投稿を引用して出す）
 async function resultPost(L, i, short, head) {
-  const m = L.m[i], { line, png } = await shot(m);
+  const m = L.m[i], { line, kime, png } = await shot(m);
   const lines = [`【きのうの結果】${head} ${m.r}`, `${nm(m, 'a')} vs ${nm(m, 'b')} → ${resLab(m)}`];
   if (L.kind === 'kh' && !isSpecial(m)) { const [r, w] = score(L, i + 1); lines.push(`ここまで 紅${r}勝・白${w}勝`); }
-  if (line) lines.push('決め手：' + line);
+  if (kime && m.w) lines.push('決め手：' + kime);
+  if (line) lines.push('名場面：' + line);
   lines.push('', '予想、当たった人いる？', `${L.tag} #百科拳典`);
   let t = lines.join('\n');
-  if (xlen(t) > 280 && line) t = t.replace('決め手：' + line + '\n', '');   // 長すぎるときは決め手の一文を外す
+  if (xlen(t) > 280) t = t.replace(/\n名場面：[^\n]*/, '');   // 長すぎるときは名場面を外し、それでも長ければ決め手も外す
+  if (xlen(t) > 280) t = t.replace(/\n決め手：[^\n]*/, '');
   return [`${short}④：結果の投稿（${md(m.d)}の投票を引用して出す・画像つき）`, t, [{ action: 'view', label: '公式Xを開く（投票の投稿を引用）', url: 'https://x.com/hyakkakenten' }], png];
 }
 const posts = [];   // [title, message, actions, 画像]
