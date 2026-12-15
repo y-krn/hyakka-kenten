@@ -3536,7 +3536,7 @@ rep(r"""renderPick(0); renderPick(1); updateFight(); loadThrone(); })();""", r""
 /* 新しいタブを開けない枠の中（わいわいタウン・PLiCy など）：開けなかったときだけ、投稿文やリンクをコピーして知らせる */
 (()=>{ if(window.top===window) return;
   const say=t=>{ let d=document.getElementById('popnote'); if(!d){ d=document.createElement('div'); d.id='popnote'; d.setAttribute('role','status');
-      d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);background:#1b2130;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.5;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.3)'; document.body.appendChild(d); }
+      d.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:min(92vw,420px);background:#fff;color:#1b2130;border:2px solid #1b2130;padding:10px 14px;border-radius:8px;font-size:13px;line-height:1.5;z-index:9999;box-shadow:4px 4px 0 #1b2130'; document.body.appendChild(d); }
     d.textContent=t; d.hidden=false; clearTimeout(d._t); d._t=setTimeout(()=>{ d.hidden=true; },5000); };
   const fallback=t=>{ try{ const a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.cssText='position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return ok; }catch(_){ return false; } };
   const copy=t=>{ try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(()=>true,()=>fallback(t)); }catch(_){} return Promise.resolve(fallback(t)); };
