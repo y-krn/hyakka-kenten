@@ -222,7 +222,7 @@ async function plays(env, req) {
   catch (_) { try { await env.DB.batch([env.DB.prepare('INSERT INTO plays (n, at, iphash, client, kt, km, kf) VALUES (?,?,?,?,?,?,?)').bind(add, now(), ih, cl, K.t, K.m, K.f), st]); }   // ダンジョンの列がまだないとき
   catch (_) { await env.DB.batch([env.DB.prepare('INSERT INTO plays (n, at, iphash, client) VALUES (?,?,?,?)').bind(add, now(), ih, cl), st]); } }   // 内訳の列がまだないとき
   try { await prefCount(env, req, body.r, add); } catch (_) {}   // 県対抗（表がまだないときなどは数えずに進む）
-  { const dev = body.mob ? 'm' : 'd', src = ['mugen', 'plicy', 'x', 'search', 'direct', 'other'].includes(body.s) ? body.s : 'other';
+  { const dev = body.mob ? 'm' : 'd', src = ['mugen', 'plicy', 'waiwai', 'x', 'search', 'direct', 'other'].includes(body.s) ? body.s : 'other';
     const rs = Array.isArray(body.rs) ? body.rs : [], L = [];
     for (const [x, v] of [['t', K.t], ['m', K.m], ['f', K.f], ['d', K.d], ['free', left]]) if (v > 0) L.push(bump(env, 'play', x, dev, src, '', v));
     for (const v of [1, 2, 4, 10]) if (rs.includes(v)) L.push(bump(env, 'reach', v, dev, src, '', 1));
@@ -314,14 +314,14 @@ async function prefBoardApi(env, req) {
 // 誰の記録かを結び付けられる値（ブラウザの番号・IPアドレス）は付けず、受け取った時点で日ごとの合計（daily_stats）に足す
 //   ev：visit 来訪（k＝new 初めて／d1 前日も／w 1週間以内／long 久しぶり、x＝入口）・ref 来た元のサイト（k＝サイト名）
 //       play 対戦（k＝t 今日の一戦／m 代表戦／f 図鑑から／d ダンジョン／free）・reach その日の節目（k＝1・2・4・10試合目）
-//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・x・search・direct・other）
+//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・waiwai・x・search・direct・other）
 const jstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 function bump(env, ev, k, dev, src, x, n) {
   return env.DB.prepare('INSERT INTO daily_stats (day, ev, k, dev, src, x, n) VALUES (?,?,?,?,?,?,?) ON CONFLICT(day, ev, k, dev, src, x) DO UPDATE SET n = n + excluded.n')
     .bind(jstDay(), ev, String(k).slice(0, 80), dev, src, x || '', n);
 }
 async function bumpAll(env, list) { if (list.length) { try { await env.DB.batch(list); } catch (_) {} } }   // 表がまだないときなどは数えずに進む
-const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
 async function visit(env, req) {
   // 1日1回、ブラウザが送ってくる。ブラウザの番号は受け取っても使わない（古いページから届く分）
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
