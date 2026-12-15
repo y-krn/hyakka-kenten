@@ -3502,6 +3502,9 @@ rep("function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL)?", "function 
 #   載せた版（window.HK_ORIGIN あり）で遊んだ分と、plicy.net から来た分を、来た元の種類 plicy にする
 rep(r"""sessionStorage.setItem('hk-src',!h?'direct':""", r"""sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':!h?'direct':""")
 rep(r"""if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){}""", r"""if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){} if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();""")
+# ---- 191. わいわいタウン（waiwai.town）から来た人を「わいわいタウン」として数える（2026-12-15）
+#   わいわいタウンは本家のページをそのまま枠で埋め込むので、来た元（document.referrer）が waiwai.town になる
+rep(r"""?'plicy':!h?'direct':""", r"""?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
