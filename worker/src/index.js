@@ -538,6 +538,10 @@ async function cardFor(env, u, pre) {
   const a = q.get('a'), b = q.get('b');
   if (a && b) {   // 特集の試合なら、特集の見出しと試合の画像（結果は書かない）
     for (const x of await spList(env, u)) { const k = x.m.findIndex(m => m.a === a && m.b === b); if (k < 0) continue; const m = x.m[k];
+      if (q.get('res') === '1') {   // 結果の投稿に貼るURL（&res=1）：結果の画像（data/sp/res/。tools/og/render_sp_res.mjs で作る）。まだなければ試合の画像
+        const p = '/data/sp/res/' + x.id + '-' + k + '.jpg'; let img = null; try { const r = await env.ASSETS.fetch(new Request(new URL(p, u))); if (r.ok) img = SITE + p; } catch (_) {}
+        return { title: `【${x.title} ${m.r} 結果】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) + '&res=1', image: img || await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合った結果。決め手は？' };
+      }
       return { title: `【${x.title} ${m.r}】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b), image: await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝つのはどっち？ 予想してから観戦しよう。' }; }
   }
   if (a && b && a !== b && (pre && pre.ok || (await Promise.all([known(env, a), known(env, b)])).every(Boolean))) return { title: `${clip(a, 40)} vs ${clip(b, 40)} ― 百科拳典`, desc: pre && pre.ok && pre.lines.length ? preDesc(pre) : 'Wikipediaの記事どうしが、事実だけで殴り合う。勝ったのはどちらか。', url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) };
