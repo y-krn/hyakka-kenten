@@ -263,6 +263,9 @@ ol.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap
 .ring .log li:not(.kai){grid-template-columns:1fr}.ring .log li:not(.kai) .t{display:none}
 .dexrow{display:flex;align-items:center;gap:10px;margin-top:10px}.dexp{font-size:13px;color:var(--muted)}
 .dexdlg{width:min(560px,calc(100% - 24px));max-height:86vh;border:none;border-radius:12px;padding:16px;background:var(--bg);color:inherit}.dexdlg::backdrop{background:rgba(0,0,0,.55)}
+.dexdlg{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.dexdlg .sptree{overscroll-behavior-x:contain}
+html:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden}
 .dexh{display:flex;align-items:center;justify-content:space-between;gap:10px}.dexh h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:24px}
 .dexsum{margin-top:8px;font-size:14px}.dexsum b{font-family:var(--f-display);font-size:26px;font-weight:400}.dexsum span{margin-left:12px;color:#b38f00;font-weight:700}
 .dexbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 4px}.dexbar i{display:block;height:100%;background:var(--hl)}

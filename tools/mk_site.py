@@ -3568,6 +3568,10 @@ function resHold(follow){ const rs=$('#res'), fl=$('#fnl'); if(!rs||!rs.innerHTM
   p.querySelector('#resgo').onclick=()=>{ p.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
   if(follow) setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'center'}),400); }
 function showResult(){""")
+# ---- 194. 図鑑・特集などの窓（dialog.dexdlg）を開いている間、うしろのページが動かないようにする（2026-12-17）
+#   iPhone で特集の窓をスクロールしていると、窓の端まで来た勢いがうしろのページに伝わり、そのあと指がうしろのページをつかんで窓が動かなくなることがあった
+#   窓の中だけでスクロールを止める（overscroll-behavior: contain）、窓を開いている間はうしろのページのスクロールを止める（:has で、開いた窓があるとき）
+rep(".dexdlg::backdrop{background:rgba(0,0,0,.55)}", ".dexdlg::backdrop{background:rgba(0,0,0,.55)}\n.dexdlg{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}\n.dexdlg .sptree{overscroll-behavior-x:contain}\nhtml:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden}")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
