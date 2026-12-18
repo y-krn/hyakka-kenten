@@ -3549,6 +3549,20 @@ function showResult(){""")
 #   iPhone で特集の窓をスクロールしていると、窓の端まで来た勢いがうしろのページに伝わり、そのあと指がうしろのページをつかんで窓が動かなくなることがあった
 #   窓の中だけでスクロールを止める（overscroll-behavior: contain）、窓を開いている間はうしろのページのスクロールを止める（:has で、開いた窓があるとき）
 rep(".dexdlg::backdrop{background:rgba(0,0,0,.55)}", ".dexdlg::backdrop{background:rgba(0,0,0,.55)}\n.dexdlg{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}\n.dexdlg .sptree{overscroll-behavior-x:contain}\nhtml:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden}")
+# ---- 195. 𝕏などの共有リンクから来た人が、その試合にすぐ着けるように（2026-12-19）
+#   共有リンクで開くと、読み込み中は上に今日の一戦（別の試合）が出て、クリックした試合は自由対戦の下にあった。最初の試合だけ見出しのすぐ下に出す（サーバーも同じ印を付ける）
+#   その回の最初の1試合はすぐ送る・pagehide でも送る（アプリの中のブラウザを閉じたときに数え漏れないように）。Android の𝕏アプリから来た人も𝕏として数える
+rep(r"""const {r}=an; const ring=$('#ring'); ring.hidden=false;""", r"""const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */""")
+rep(r"""let SH1_DONE=false;""", r"""let SH1_DONE=false;
+let LEAD1=true;   // 共有リンクから来た最初の試合を、画面の上（見出しのすぐ下）に出すのは1回だけ""")
+rep(r"""if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; }""", r"""if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; r.classList.remove('lead'); }""")
+rep(r"""function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();""", r"""let FL1=false;   // その回の最初の1試合は、すぐ送る（𝕏などのアプリの中のブラウザは、閉じたときに送れないことがあるため）
+function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; if(!FL1){ FL1=true; setTimeout(()=>flushPlays(false),1500); } presAdd();""")
+rep(r"""addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });""", r"""addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });
+addEventListener('pagehide',()=>flushPlays(true));   // 画面を閉じたときも（送った分は差し引くので、二重には数えない）""")
+rep(r"""/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h)?'x'""", r"""/(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h)?'x'""")
+rep(r""".ring{position:relative}""", r""".ring{position:relative}
+.wrap>header{order:-2}.wrap>#ring.lead{order:-1}   /* 共有リンクから来た試合は、見出しのすぐ下に出す（読み込み中に出す試合のはじまりも） */""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
