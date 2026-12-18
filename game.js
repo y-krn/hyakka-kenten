@@ -890,7 +890,7 @@ function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
   if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
-  const {r}=an; const ring=$('#ring'); ring.hidden=false;
+  const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
   const fnNum=x=>{ const m=String(x).match(/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(億|万)?/); if(!m) return NaN; let v=parseFloat(m[1].replace(/,/g,'')); if(m[2]==='億') v*=1e8; else if(m[2]==='万') v*=1e4; return v; };
@@ -1530,7 +1530,8 @@ function presAdd(){ try{ const c=current; if(!c||!c.an||!c.an.r) return; const w
   if(w===null){ if(p) presSet([...presGet(),['','',p]]); return; }
   presSet([...presGet(),[F[w][1],F[w===c.ai?c.bi:c.ai][1],p]]); }catch(_){} }
 function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ derbyFetch(true); PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
-function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); } setPend(pend()+1); { const c=current||{}, k=c.today?'t':c.orig&&c.orig.k==='mine'?'m':c.orig&&c.orig.k==='fam'?'f':''; if(k){ const o=pendK(); o[k]=(o[k]||0)+1; setPendK(o); } } if(ALL){ ALL.plays++; renderRec(); } }
+let FL1=false;   // その回の最初の1試合は、すぐ送る（𝕏などのアプリの中のブラウザは、閉じたときに送れないことがあるため）
+function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; if(!FL1){ FL1=true; setTimeout(()=>flushPlays(false),1500); } presAdd(); if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); } setPend(pend()+1); { const c=current||{}, k=c.today?'t':c.orig&&c.orig.k==='mine'?'m':c.orig&&c.orig.k==='fam'?'f':''; if(k){ const o=pendK(); o[k]=(o[k]||0)+1; setPendK(o); } } if(ALL){ ALL.plays++; renderRec(); } }
 function setAll(d){ if(d&&d.count){ ALL={plays:d.count.plays+pend(),throne:d.count.throne}; renderRec(); } }
 function flushPlays(beacon){ const n=Math.min(30,pend()); if(!n||!API||NOSTAT) return; const o=pendK(), k={}; let left=n; for(const x of ['t','m','f','d']){ const v=Math.min(left,Math.max(0,o[x]|0)); if(v){ k[x]=v; left-=v; } }
   const pr=presGet().slice(0,n), today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
@@ -1543,11 +1544,12 @@ function flushPlays(beacon){ const n=Math.min(30,pend()); if(!n||!API||NOSTAT) r
   if(ok){ try{ localStorage.setItem('hk-dayn',JSON.stringify({d:today,n:dn.n+n})); }catch(_){} presSet(presGet().slice(pr.length)); setPend(pend()-n); const o2=pendK(); for(const x in k) o2[x]=Math.max(0,(o2[x]|0)-k[x]); setPendK(o2); } }
 setInterval(()=>flushPlays(false),120000);
 addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });
+addEventListener('pagehide',()=>flushPlays(true));   // 画面を閉じたときも（送った分は差し引くので、二重には数えない）
 addEventListener('pagehide',()=>flushPlays(true));
 // ブラウザごとの番号（個人を表すものではない乱数。挑戦回数の上限を、同じ回線の他人と分けて数えるためだけに使う）
 /* 来た元の種類（このタブで最初に開いたときの来た元。対戦数を送るときに使う。タブを閉じると消える） */
 try{ if(!sessionStorage.getItem('hk-src')){ let h=''; try{ h=document.referrer?new URL(document.referrer).hostname.toLowerCase():''; }catch(_){} if(h===location.hostname) h='';
-  sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':/freegame-mugen\.jp$/.test(h)?'mugen':/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h)?'x':/(google|bing|yahoo|duckduckgo)\./.test(h)?'search':'other'); } }catch(_){}
+  sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':/freegame-mugen\.jp$/.test(h)?'mugen':/(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h)?'x':/(google|bing|yahoo|duckduckgo)\./.test(h)?'search':'other'); } }catch(_){}
 // 名場面：実況の行に点を付けて、いちばん点の高い1行（同じ点なら早い行）。t は共有にそのまま使う形、s は縮めた形
 //   その試合でしか出ない中身（第三の記事の名前・数字）がある行を優先し、決まり文句の審判員の一言は、ほかにないときだけ使う
 function scenes(r,ai,bi){ const L=[], nm=[F[ai][0],F[bi][0]], third=[...new Set(((r&&r.summoned)||[]).map(t=>String(t[0]||'').replace(/\s*\(.*\)$/,'')).filter(x=>x&&!nm.includes(x)))];
@@ -1560,7 +1562,8 @@ function scenes(r,ai,bi){ const L=[], nm=[F[ai][0],F[bi][0]], third=[...new Set(
     const n=[...sh].length; if(n>60) sc-=5; else if(n>50) sc-=1; if(n<14) sc-=3;
     L.push({t,s:sh,sc,k}); });
   return L.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.k-b.k).slice(0,1); }
-let SH1_DONE=false;   // 共有リンクから来た最初の試合の入口は1回だけ
+let SH1_DONE=false;
+let LEAD1=true;   // 共有リンクから来た最初の試合を、画面の上（見出しのすぐ下）に出すのは1回だけ   // 共有リンクから来た最初の試合の入口は1回だけ
 const LAND=(()=>{ try{ const q=new URLSearchParams(location.search); return q.has('pref')?'pref':q.has('today')?'today':q.has('c')?'c':q.has('hall')?'hall':(q.has('a')&&q.has('b'))?'battle':[...q.keys()].filter(k=>!['nostat','v'].includes(k)).length?'other':'top'; }catch(_){ return 'other'; } })();   // 入ってきたときのURLで決める（あとで書き換わる前）
 function sendVisit(){ if(!API||NOSTAT) return; try{ const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10); if(localStorage.getItem('hk-vday')===day) return;
     const fresh=!localStorage.getItem('hk-cid'); let ref=''; try{ const h=document.referrer?new URL(document.referrer).hostname:''; if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){} if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();
@@ -1933,7 +1936,7 @@ renderRec();
   const [m,ex]=await Promise.all([fetch(HKD+'data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()), fetch(HKD+'data/exclude.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
   N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; POPULAR=m.popular||[]; EXCL=new Set(ex); setCount(); famToday(); mineInit(); todayInit(); dgInit();
   const nrP=Promise.all([norandGet(),holdsGet()]).then(([a,h])=>{ NORAND=new Set([...a,...h]); }).catch(()=>{});
-  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
+  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; r.classList.remove('lead'); } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
   const [x,y]=await Promise.all([rnd([],1),rnd([],1)]); await nrP;   // 2記事を同時に読む。ランダムに出さない記事に当たっていたら引き直す
   sel[0]=NORAND.has(F[x][1])?await rnd([y],1):x; sel[1]=(y===sel[0]||NORAND.has(F[y][1]))?await rnd([sel[0]],1):y;
 }catch(e){ $('#pickA').innerHTML='<div class="empty">記事データを読み込めませんでした。ページを再読み込みしてください。</div>'; return; }

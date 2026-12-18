@@ -321,7 +321,7 @@ function bump(env, ev, k, dev, src, x, n) {
     .bind(jstDay(), ev, String(k).slice(0, 80), dev, src, x || '', n);
 }
 async function bumpAll(env, list) { if (list.length) { try { await env.DB.batch(list); } catch (_) {} } }   // 表がまだないときなどは数えずに進む
-const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
 async function visit(env, req) {
   // 1日1回、ブラウザが送ってくる。ブラウザの番号は受け取っても使わない（古いページから届く分）
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -631,7 +631,7 @@ async function page(req, env, u, ctx) {
   if (u.hostname !== 'hyakkakenten.com') { const h = new Headers(res.headers); h.set('X-Robots-Tag', 'noindex'); out = new Response(res.body, { status: res.status, headers: h }); }   // 試作版は検索に載せない（書き換えは本番と同じにして、プレビューで確かめられるようにする）
   if (!res.ok) return out;
   const rw = new HTMLRewriter();
-  if (pre && pre.ok && pre.lines.length) rw.on('section#ring', { element(e) { e.removeAttribute('hidden'); e.setAttribute('data-pre', '1'); e.setInnerContent(preHTML(pre, card && u.searchParams.has('c') ? card.desc.replace(/ 試合の一部始終はこちら。$/, '') : ''), { html: true }); } });
+  if (pre && pre.ok && pre.lines.length) rw.on('section#ring', { element(e) { e.removeAttribute('hidden'); e.setAttribute('data-pre', '1'); if (u.searchParams.has('a')) e.setAttribute('class', 'ring lead'); e.setInnerContent(preHTML(pre, card && u.searchParams.has('c') ? card.desc.replace(/ 試合の一部始終はこちら。$/, '') : ''), { html: true }); } });
   if (!card) return rw.transform(out);
   const set = v => ({ element(e) { e.setAttribute('content', v); } });
   return rw
