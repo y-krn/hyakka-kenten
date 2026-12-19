@@ -1,0 +1,62 @@
+# きのうWikipediaでよく読まれた記事どうしの対戦を、毎日 昼に ntfy に知らせる（話題に乗る投稿の下書き。tools/og/trend.mjs）
+#  - 毎日 11時50分ごろ（日本時間）。昼休み（12時台）に投稿する用。前の日のランキングがまだ出ていなければ2日前の分を使う。手動でも実行でき、プレビュー版で試すこともできる
+#  必要な設定: Secrets の NTFY_TOPIC（王座交代の通知と同じもの）
+name: 話題の記事対決の通知
+on:
+  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 12:07ごろに頼む。GitHub の予定実行は混むと半日近く遅れるため
+    types: [trend]
+  schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
+    - cron: '50 2 * * *'    # 2:50（UTC）＝ 日本時間 11:50
+  workflow_dispatch:
+    inputs:
+      site:
+        description: 開くページ（試すときはプレビュー版のURL）
+        default: https://hyakkakenten.com
+      dry:
+        description: 通知は送らず、文だけログに出す（1）
+        default: ''
+jobs:
+  # きょうの分をもう送ってあれば止める（サーバーからの依頼と、遅れて動いた予定実行が二重に送らないように）
+  #   予定実行が日付をまたいで遅れて、本来の時刻（日本時間 12時）より前に動いたときも止める（前の日の分なので）。手動の実行は止めない
+  once:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # 止めるときは、この実行を「取り消し」にする（「成功」のまま残すと、次の実行が送ったものと見なしてしまうため）
+    outputs:
+      skip: ${{ steps.c.outputs.skip }}
+    steps:
+      - id: c
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          h=$(TZ=Asia/Tokyo date +%-H)
+          if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt 12 ]; then echo "前の日の遅れた予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
+          since=$(date -u -d "$(TZ=Asia/Tokyo date +%F) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow trend.yml --created ">=$since" -L 50 --json databaseId,status,conclusion \
+            -q '[.[] | select(.databaseId != ${{ github.run_id }}) | select(.conclusion == "success" or (.status != "completed" and .databaseId < ${{ github.run_id }}))] | length')
+          echo "きょう送った（送っている）実行：$n"
+          if [ "$n" -gt 0 ]; then echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; fi
+  notify:
+    needs: once
+    if: needs.once.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/og
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/og/package-lock.json
+      - run: npm ci
+        working-directory: tools/og
+      - name: 話題の記事対決を知らせる
+        working-directory: tools/og
+        env:
+          SITE: ${{ inputs.site || 'https://hyakkakenten.com' }}
+          NTFY_TOPIC: ${{ inputs.dry != '1' && secrets.NTFY_TOPIC || '' }}
+          TZ: Asia/Tokyo
+        run: node trend.mjs

@@ -1,5 +1,5 @@
-# 作ってできる記事データは Git に入れない（Releases の包みにある。data.lock と tools/getdata.sh を参照）
-# ここに残すのは、手で直す表だけ：exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/
+# 作ってできる記事データは Git に入れない（Releases の配布データにある。data.lock と tools/getdata.sh を参照）
+# ここに残すのは、手で直す表だけ：exclude.json・fix.json・unhold.json・movedex.json・playerdex.json・fixa/・pref/fix.json・pref/ng.json
 /a/
 /t/
 /g/
@@ -10,3 +10,8 @@
 /meta.json
 /norand.json
 /manifest.json
+# 都道府県の応援：代表の一覧・記事と県の対応表・共有カードの代表・共有画像も配布データにある（Git には手直しの表 fix.json・ng.json だけ）
+/pref/roster.json
+/pref/card.json
+/pref/map/
+/pref/og/

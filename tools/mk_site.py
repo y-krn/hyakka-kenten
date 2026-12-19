@@ -1929,7 +1929,7 @@ repall("function clientId(){ try{ let c=localStorage.getItem('hk-cid');", """fun
 setTimeout(sendVisit,1500);
 function clientId(){ try{ let c=localStorage.getItem('hk-cid');""")
 
-# ---- 90. 試作：実況の事実に脚注番号を付け、試合の最後に「脚注」として出どころを並べる（Wikipediaの脚注にならう） ----
+# ---- 90. 実況の事実に脚注番号を付け、試合の最後に「脚注」として出どころを並べる（Wikipediaの脚注にならう） ----
 repall("  const {r}=an; const ring=$('#ring'); ring.hidden=false;", """  const {r}=an; const ring=$('#ring'); ring.hidden=false;
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
@@ -1988,7 +1988,7 @@ repall("function showResult(){\n  if(!current||current.shown) return; current.sh
 repall("step(); timer=setInterval(step,reduce?350:1000);", "step(); window.__fnStep=step; window.__fnIv=reduce?350:1000; timer=setInterval(step,window.__fnIv);")   # 脚注の札を開いている間、実況を止めるため
 repall(".log li{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}", ".log li{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}\n.log sup.fn{font-size:.72em;line-height:0;margin-left:1px}.log sup.fn a{color:var(--a);text-decoration:none;display:inline-block;padding:10px 6px;margin:-10px -6px}\n.fnov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60}\n.fnsh{position:fixed;left:0;right:0;bottom:0;z-index:61;max-width:720px;margin:0 auto;background:var(--paper);color:var(--ink);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.18);padding:12px 16px calc(20px + env(safe-area-inset-bottom));font-size:15px;line-height:1.7}\n.fnshh{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;margin-bottom:10px}\n.fnshb a{color:var(--a)}.fnshn{color:var(--muted);font-size:.8em;vertical-align:super}\n.fnl .fnb{color:var(--a);text-decoration:none;font-weight:700}\n.fnl .fnn{color:var(--ink)}.fnshb .fnn::after{content:'';display:block;height:6px}.fnshb .fnc{color:var(--muted);font-size:13px}.fnshb .fnc .fnn{color:var(--ink);font-size:15px}\n.fnl{margin-top:14px;font-size:12px;color:var(--muted)}.fnl h3{margin:0 0 4px;font-size:13px;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px}.fnl ol{margin:6px 0 0;padding-left:2.2em;line-height:1.6}.fnl li{overflow-wrap:anywhere}.fnl .fnc a{color:var(--a)}.fnl li:target{background:color-mix(in srgb,var(--hl) 35%,transparent)}")
 
-# ---- 96. 試作：最初の1戦のあと、次の遊びへつなぐ（自由対戦の結果の札だけ）
+# ---- 96. 最初の1戦のあと、次の遊びへつなぐ（自由対戦の結果の札だけ）
 #   ・「次の相手」：試合の中に出てきた記事（召喚された仲間など）を並べ、押すと「勝った記事 対 その記事」がすぐ始まる。記事名はボタンにせず、下線付きの文字にする
 repall("""    <div class="share"><output id="share">${esc(share)}</output></div>""", """    ${!TDY&&!M?'<div class="reads nextops" id="nextops" hidden><span>次の相手</span></div>':''}
     <div class="share"><output id="share">${esc(share)}</output></div>""")
@@ -2016,7 +2016,7 @@ repall("  if($('#cont')) $('#cont').onclick=async()=>{", """  // 次の相手：
 
 repall(".result .tdnote{", ".result .nextops{flex-direction:column;align-items:flex-start;gap:6px}.result .nextops small{opacity:.75;margin-left:4px;font-size:12px}\n.result .tdnote{")   # 次の相手は1行に1件（関係を添えるので）
 
-# ---- 97. 試作：遊びの目次（Wikipediaの「目次」風）。試合の結果が出てから（#ring に .result ができてから）、その下に出す
+# ---- 97. 遊びの目次（Wikipediaの「目次」風）。試合の結果が出てから（#ring に .result ができてから）、その下に出す
 #   外部リンクで試合から入った人にも、ほかの遊びがあると分かるように。押すとその遊びの場所へ移動する
 repall("""  <section id="ring" class="ring" hidden></section>
 """, """  <section id="ring" class="ring" hidden></section>
@@ -2064,7 +2064,7 @@ repall('${gloss.length?`<section class="card gloss"', '${false&&gloss.length?`<s
 # ---- 102. 今日の一戦の予想ボタン：記事名が長くても2つを同じ幅にし、カードからはみ出さないようにする（1fr は中身の最小幅より縮まないため）
 repall("#today .tdbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}", "#today .tdbtn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n#today .tdbtn .btn{min-width:0;overflow-wrap:anywhere}")
 
-# ---- 103. 試作：都道府県を応援（プレビューだけ）。ゆかりのある都道府県の記事が、ほかの県の同じ種類の記事と戦う
+# ---- 103. 都道府県を応援。ゆかりのある都道府県の記事が、ほかの県の同じ種類の記事と戦う
 #   選手の一覧は data/pref/roster.json（{都道府県: {人物|名所|自然|名物・文化: [記事名…]}}）。応援した試合数はこの端末にだけ残す（集計はまだ）
 repall('  <section id="setup" class="card"', '  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>\n  <section id="setup" class="card"')
 repall("c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':", "c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決（相手は'+esc(c.orig.q)+'）':")
@@ -2072,7 +2072,7 @@ repall("$('#fight').onclick=()=>startBattle();", r"""$('#fight').onclick=()=>sta
 /* ---------- 都道府県を応援（試作） ---------- */
 const PREFS='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
 const PCATS=['人物','名所','自然','名物・文化'];
-let PREFR=null; function prefLoad(){ return PREFR||(PREFR=fetch('data/pref/roster.json?v=7').then(r=>r.ok?r.json():{}).catch(()=>{ PREFR=null; return {}; })); }
+let PREFR=null; function prefLoad(){ if(PREFR) return PREFR; const p=fetch('data/pref/roster.json?v='+VER,VER?{}:{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>{ PREFR=null; return {}; }); if(VER) PREFR=p; return p; }   /* 版（VER）が分かる前は、保存分を確かめてから読む（使い回さない） */
 const prefGet=()=>{ try{ return JSON.parse(localStorage.getItem('hk_pref'))||{}; }catch(_){ return {}; } };
 const prefSet=o=>{ try{ localStorage.setItem('hk_pref',JSON.stringify(o)); }catch(_){} };
 function prefDraw(){ const box=$('#pref'); if(!box) return; const o=prefGet(), n=o.p&&o.c?o.c[o.p]||0:0;
@@ -2095,13 +2095,13 @@ repall("#ring[hidden]+.toc,", "#pref select{font:inherit;font-size:16px;padding:
 repall("""scrollIntoView()">百科ダンジョン</a><small>リンクの扉をくぐって潜る</small></li>""", """scrollIntoView()">百科ダンジョン</a><small>リンクの扉をくぐって潜る</small></li>
     <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>""")
 
-# ---- 104. 試作：都道府県の応援試合では、両方の記事の上にどの都道府県の記事かを出す（どちらが自分の県か分かるように）
+# ---- 104. 都道府県の応援試合では、両方の記事の上にどの都道府県の記事かを出す（どちらが自分の県か分かるように）
 repall("""    <div class="sb A"><span class="nm">${esc(F[ai][0])}</span>""", """    <div class="sb A">${current.orig&&current.orig.k==='pref'?`<span class="ptag me">${esc(current.orig.p)}を応援中</span>`:''}<span class="nm">${esc(F[ai][0])}</span>""")
 repall("""    <div class="sb B"><span class="nm">${esc(F[bi][0])}</span>""", """    <div class="sb B">${current.orig&&current.orig.k==='pref'?`<span class="ptag">${esc(current.orig.q)}</span>`:''}<span class="nm">${esc(F[bi][0])}</span>""")
 repall("+'の応援試合 ／ '+esc(c.orig.c)+'対決（相手は'+esc(c.orig.q)+'）':", "+'の応援試合 ／ '+esc(c.orig.c)+'対決':")
 repall("#pref select{", ".sb .ptag{font-size:12px;color:var(--muted);font-weight:700}\n.sb .ptag.me{align-self:flex-start;background:var(--a);color:#fff;padding:1px 7px;border-radius:3px}\n#pref select{")
 
-# ---- 105. 試作：都道府県の応援は「県対抗の勝ち抜き戦」。勝てば同じ代表が別の県と戦い、負ければ自分の県の次の代表が勝った相手に挑む（仇を討つ）
+# ---- 105. 都道府県の応援は「県対抗の勝ち抜き戦」。勝てば同じ代表が別の県と戦い、負ければ自分の県の次の代表が勝った相手に挑む（仇を討つ）
 #   応援試合の結果では、自由対戦へ移るボタン（次の挑戦者・別の組み合わせ・選び直す）と「次の相手」を出さない
 repall("async function prefGo(){", r"""async function prefBattle(o){ o=o||{}; const p=prefGet().p; if(!p) return; const btn=$('#pgo'); if(btn) btn.disabled=true;
   try{ const R=await prefLoad(); const pick=L=>L[Math.floor(Math.random()*L.length)];
@@ -2144,7 +2144,7 @@ repall(".sb .ptag{", ".result .pfl{font-weight:700;color:var(--hl)}\n.sb .ptag{"
 # ---- 107. 比べ合い（数字勝負）の各1本にも脚注を付ける。どの事実を比べたか（勝った側の記事・両者の数字）と、差の倍率を見せる
 repall("log.push({t:k+1,side:aw?0:1,d:0,hp:[hp[0],hp[1]],s:intro+' '+res+'（'+sa+'対'+sb+'）'});", "log.push({t:k+1,side:aw?0:1,d:0,hp:[hp[0],hp[1]],s:intro+' '+res+'（'+sa+'対'+sb+'）',mv:['K',RLAB[x.k],'',RLAB[x.k]+'：'+(aw?va+' 対 '+vb:vb+' 対 '+va)]});")
 
-# ---- 108. 試作：都道府県の応援を「県対抗」にする（プレビューだけ）
+# ---- 108. 都道府県の応援を「県対抗」にする
 #   ・どの遊び方の試合でも、勝った記事・負けた記事を対戦数と一緒に送る。サーバーが選手一覧から県に読み替えて、月ごとに県の勝ち・負けを数える
 #   ・応援試合は、応援した県の「応援の数」も数える
 #   ・都道府県を応援の欄に「今月の県対抗」を出す（勝率の順。試合の少ない県が1位になりすぎないよう、勝ち5・負け5を足してから割る）
@@ -2191,7 +2191,7 @@ repall("\nprefDraw();", r"""
 { const q=new URLSearchParams(location.search).get('pref'); if(q&&PREFS.includes(q)){ const x=prefGet(); x.p=q; prefSet(x); setTimeout(()=>{ const e=$('#pref'); if(e) e.scrollIntoView({block:'start'}); },300); } }
 prefDraw();""")
 
-# ---- 109. 試作：都道府県の応援の効果を測る（プレビューだけ）
+# ---- 109. 都道府県の応援の効果を測る
 #   ・?pref=県名 のURLから来た（1日に県ごと1回）、応援試合の結果を共有した、を県ごと・日ごとにサーバーで数える（応援試合の数はサーバーが集計のときに数える）
 #   ・名前や個人を表す情報は送らない。動作確認のブラウザ（nostat）は送らない
 repall("let PBD=null, PBIO=null;", r"""function prefEv(k,p){ try{ if(!API||NOSTAT||!PREFS.includes(p)) return; fetch(API+'/api/pref/ev',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k,p}),keepalive:true}).catch(()=>{}); }catch(_){} }
@@ -2200,7 +2200,7 @@ repall("  if($('#nshare')) $('#nshare').onclick=", r"""  if(current.orig&&curren
   if($('#nshare')) $('#nshare').onclick=""")
 repall("if(q&&PREFS.includes(q)){ const x=prefGet(); x.p=q; prefSet(x);", r"""if(q&&PREFS.includes(q)){ const x=prefGet(); x.p=q; prefSet(x); setTimeout(()=>{ try{ const day=new Date(Date.now()+9*3600e3).toISOString().slice(0,10), key=day+q; if(localStorage.getItem('hk-pin')!==key){ localStorage.setItem('hk-pin',key); prefEv('in',q); } }catch(_){} },0);""")
 
-# ---- 110. 試作：トップを絞る（プレビューだけ）。開いた人の多くが1戦もせずに帰るため（2026-11-21：開いた41人のうち遊んだのは3人）
+# ---- 110. トップを絞る。開いた人の多くが1戦もせずに帰るため（2026-11-21：開いた41人のうち遊んだのは3人）
 #   ・正面は「今日の一戦」「都道府県を応援」「自由対戦」の3つ。王座戦・百科ダンジョン・見つけるは「ほかの遊び方」にたたむ（押すと開く）
 #   ・見出しの下の説明文はなくす（説明に頼らない）
 #   ・今日の一戦を観たあとの次の一手は「県を応援する」（主）と「自由対戦で遊ぶ」（副）。戦績表へは補助
@@ -2238,7 +2238,7 @@ repall("  if($('#tdback')) $('#tdback').onclick=", "  if($('#topref')) $('#topre
 # ?pref=県名 で来たら応援試合を始める
 repall("setTimeout(()=>{ const e=$('#pref'); if(e) e.scrollIntoView({block:'start'}); },300); } }", "setTimeout(()=>{ prefBattle({}); },300); } }")
 
-# ---- 111. 試作：王座戦を「見える目玉」にする（プレビューだけ）
+# ---- 111. 王座戦を「見える目玉」にする
 #   ・（見出しの下の王者の帯は、正面の流れがぶれるので試してやめた：2026-11-21）
 #   ・自由対戦・県の応援で勝った記事で、そのまま王者に挑める（「勝者で王者に挑む」。挑戦の欄に記事名を入れた状態で開く）
 repall("function renderThrone(d,msg){", r"""function goThrone(t){ THOPEN=true; const th=$('#throne'); if(!th) return; th.scrollIntoView({behavior:'smooth',block:'start'}); const x=$('#thx'); if(x) x.open=true;
@@ -2279,7 +2279,7 @@ repall(".eyebrow{", ".nostat #eyebrow::after{content:'・計測なし'}\n.eyebro
 # ---- 115. 「今日の一戦の戦績表へ」を押しても戦績表が見えないことがある（なめらかなスクロールが途中で止まる）。戦績表そのものへ、すぐに移る
 repall("if($('#tdback')) $('#tdback').onclick=()=>{ const c=$('#today .tdcal'); if(c) c.open=true; $('#today').scrollIntoView({behavior:'smooth',block:'start'}); };", "if($('#tdback')) $('#tdback').onclick=()=>{ const c=$('#today .tdcal'); if(c) c.open=true; const t=c||$('#today'); t.scrollIntoView({block:'start'}); settleTo(t); };")
 
-# ---- 116. 試作：試合の演出（プレビューだけ）。技名のカットインと、打撃の手応え
+# ---- 116. 試合の演出。技名のカットインと、打撃の手応え
 #   ・技が出るたびに、技名の帯を攻撃した側から画面に走らせる（大きな一撃は帯を太く・長く）
 #   ・受けた側の札が揺れ、ダメージの数字が飛び出して消える。HPの棒は減った分が一瞬白く残ってから縮む
 #   ・大きな一撃（とどめか、相手の最大HPの45%以上）は、画面が一瞬光る
@@ -2323,7 +2323,7 @@ repall(".scoreboard.done{position:relative}", r""".scoreboard.done{position:rela
 .ring.flash::after{content:'';position:fixed;inset:0;background:#fff;pointer-events:none;z-index:50;animation:flash .25s ease-out both}
 @keyframes flash{0%{opacity:.7}100%{opacity:0}}""")
 
-# ---- 117. 試作：試合の演出（プレビューだけ）。選手入場とVS、決着の溜め
+# ---- 117. 試合の演出。選手入場とVS、決着の溜め
 #   ・始まりに、画面いっぱいの入場：青と赤の斜めの幕が左右から入り、稲妻の線が走って、巨大な「VS」が衝撃波と閃光・画面の揺れと共に落ちてくる（約1.9秒。ダンジョンと「視差効果を減らす」では出さない）
 #   ・とどめの一撃の前に一拍置いて（約0.9秒）、点数板を赤く脈打たせる
 #   ・決着したら「決着！」（番狂わせなら「番狂わせ！」、引き分けなら「引き分け」）の判を押す
@@ -2372,7 +2372,7 @@ repall(".cutin{position:absolute;", r""".ring{position:relative}
 @keyframes stampOut{to{opacity:0;transform:translateX(-50%) scale(1.1) rotate(-6deg)}}
 .cutin{position:absolute;""")
 
-# ---- 118. 試作：試合の演出（プレビューだけ）。技ごとの専用演出と、解説の吹き出し
+# ---- 118. 試合の演出。技ごとの専用演出と、解説の吹き出し
 #   ・召喚：呼ばれた記事の札が上から降ってきて「加勢」の判が付く
 #   ・連撃：受けた側に小さな打撃が続けて入る（数は実況の「N連撃」から）
 #   ・守り：攻めた側に「受け流し」の盾が光る
@@ -2407,7 +2407,7 @@ repall(".cutin{position:absolute;", r""".fxheal{position:absolute;top:-6px;font-
 .ring .log li.kai .bub{position:relative;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:8px 12px;color:var(--ink,#222);font-weight:500;box-shadow:none}.ring .log li.kai .bub::before{content:'';position:absolute;left:-7px;top:12px;border:7px solid transparent;border-right-color:var(--line);border-left:0}
 .cutin{position:absolute;""")
 
-# ---- 119. 試作：解説を「百科審判員」として擬人化する（プレビューだけ）
+# ---- 119. 解説を「百科審判員」として擬人化する
 #   ・名前に Wikipedia は使わない（公式の人物と誤解されないように。サービス名と同じ考え方）
 #   ・アイコンは手描きのSVG（白黒の審判服・笛・丸めがね）。表情は5つ（ふつう・驚き・したり顔・冷や汗・興奮）で、解説の言葉から選ぶ
 #   ・吹き出しは漫画の吹き出しのように、太い縁取りと、本体からなめらかにつながる尻尾にする
@@ -2460,7 +2460,7 @@ repall("pickMoves(bi,ai).map(m=>`<span>${esc(m[1])", "pickMoves(bi,ai).map(m=>`<
 repall("POOL[i].map(m=>`<li><span class=\"mn\">${esc(m[1])", "POOL[i].map(m=>`<li><span class=\"mn\">${esc(m[8]||m[1])")
 repall("POOL[i].slice(0,3).map(m=>m[1])", "POOL[i].slice(0,3).map(m=>m[8]||m[1])")
 
-# ---- 124. 試作：技図鑑（プレビューだけ）。試合で見た技が図鑑に載っていく
+# ---- 124. 技図鑑。試合で見た技が図鑑に載っていく
 #   ・目録は data/movedex.json（[技名, 種類, 出やすさ 0ふつう・1めずらしい・2激レア]。記事14万件の見本から作った381種類）
 #   ・見た技はこの端末に記録する（サーバーには送らない）。初めて見た技は、カットインと実況に「はじめて！」を出す
 #   ・自分の記録の下に「技図鑑を見る」と集まり具合。図鑑は種類ごとに並べ、まだ見ていない技は「？？？」（出やすさで枠の色を変える）
@@ -2509,7 +2509,7 @@ repall(".morebox{margin-top:8px}", r""".dexrow{display:flex;align-items:center;g
 .dexnewl{display:inline-block;font-size:11px;font-weight:700;color:#0a5c0a;background:#d9ffd6;border:1px solid #0a5c0a;border-radius:3px;padding:0 5px;margin-bottom:4px}
 .morebox{margin-top:8px}""")
 
-# ---- 125. 試作：称号（プレビューだけ）。遊んだ記録から称号がもらえる（30種類。この端末に記録し、サーバーには送らない）
+# ---- 125. 称号。遊んだ記録から称号がもらえる（30種類。この端末に記録し、サーバーには送らない）
 #   ・観戦数・番狂わせ・連勝・技図鑑・今日の一戦の的中・県の応援・必殺技・引き分け・深夜の観戦など
 #   ・試合が終わるたびに調べ、新しく取ったら画面の下に「称号ゲット！」を出す。開いたときに条件を満たしていたものは、黙って付ける
 #   ・自分の記録の下に「称号を見る」と取った数。一覧では、取っていない称号も名前と条件を出す（目標が見えるように）
@@ -3066,18 +3066,6 @@ rep("const T=S.slice(0,10); if(rk>=10) T.push(S[rk]);", "const T=S.slice(0,10); 
 rep("T.map(x=>{ const i=S.indexOf(x);", "T.map(x=>{ if(!x) return '<li class=\"pgap\" aria-hidden=\"true\">…</li>'; const i=S.indexOf(x);")
 rep("<span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>", "<em>${x.s>0?'+'+x.s:x.s<0?'−'+(-x.s):'±0'}</em><span>${x.w}勝${x.l}敗${x.c?'・応援'+x.c:''}</span>")
 rep(".pbd li.me b{color:var(--a)}", ".pbd li.me b{color:var(--a)}.pbd li em{font-style:normal;font-weight:700;font-size:14px;min-width:2.6em;text-align:right}.pbd li.pgap{justify-content:center;color:var(--muted);padding:0;line-height:1.2}")
-# ---- 試し（プレビューだけ。本番には写さない）：県対抗の表を仮の成績で見る（2026-11-30）
-#   プレビューの URL に ?prefdemo=none（試合なし）・early（月初めに数試合）・mid（月の半ば、18県）・full（47県すべて）を付けると、
-#   /api/pref を読まずに仮の成績で県対抗の表と共有の文の順位を作る。データベースは本番と同じなので、仮の成績は書き込まない
-#   本番に写しても動かないように、プレビューの URL（preview- で始まるホスト）のときだけ効く
-repall("p:fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)", "p:prefDemo()||fetch(API+'/api/pref').then(r=>r.ok?r.json():null).catch(()=>null)")
-rep("function prefFetch(){", """function prefDemo(){ let k=''; try{ k=location.hostname.startsWith('preview-')?(new URLSearchParams(location.search).get('prefdemo')||''):''; }catch(_){} if(!k) return null;
-  const m=jstDay().slice(0,7), R=(a)=>a.map(([p,w,l,c])=>({p,w,l,c}));
-  const D={none:[], early:R([['東京都',2,0,2],['岡山県',1,1,2],['大阪府',0,1,1],['北海道',0,1,0]]),
-    mid:R([['東京都',38,22,41],['大阪府',30,19,33],['北海道',24,13,25],['福岡県',19,12,22],['愛知県',21,17,20],['神奈川県',17,15,18],['京都府',12,7,13],['沖縄県',9,5,10],['広島県',11,10,12],['兵庫県',10,11,11],['宮城県',6,6,7],['静岡県',5,7,6],['長野県',4,4,5],['岡山県',7,10,9],['千葉県',6,9,7],['鹿児島県',3,5,4],['新潟県',2,4,3],['埼玉県',5,12,6]]),
-    full:PREFS.map((p,i)=>{ const h=hash('prefdemo/'+p), g=8+h%40, w=Math.round(g*(0.3+(h>>>8)%40/100)); return {p,w,l:g-w,c:Math.round(g*0.8)}; })};
-  return D[k]?Promise.resolve({m,rows:D[k]}):null; }
-function prefFetch(){""")
 # ---- 県の応援の共有の文：名場面の1行が長いときは、名場面を縮めて「#◯◯を応援」を必ず残す（2026-12-01）
 #   これまでは名場面が長いと、文字数に収めるため #◯◯を応援 のほうを落としていた
 rep("    return fitPost(vs+'\\n'+x.s+'\\n'+short)+'\\n'+DISC; };", """    if(PRF){ const fx=vs+'\\n\\n'+body; let s=x.s; if(xlen(fx+s)>room){ while(s.length>2&&xlen(fx+s+'…」')>room) s=s.slice(0,-1); s=s.length>2?s+'…」':''; }   /* 名場面を縮める。入らなければ名場面なし */
@@ -3353,7 +3341,7 @@ try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).so
 rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();",
     """function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
 function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref') setTimeout(prefRefresh,0);""")
-# ---- 175. 今日の県ダービー（試作・2026-12-05）
+# ---- 175. 今日の県ダービー（2026-12-05）
 #   県の応援に「工夫の余地」と「ライバル」を足す。毎日、隣どうしの2県を全員共通の組み合わせにし（組み合わせはサーバー /api/derby が決める）、
 #   遊ぶ人はどちらかの県につき、種類（人物・名所・自然・名物・文化）と代表を自分で選んで、相手の県の代表（その日は決まった1つ）と1日1回戦う
 #   勝ち負けは、ダービーの日ごとの合計（「秋田県 3 − 1 山形県」）に足す。誰が出陣したかは持たない。出陣したかどうかはこの端末にだけ覚える（hk_derby）
@@ -3572,9 +3560,150 @@ function showResult(){""")
 #   iPhone で特集の窓をスクロールしていると、窓の端まで来た勢いがうしろのページに伝わり、そのあと指がうしろのページをつかんで窓が動かなくなることがあった
 #   窓の中だけでスクロールを止める（overscroll-behavior: contain）、窓を開いている間はうしろのページのスクロールを止める（:has で、開いた窓があるとき）
 rep(".dexdlg::backdrop{background:rgba(0,0,0,.55)}", ".dexdlg::backdrop{background:rgba(0,0,0,.55)}\n.dexdlg{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}\n.dexdlg .sptree{overscroll-behavior-x:contain}\nhtml:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden}")
+# ---- 195. 𝕏などの共有リンクから来た人が、その試合にすぐ着けるように（2026-12-19）
+#   共有リンクで開くと、読み込み中は上に今日の一戦（別の試合）が出て、クリックした試合は自由対戦の下にあった。最初の試合だけ見出しのすぐ下に出す（サーバーも同じ印を付ける）
+#   その回の最初の1試合はすぐ送る・pagehide でも送る（アプリの中のブラウザを閉じたときに数え漏れないように）。Android の𝕏アプリから来た人も𝕏として数える
+rep(r"""const {r}=an; const ring=$('#ring'); ring.hidden=false;""", r"""const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */""")
+rep(r"""let SH1_DONE=false;""", r"""let SH1_DONE=false;
+let LEAD1=true;   // 共有リンクから来た最初の試合を、画面の上（見出しのすぐ下）に出すのは1回だけ""")
+rep(r"""if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; }""", r"""if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; r.classList.remove('lead'); }""")
+rep(r"""function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd();""", r"""let FL1=false;   // その回の最初の1試合は、すぐ送る（𝕏などのアプリの中のブラウザは、閉じたときに送れないことがあるため）
+function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; if(!FL1){ FL1=true; setTimeout(()=>flushPlays(false),1500); } presAdd();""")
+rep(r"""addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });""", r"""addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });
+addEventListener('pagehide',()=>flushPlays(true));   // 画面を閉じたときも（送った分は差し引くので、二重には数えない）""")
+rep(r"""/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h)?'x'""", r"""/(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h)?'x'""")
+rep(r""".ring{position:relative}""", r""".ring{position:relative}
+.wrap>header{order:-2}.wrap>#ring.lead{order:-1}   /* 共有リンクから来た試合は、見出しのすぐ下に出す（読み込み中に出す試合のはじまりも） */""")
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
+# ---- 197. 今週のダークホース・推し選手（2026-12-19 試作）
+#   今週のダークホース：あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝つと「大物食い」。週ごとに、記事ごとの倒した相手の数で並べる（サーバーの /api/dh。勝敗と閲覧数はサーバーで確かめる）
+#     見つけた人：その週にその記事で最初に大物食いを送った人の名前（王座戦と同じ名前 hk-name）。名前のほかは送らない
+#   推し選手：記事を1つ看板にして、戦績・称号・名勝負をためる。この端末だけに保存（hk-oshi）。選手は強くならない。同じ相手との勝敗は1回だけ数える
+rep(r"""<section id="ring" class="ring" hidden></section>""", r"""<section id="ring" class="ring" hidden></section>
+
+  <section id="oshi" class="card" hidden aria-live="polite"></section>""")
+rep(r"""  <details class="more"><summary><b>百科ダンジョン</b>""", r"""  <details class="more" id="dhx"><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
+  <section id="dh" class="card"><div class="fsub">読み込んでいます…</div></section>
+  </details>
+  <details class="more"><summary><b>百科ダンジョン</b>""")
+rep(r"""<small>王者に挑んで王座を奪う</small></li>""", r"""<small>王者に挑んで王座を奪う</small></li>
+    <li><a href="#dh" onclick="event.preventDefault();document.getElementById('dh').scrollIntoView()">今週のダークホース</a><small>あまり読まれていない記事の大物食い</small></li>""")
+rep("\n</style>\n</head>", r"""
+#oshi{padding:16px;display:flex;flex-direction:column;gap:10px}
+.oshi-nm{font-family:var(--f-display);font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+.oshi-rec{font-size:14px}.oshi-rec b{font-size:20px;margin:0 2px}.oshi-rec small{display:block;font-size:12px;color:var(--muted)}
+.oshi-tl{display:flex;flex-wrap:wrap;gap:6px}.oshi-tl span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.oshi-fh,.dh-fh{font-size:12px;color:var(--muted);margin-bottom:2px}
+.oshi-b,.dh-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.oshi-b>span,.dh-b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.oshi-b small{font-size:12px;color:var(--muted);margin-left:6px}
+.oshi-msg:empty{display:none}
+#dh{padding:16px;display:flex;flex-direction:column;gap:10px}
+.dh-wk{font-size:12px;color:var(--muted)}
+.dh-rk{font-family:var(--f-display);font-size:20px;min-width:1.4em;text-align:center}
+.dh-b small{margin-left:6px;font-size:12px;color:var(--muted)}
+.dh-b .dh-s{font-size:12px;color:var(--muted)}
+.dh-prev{font-size:13px;display:flex;flex-direction:column;gap:2px}
+.dh-name{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.dh-name input{max-width:16em}
+.dh-hit a{color:inherit}
+</style>
+</head>""")
+rep("  const M=current.mode;\n", "  const M=current.mode; const DHO=dhOshiAfter(current,M);   /* 大物食い（今週のダークホースに送る）と推し選手の戦績 */\n")
+rep(r"""<div class="reads"><span>記事を読む</span>${[ai,bi].map(""", r"""${dhLines(DHO)}${oshiOps(ai,bi,M)}<div class="reads"><span>記事を読む</span>${[ai,bi].map(""")
+rep("\nrenderRec();\n(async()=>{ try{", r"""
+/* ---------- 今週のダークホース・推し選手（2026-12-19 試作） ---------- */
+const DH_RATIO=10, DH_MAXPV=10000;   // 相手が10倍以上読まれていて、自分は年間1万回未満のときの勝ちを「大物食い」として数える（サーバーも同じ値）
+const pvOf=i=>{ const m=META[i]; return m&&m.pv>0?m.pv:0; };
+const gkOf=(w,l)=>{ const a=pvOf(w), b=pvOf(l); return a>0&&b>0&&a<DH_MAXPV&&b>=a*DH_RATIO?b/a:0; };
+const mdS=s=>+String(s).slice(5,7)+'/'+ +String(s).slice(8,10);
+function dhSend(w,l){ if(!API) return Promise.resolve(null); let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
+  return fetch(API+'/api/dh',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({w:F[w][1],l:F[l][1],nm}),keepalive:true}).then(r=>r.ok?r.json():null).catch(()=>null); }
+const OSHI_KEY='hk-oshi';
+function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R) return o; }catch(_){} return {cur:'',R:{}}; }
+function oshiPut(o){ try{ localStorage.setItem(OSHI_KEY,JSON.stringify(o)); }catch(_){} }
+const OSHI_T=[['w1','初勝利','はじめて勝った',x=>x.w>=1],['w10','二桁勝利','10勝した',x=>x.w>=10],['w30','歴戦の雄','30勝した',x=>x.w>=30],
+  ['r3','三連勝','3連勝した',x=>(x.br||0)>=3],['r5','負け知らず','5連勝した',x=>(x.br||0)>=5],['ko','KOアーティスト','KO勝ちを5回した',x=>(x.ko||0)>=5],
+  ['gk','大物食い','10倍以上読まれている記事に勝った',x=>(x.gk||0)>=1],['gk100','ジャイアントキリング','100倍以上読まれている記事に勝った',x=>(x.gm||0)>=100],
+  ['up','下馬評破り','番狂わせで勝った',x=>(x.up||0)>=1],['l10','不屈','10敗しても看板を下ろさなかった',x=>x.l>=10],
+  ['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];
+function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of OSHI_T) if(!x.t[id]&&f(x)){ x.t[id]=jstDay(); nw.push(nm); } return nw; }
+// 試合の結果を推しの戦績に足す。同じ相手との勝敗は1回だけ（何度戦わせても結果は同じなので、連打で戦績を稼げないように）
+function oshiNote(c,res){ const o=oshiGet(), t=o.cur, x=t&&o.R[t]; if(!x||!c||!c.an||!c.an.r) return null;
+  const me=[c.ai,c.bi].find(i=>F[i]&&F[i][1]===t); if(me===undefined) return null; const op=me===c.ai?c.bi:c.ai, ot=F[op][1], w=c.an.r.w;
+  const out={x,me,op,dup:!!x.o[ot],nw:[]}; if(out.dup) return out;
+  const k=w===null?'d':w===me?'w':'l'; x.o[ot]=k;
+  if(k==='w'){ x.w++; x.run=(x.run||0)+1; x.br=Math.max(x.br||0,x.run); if(c.an.r.kind==='KO') x.ko=(x.ko||0)+1; if(c.an.upset) x.up=(x.up||0)+1;
+    const g=gkOf(me,op); if(g){ x.gk=(x.gk||0)+1; x.gm=Math.max(x.gm||0,g); }
+    const s=pvOf(op)/Math.max(1,pvOf(me))*(c.an.upset?2:1);   /* 名勝負：相手が自分より何倍読まれているか（番狂わせは2倍に見る）の大きい勝ち、上位3つ */
+    x.b=[...(x.b||[]),{o:ot,od:F[op][0],s,u:c.an.upset?1:0,day:jstDay()}].sort((a,b)=>b.s-a.s).slice(0,3); }
+  else { x.run=0; if(k==='l') x.l++; else x.dr++; }
+  if(res&&res.result==='win'&&res.challenger&&res.challenger.title===t) x.ch=1;
+  out.nw=oshiTitles(x); oshiPut(o); return out; }
+function oshiSet(i){ const o=oshiGet(), t=F[i][1], x=o.R[t]||{d:F[i][0],since:jstDay(),o:{},w:0,l:0,dr:0,t:{},b:[]}; delete o.R[t]; o.R[t]=x; o.cur=t;
+  const ks=Object.keys(o.R); for(const k of ks.slice(0,Math.max(0,ks.length-20))) delete o.R[k];   /* 前の推しの記録は、最近の20記事まで残す（戻せば続きから） */
+  oshiPut(o); const c=current; if(c&&c.an&&(c.ai===i||c.bi===i)&&!(c.mode&&c.mode.replay)) oshiNote(c,c.mode&&c.mode.res); oshiDraw(); }
+function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
+  const tl=OSHI_T.filter(a=>x.t&&x.t[a[0]]), n=Object.keys(x.o).length; el.hidden=false;
+  el.innerHTML=`<div class="sechead"><h2>推し選手</h2><span>看板の記事に、戦績がたまっていく</span></div>
+  <div class="oshi-nm">${esc(x.d)}</div>
+  <div class="oshi-rec"><b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>
+  ${tl.length?`<div class="oshi-tl">${tl.map(a=>`<span title="${esc(a[2])}">${esc(a[1])}</span>`).join('')}</div>`:''}
+  ${x.b&&x.b.length?`<div><div class="oshi-fh">名勝負</div>${x.b.map((b,k)=>`<div class="oshi-b"><span>vs <b>${esc(b.od)}</b>${b.u?'<small>番狂わせ</small>':''}</span><button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div>`:''}
+  <div class="go"><button type="button" class="btn" id="oshipick">相手を選ぶ</button><button type="button" class="btn big" id="oshigo">推しで戦う</button></div>
+  <div class="oshi-msg fsub" aria-live="polite"></div>
+  <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(o.cur)}" target="_blank" rel="noopener">${esc(x.d)} ↗</a></div>`;
+  $('#oshigo').onclick=()=>oshiGo(false); $('#oshipick').onclick=()=>oshiGo(true);
+  el.querySelectorAll('[data-ob]').forEach(b=>b.onclick=async()=>{ const m=x.b[+b.dataset.ob]; if(m) pairGo(o.cur,m.o,el.querySelector('.oshi-msg')); }); }
+// 2つの記事を読み込んで、自由対戦の枠に入れて戦わせる（名勝負・ダークホースの観戦）
+async function pairGo(a,b,note){ const say=t=>{ if(note) note.textContent=t; }; say('読み込んでいます…');
+  let i=-1, j=-1; try{ [i,j]=await Promise.all([loadTitle(a),loadTitle(b)]); }catch(_){}
+  if(i<0||j<0||BLOCK.has(i)||BLOCK.has(j)) return say('読み込めませんでした'); if(isChamp(i)||isChamp(j)) return say('いまの王者が出る試合なので、自由対戦では観られません');
+  say(''); sel[0]=i; sel[1]=j; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); startBattle(); }
+async function oshiGo(pick){ const o=oshiGet(), x=o.R[o.cur], note=$('#oshi .oshi-msg'), say=t=>{ if(note) note.textContent=t; }; if(!x) return;
+  let me=-1; try{ me=await loadTitle(o.cur); }catch(_){} if(me<0||BLOCK.has(me)) return say('推しの記事を読み込めませんでした'); if(isChamp(me)) return say('いまの王者なので、自由対戦には出られません');
+  if(pick){ say(''); sel[0]=me; sel[1]=null; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>{ const e=$('#in1'); if(e) e.focus({preventScroll:true}); },450); return; }
+  say('相手を探しています…'); let op=-1;   /* 相手：よく読まれている記事から、まだ戦っていないものを選ぶ（大物食いの機会） */
+  for(let k=0;k<12&&op<0;k++){ const t=POPULAR[Math.floor(Math.random()*POPULAR.length)]; if(!t||t===o.cur||x.o[t]||NORAND.has(t)) continue; try{ const i=await loadTitle(t); if(i>=0&&i!==me&&!BLOCK.has(i)&&!isChamp(i)) op=i; }catch(_){} }
+  if(op<0){ try{ op=await rnd([me]); }catch(_){} } if(op<0) return say('相手を読み込めませんでした');
+  say(''); sel[0]=me; sel[1]=op; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); startBattle(); }
+// 試合が終わったとき：大物食いならダークホースに送り、推しが出ていれば戦績に足す
+function dhOshiAfter(c,M){ const D={}; if(!c||!c.an||!c.an.r||(M&&M.replay)) return D; const w=c.an.r.w;
+  if(w!==null){ const l=w===c.ai?c.bi:c.ai, g=gkOf(w,l); if(g){ D.gk=g; D.w=w; D.l=l;
+    dhSend(w,l).then(j=>{ const s=$('#dhst'); if(!s||current!==c||!j||!j.ok) return; s.innerHTML='<a href="#dh" class="dh-go">'+(j.rank?'今週のダークホース '+j.rank+'位':'今週のダークホースへ')+'</a>'; DHJ=null; }); } }
+  try{ D.oshi=oshiNote(c,M&&M.res); }catch(_){} if(D.oshi) setTimeout(oshiDraw,0); return D; }
+function dhLines(D){ let h=''; if(!D) return h;
+  if(D.gk) h+=`<div class="sub dh-hit">🐎 大物食い！ 年間${jn(pvOf(D.w))}回読まれる${esc(F[D.w][0])}が、${jn(pvOf(D.l))}回の${esc(F[D.l][0])}を倒した <span id="dhst"></span></div>`;
+  const X=D.oshi; if(X) h+=`<div class="sub">推しの${esc(F[X.me][0])}：${X.dup?'この相手との勝敗は記録ずみ':`通算${X.x.w}勝${X.x.l}敗${X.x.dr?X.x.dr+'分':''}`}${X.nw.length?'　称号「'+X.nw.map(esc).join('」「')+'」':''}</div>`;
+  return h; }
+function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur, L=[ai,bi].filter(i=>F[i][1]!==cur&&!BLOCK.has(i)); if(!L.length) return '';
+  return `<div class="reads oshiops"><span>推しにする</span>${L.map(i=>`<a href="#oshi" data-oshi="${i}">${esc(F[i][0])}</a>`).join('')}</div>`; }
+let DHJ=null;
+async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=null;
+  try{ j=await fetch(API+'/api/dh'+(fresh||!DHJ?'?t='+Date.now():'')).then(r=>r.ok?r.json():null); }catch(_){}
+  if(!j||!j.rows){ if(!el.dataset.ok) el.innerHTML='<div class="fsub">読み込めませんでした</div>'; return; } DHJ=j; el.dataset.ok=1;
+  let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
+  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small>年間${jn(r.pv)}回</small></div><div class="dh-s">倒した大物 <b>${r.n}</b>　いちばんの大物：${esc(r.bd)}（年間${jn(r.bpv)}回）</div><div class="dh-s">見つけた人：${esc(r.who)}</div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
+  const P=j.prev&&j.prev.rows||[];
+  el.innerHTML=`<div class="sechead"><h2>今週のダークホース</h2><span>あまり読まれていない記事の大物食い</span></div>
+  <div class="dh-wk">${esc(mdS(j.week))}〜${esc(mdS(j.end))}　年間の閲覧数が10倍以上ちがう相手に勝った数</div>
+  <div>${j.rows.length?j.rows.map(row).join(''):'<p class="fsub">今週はまだいません。あまり読まれていない記事で、よく読まれている記事に勝つと載ります。</p>'}</div>
+  ${P.length?`<div class="dh-prev"><div class="dh-fh">先週のダークホース</div>${P.map((r,k)=>`<div>${k+1}位 <b>${esc(r.d)}</b>　倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div>`).join('')}</div>`:''}
+  <div class="oshi-msg fsub" aria-live="polite"></div>
+  <label class="dh-name">見つけた人として載る名前<input id="dhN" maxlength="16" placeholder="名無し" value="${esc(nm)}" autocomplete="off"></label>`;
+  el.querySelectorAll('[data-dh]').forEach(b=>b.onclick=()=>{ const r=j.rows[+b.dataset.dh]; if(r) pairGo(r.t,r.bt,el.querySelector('.oshi-msg')); });
+  $('#dhN').onchange=e=>{ const v=e.target.value.trim(); try{ if(v) localStorage.setItem('hk-name',v); else localStorage.removeItem('hk-name'); }catch(_){} };
+  const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(x&&!x.dh&&j.rows.some(r=>r.t===o.cur)){ x.dh=1; oshiTitles(x); oshiPut(o); oshiDraw(); } }
+{ const d=$('#dhx'); if(d) d.addEventListener('toggle',()=>{ if(d.open) dhDraw(); }); }
+document.addEventListener('click',e=>{ const t=e.target; if(!t||!t.closest) return;
+  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r) r.innerHTML='<span>推しにしました</span><b>'+esc(F[i][0])+'</b>'; return; }
+  const g=t.closest('.dh-go'); if(g){ e.preventDefault(); const d=$('#dh'); if(d){ d.scrollIntoView({behavior:'smooth',block:'start'}); dhDraw(true); } } });
+oshiDraw();
+
+renderRec();
+(async()=>{ try{""")
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
@@ -3596,7 +3725,7 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
   const rec=pickRec(TXT[k],t); return rec?register(rec):-1; }
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
 function verdict(ai,bi){ const an=analyze(ai,bi,true); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
-function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i)}; }
+function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i), pv:(META[i]&&META[i].pv)||0}; }   // pv：1年間の閲覧数（今週のダークホースの確かめに使う。勝敗の計算には使わない）
 // 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
 function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
   for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }

@@ -1,0 +1,130 @@
+# 正本の材料（3）：1年間の閲覧数を取り出す
+#   Wikimedia の月ごとの閲覧数ダンプ（pageview complete、人が見た分）から、日本語版の記事ごとの閲覧数を取り出し、12か月分を足して正本（Releases の src-時点）に pv.tsv.zst として足す
+#   記事の番号（page_id）で足すので、途中で記事名が変わっても数え漏らさない。記事名は、いちばん新しい月のもの
+#   配布データを作るとき（配る記事データを作る）に、検索用ダンプの人気度の代わりに使う（人気度は数週間の人気を1年分に引き伸ばした値で、一時的に注目された記事が大きく出る）
+#   probe：ファイルの有無・大きさと、先頭の数行だけを見る（形を確かめる）
+name: 正本の材料（3）：1年間の閲覧数を取り出す
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 足す先の正本（例 src-2026-11-19）
+        required: true
+      end:
+        description: 数える最後の月（YYYY-MM。空なら正本の時点の前の月）
+        default: ''
+      probe:
+        description: 試し（ファイルの有無と形を見るだけ）
+        type: boolean
+        default: true
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_REPO: ${{ github.repository }}
+  UA: 'hyakka-kenten data rebuild (https://github.com/y-krn)'
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      months: ${{ steps.m.outputs.months }}
+    steps:
+      - id: m
+        env:
+          END: ${{ inputs.end }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          python3 - <<'PY' >> $GITHUB_OUTPUT
+          import os, json, datetime
+          e = os.environ['END'] or os.environ['TAG'][4:11]
+          y, m = map(int, e.split('-')[:2])
+          if not os.environ['END']: m -= 1
+          out = []
+          for k in range(12):
+              yy, mm = y, m - k
+              while mm <= 0: mm += 12; yy -= 1
+              out.append(f'{yy:04d}-{mm:02d}')
+          print('months=' + json.dumps(sorted(out)))
+          PY
+          cat $GITHUB_OUTPUT
+      - name: ファイルの有無と大きさ
+        run: |
+          for ym in $(echo '${{ steps.m.outputs.months }}' | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin)))"); do
+            y=${ym%-*}; u="https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/pageviews-${ym/-/}-user.bz2"
+            echo "$ym $(curl -sSI -A "$UA" "$u" | grep -iE '^(HTTP|content-length)' | tr -d '\r' | tr '\n' ' ')"
+          done
+      - name: 先頭の数行（形を確かめる）
+        if: ${{ inputs.probe }}
+        run: |
+          sudo apt-get install -y -qq lbzip2 >/dev/null
+          ym=$(echo '${{ steps.m.outputs.months }}' | python3 -c "import json,sys;print(json.load(sys.stdin)[-1])"); y=${ym%-*}
+          curl -sS -A "$UA" -r 0-3000000 "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/pageviews-${ym/-/}-user.bz2" | bzip2 -dc 2>/dev/null | head -8 | cut -c1-300 || true
+          curl -sSI -A "$UA" "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/" | head -3
+          curl -sS -A "$UA" "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/" | grep -o 'href="[^"]*"' | head -20
+  extract:
+    needs: list
+    if: ${{ !inputs.probe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      max-parallel: 3   # ダンプのサーバーに負担をかけないよう、同時に3つまで
+      fail-fast: false
+      matrix:
+        month: ${{ fromJSON(needs.list.outputs.months) }}
+    steps:
+      - name: 日本語版の行だけ取り出して、記事の番号ごとに足す（${{ matrix.month }}）
+        run: |
+          sudo apt-get install -y -qq lbzip2 zstd >/dev/null
+          ym=${{ matrix.month }}; y=${ym%-*}
+          # 行の形：ドメイン 記事名 記事の番号 見た手段 その月の合計 時間ごとの内訳（記事名に空白を含む変わった行は列がずれるので、6列の行だけ）
+          curl -sS --retry 5 -A "$UA" "https://dumps.wikimedia.org/other/pageview_complete/monthly/$y/$ym/pageviews-${ym/-/}-user.bz2" \
+            | lbzip2 -dc | awk 'NF==6 && $1=="ja.wikipedia" && $3!="null" { s[$3]+=$5; t[$3]=$2 } END { for (k in s) print k "\t" t[k] "\t" s[k] }' \
+            | sort -n > pv-$ym.tsv
+          wc -l pv-$ym.tsv && head -3 pv-$ym.tsv && zstd -q --rm -12 pv-$ym.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pv-${{ matrix.month }}
+          path: pv-${{ matrix.month }}.tsv.zst
+          retention-days: 3
+          compression-level: 0
+  combine:
+    needs: [list, extract]
+    if: ${{ !inputs.probe }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pv-*
+          path: /tmp/pv
+          merge-multiple: true
+      - name: 12か月分を足して、正本に足す
+        env:
+          TAG: ${{ inputs.tag }}
+          MONTHS: ${{ needs.list.outputs.months }}
+        run: |
+          ls -la /tmp/pv && cd /tmp/pv && for f in *.zst; do zstd -dq --rm $f; done
+          python3 - <<'PY'
+          import json, os, glob, hashlib
+          M = json.loads(os.environ['MONTHS']); S, T = {}, {}
+          for ym in M:   # 古い月から読む（記事名は新しい月のもので上書き）
+              n = 0
+              for l in open(f'/tmp/pv/pv-{ym}.tsv', encoding='utf-8'):
+                  pid, t, v = l.rstrip('\n').split('\t'); S[pid] = S.get(pid, 0) + int(v); T[pid] = t; n += 1
+              print(ym, '記事', n, flush=True)
+          with open('/tmp/pv.tsv', 'w', encoding='utf-8') as w:
+              w.write('# page_id\t記事名（' + M[-1] + ' のもの）\t' + M[0] + '〜' + M[-1] + ' の閲覧数（人が見た分）\n')
+              for pid in sorted(S, key=int): w.write(pid + '\t' + T[pid].replace('_', ' ') + '\t' + str(S[pid]) + '\n')
+          top = sorted(S, key=lambda p: -S[p])[:15]; print('多い記事', [(T[p], S[p]) for p in top])
+          for t in ('富士山', '日本', '前田真剣佑', '熊谷正寿', 'VIVANT'):
+              ps = [p for p in S if T[p] == t]; print(t, [S[p] for p in ps])
+          PY
+          zstd -q -19 -T0 /tmp/pv.tsv -o /tmp/pv.tsv.zst && ls -la /tmp/pv.tsv.zst
+          gh release download "$TAG" -p manifest.json -D /tmp/m
+          python3 - <<'PY'
+          import json, os, hashlib
+          m = json.load(open('/tmp/m/manifest.json')); b = open('/tmp/pv.tsv.zst', 'rb').read()
+          m.setdefault('files', {})['pv.tsv.zst'] = {'bytes': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+          M = json.loads(os.environ['MONTHS']); m['pv'] = {'from': M[0], 'to': M[-1], 'source': 'pageview_complete monthly user', 'run': os.environ['GITHUB_RUN_ID']}
+          json.dump(m, open('/tmp/m/manifest.json', 'w'), ensure_ascii=False, indent=1)
+          PY
+          gh release upload "$TAG" /tmp/pv.tsv.zst /tmp/m/manifest.json --clobber

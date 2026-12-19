@@ -5,6 +5,8 @@
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
 //   POST /api/visit             … {client, ref, mob, fresh} ページを開いたブラウザを1日1回数える（どこから来たか・スマホか・初めてか）
+//   GET  /api/dh               … 今週のダークホース（あまり読まれていない記事の大物食い）の上位と、先週の上位3
+//   POST /api/dh               … {w, l, nm} 大物食いの勝ちを1つ届ける。勝敗と閲覧数はサーバーで計算し直して確かめる
 //   POST /api/plays             … {n, k:{t,m,f,d}, client} 自由対戦などの対戦数（ブラウザでまとめて数えたもの）を足す。k は遊び方ごとの内訳
 //   GET  /og/c/番号.jpg          … 王座戦の試合ごとの共有画像
 //   GET  /api/og/pending        … 画像がまだない挑戦の一覧（管理用。GitHub Actions が使う）
@@ -187,6 +189,57 @@ async function challenge(env, req, ctx) {
   return json(env, req, { id: ins.meta.last_row_id, reignNo: c.id, result, gone, now: nowC, newChamp: !!newReign, champ: { id: c.id, title: c.title, display: c.display, defenses: after ? after.defenses : c.defenses }, challenger: { title: B.title, display: B.name }, how: v.how, kind: v.kind, name: nm.name });
 }
 
+// ---------- 今週のダークホース（2026-12-19 試作） ----------
+//   あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝ったら「大物食い」。週（日本時間の月曜始まり）ごとに、記事ごとの倒した相手の数で並べる
+//   同じ組み合わせは週に1回だけ数える（勝敗は記事のデータで決まり、何度送っても同じ）。勝敗と閲覧数は、届いたときにサーバーで計算し直して確かめる
+//   持つのは記事と、最初に届けた人が名乗った名前（王座戦と同じ扱い。非表示は /api/admin/hide の dh）だけ。IPアドレス・ブラウザの番号は持たない。2週より前の分は1時間ごとの片付けで消す
+const DH_RATIO = 10, DH_MAXPV = 10000;   // ページ側（mk_site.py 197）と同じ値
+let DHOK = false;
+async function dhTables(env) {   // 表がなければ作る（プレビュー用のデータベースにも、本番にも、そのまま使える）
+  if (DHOK) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT NOT NULL, wpv INTEGER NOT NULL, l TEXT NOT NULL, ld TEXT NOT NULL, lpv INTEGER NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (week, w, l))'),
+  ]);
+  DHOK = true;
+}
+const dhWeek = (t = Date.now()) => { const d = new Date(t + 9 * 3600e3); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+const dhPlus = (w, n) => new Date(Date.parse(w + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+async function dhRank(env, week, lim) {   // 倒した相手の多い順。同じ数なら、いちばんの大物との閲覧数の差が大きいほう、先に届いたほう
+  const r = await env.DB.prepare(`SELECT w AS t, MAX(wd) AS d, MAX(wpv) AS pv, COUNT(*) AS n, MAX(lpv) AS bpv,
+      (SELECT x.l FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bt,
+      (SELECT x.ld FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bd,
+      (SELECT x.name FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.at, x.rowid LIMIT 1) AS who
+    FROM dh_win g WHERE g.week = ? GROUP BY g.w ORDER BY n DESC, MAX(lpv) * 1.0 / MAX(MAX(wpv), 1) DESC, MIN(at) LIMIT ?`).bind(week, lim).all();
+  return r.results || [];
+}
+async function dhGet(env, req) {
+  await dhTables(env);
+  const wk = dhWeek(), pw = dhPlus(wk, -7);
+  const [rows, prev] = await Promise.all([dhRank(env, wk, 10), dhRank(env, pw, 3)]);
+  const res = json(env, req, { week: wk, end: dhPlus(wk, 6), rows, prev: { week: pw, rows: prev } });
+  res.headers.set('Cache-Control', 'public, max-age=30'); return res;
+}
+async function dhPost(env, req) {
+  let b; try { b = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+  const wt = String(b.w || '').trim().slice(0, 200), lt = String(b.l || '').trim().slice(0, 200);
+  if (!wt || !lt || wt === lt) return json(env, req, { error: 'bad' }, 400);
+  await dhTables(env);
+  const wk = dhWeek();
+  const hit = await env.DB.prepare('SELECT 1 AS x FROM dh_win WHERE week = ? AND w = ? AND l = ?').bind(wk, wt, lt).first();
+  if (!hit) {   // 初めての組み合わせだけ、記事を読んで確かめる
+    await meta(env);
+    const wi = await E.loadOne(wt), li = await E.loadOne(lt);
+    if (wi < 0 || li < 0) return json(env, req, { ok: false });
+    const W = E.info(wi), L = E.info(li);
+    if (W.title !== wt || L.title !== lt || W.blocked || L.blocked || !(W.pv > 0 && W.pv < DH_MAXPV && L.pv >= W.pv * DH_RATIO)) return json(env, req, { ok: false });
+    if (E.verdict(wi, li).w !== W.title) return json(env, req, { ok: false });
+    let nm = cleanName(b.nm); if (nm.error || !String(b.nm || '').trim()) nm = { name: '名無し' };
+    await env.DB.prepare('INSERT OR IGNORE INTO dh_win (week, w, wd, wpv, l, ld, lpv, name, at) VALUES (?,?,?,?,?,?,?,?,?)').bind(wk, W.title, W.name, W.pv, L.title, L.name, L.pv, nm.name, now()).run();
+  }
+  const top = await dhRank(env, wk, 100), k = top.findIndex(x => x.t === wt);
+  return json(env, req, { ok: true, rank: k >= 0 ? k + 1 : null, n: k >= 0 ? top[k].n : null });
+}
+
 // 1つの挑戦の記録（共有URL ?c=番号 で、その試合を再生するため）
 async function getChallenge(env, req, id) {
   const x = await env.DB.prepare('SELECT c.id, c.reign_id, c.title, c.display, c.name, c.result, c.how, c.at, r.title AS ctitle, r.display AS cdisplay FROM challenges c JOIN reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(id).first();
@@ -271,7 +324,7 @@ async function prefCount(env, req, rs, add) {
   const m = prefMonth();
   await env.DB.batch([...W].map(([p, o]) => env.DB.prepare('INSERT INTO pref_month (month, pref, w, l, c) VALUES (?,?,?,?,?) ON CONFLICT(month, pref) DO UPDATE SET w = w + excluded.w, l = l + excluded.l, c = c + excluded.c').bind(m, p, o.w, o.l, o.c)));
 }
-// ---------- 今日の県ダービー（試作・プレビュー） ----------
+// ---------- 今日の県ダービー ----------
 //   毎日、隣どうし（と海をはさんだ因縁）の2県を全員共通の組み合わせにする。遊ぶ人はどちらかの県につき、代表を選んで1日1回出陣する
 //   数えるのは日ごとの合計だけ（pref_ev に k = dw 勝ち／dl 負け／dd 引き分け。県は出陣した側）。誰が出陣したかは持たない
 const DERBY = ('北海道-青森県 青森県-岩手県 青森県-秋田県 岩手県-宮城県 岩手県-秋田県 宮城県-秋田県 宮城県-山形県 宮城県-福島県 秋田県-山形県 山形県-福島県 山形県-新潟県 '
@@ -321,7 +374,7 @@ function bump(env, ev, k, dev, src, x, n) {
     .bind(jstDay(), ev, String(k).slice(0, 80), dev, src, x || '', n);
 }
 async function bumpAll(env, list) { if (list.length) { try { await env.DB.batch(list); } catch (_) {} } }   // 表がまだないときなどは数えずに進む
-const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
 async function visit(env, req) {
   // 1日1回、ブラウザが送ってくる。ブラウザの番号は受け取っても使わない（古いページから届く分）
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -343,6 +396,32 @@ async function askImage(env, info) {
     const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',
       headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
       body: JSON.stringify({ event_type: 'og', client_payload: { ...(info || {}), sent: now() } }) });
+    return r.status;
+  } catch (e) { return String(e); }
+}
+// 今日の一戦の共有画像：その日の分（表 today_og）がまだなければ、GitHub に作らせる（1時間ごとの定期処理から。0時台に作られ、失敗しても次の時間にまた頼む）
+//   GitHub の予定実行は混むと数時間遅れるので、サーバーから呼ぶ
+async function todayAsk(env) {
+  if (!env.GH_DISPATCH_TOKEN) return null;
+  const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  try { if (await env.DB.prepare('SELECT day FROM today_og WHERE day = ?').bind(day).first()) return 'あり'; } catch (_) { return null; }
+  try {
+    const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: 'today-og', client_payload: { day, sent: now() } }) });
+    return r.status;
+  } catch (e) { return String(e); }
+}
+// 毎日の通知：決まった時刻（日本時間）に、GitHub の通知のワークフローを今すぐ動かすよう頼む（毎時7分の定期処理から）
+//   GitHub の予定実行は混むと半日近く遅れたり飛んだりするため。ワークフローの側で、その日の分を送ってあれば何もしない
+const NOTIFY_AT = { 7: 'today-notify', 12: 'trend', 21: 'throne-digest' };   // 今日の一戦（7:07）・話題の記事（12:07）・王座戦のまとめ（21:07）
+async function notifyAsk(env, t) {
+  const ev = NOTIFY_AT[new Date((t || Date.now()) + 9 * 3600000).getUTCHours()];
+  if (!ev || !env.GH_DISPATCH_TOKEN) return null;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: ev, client_payload: { sent: now() } }) });
     return r.status;
   } catch (e) { return String(e); }
 }
@@ -428,6 +507,7 @@ async function hide(env, req) {
   const b = await req.json();
   if (b.challenge) await env.DB.prepare("UPDATE challenges SET name = '（非表示）' WHERE id = ?").bind(b.challenge).run();
   if (b.reign) await env.DB.prepare("UPDATE reigns SET holder = '（非表示）' WHERE id = ?").bind(b.reign).run();
+  if (b.dh && b.dh.week && b.dh.w) await env.DB.prepare("UPDATE dh_win SET name = '（非表示）' WHERE week = ? AND w = ?").bind(String(b.dh.week), String(b.dh.w)).run();   // 今週のダークホースの「見つけた人」
   await env.DB.prepare("INSERT INTO stats (k, n) VALUES ('hall_v', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1").run();   // 王者の殿堂の使い回しを作り直させる
   return json(env, req, { ok: true });
 }
@@ -512,6 +592,10 @@ async function cardFor(env, u, pre) {
   const a = q.get('a'), b = q.get('b');
   if (a && b) {   // 特集の試合なら、特集の見出しと試合の画像（結果は書かない）
     for (const x of await spList(env, u)) { const k = x.m.findIndex(m => m.a === a && m.b === b); if (k < 0) continue; const m = x.m[k];
+      if (q.get('res') === '1') {   // 結果の投稿に貼るURL（&res=1）：結果の画像（data/sp/res/。tools/og/render_sp_res.mjs で作る）。まだなければ試合の画像
+        const p = '/data/sp/res/' + x.id + '-' + k + '.jpg'; let img = null; try { const r = await env.ASSETS.fetch(new Request(new URL(p, u))); if (r.ok) img = SITE + p; } catch (_) {}
+        return { title: `【${x.title} ${m.r} 結果】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) + '&res=1', image: img || await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合った結果。決め手は？' };
+      }
       return { title: `【${x.title} ${m.r}】${clip(m.na || a, 40)} vs ${clip(m.nb || b, 40)} ― 百科拳典`, url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b), image: await spImg(env, u, x.id, k), desc: 'Wikipediaの記事どうしが、事実だけで殴り合う。勝つのはどっち？ 予想してから観戦しよう。' }; }
   }
   if (a && b && a !== b && (pre && pre.ok || (await Promise.all([known(env, a), known(env, b)])).every(Boolean))) return { title: `${clip(a, 40)} vs ${clip(b, 40)} ― 百科拳典`, desc: pre && pre.ok && pre.lines.length ? preDesc(pre) : 'Wikipediaの記事どうしが、事実だけで殴り合う。勝ったのはどちらか。', url: SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b) };
@@ -601,7 +685,7 @@ async function page(req, env, u, ctx) {
   if (u.hostname !== 'hyakkakenten.com') { const h = new Headers(res.headers); h.set('X-Robots-Tag', 'noindex'); out = new Response(res.body, { status: res.status, headers: h }); }   // 試作版は検索に載せない（書き換えは本番と同じにして、プレビューで確かめられるようにする）
   if (!res.ok) return out;
   const rw = new HTMLRewriter();
-  if (pre && pre.ok && pre.lines.length) rw.on('section#ring', { element(e) { e.removeAttribute('hidden'); e.setAttribute('data-pre', '1'); e.setInnerContent(preHTML(pre, card && u.searchParams.has('c') ? card.desc.replace(/ 試合の一部始終はこちら。$/, '') : ''), { html: true }); } });
+  if (pre && pre.ok && pre.lines.length) rw.on('section#ring', { element(e) { e.removeAttribute('hidden'); e.setAttribute('data-pre', '1'); if (u.searchParams.has('a')) e.setAttribute('class', 'ring lead'); e.setInnerContent(preHTML(pre, card && u.searchParams.has('c') ? card.desc.replace(/ 試合の一部始終はこちら。$/, '') : ''), { html: true }); } });
   if (!card) return rw.transform(out);
   const set = v => ({ element(e) { e.setAttribute('content', v); } });
   return rw
@@ -711,10 +795,11 @@ async function cleanup(env) {
     env.DB.prepare("DELETE FROM reports WHERE status <> 'new' AND at < ?").bind(ago(24 * 365)),
     env.DB.prepare("INSERT INTO stats (k, n) VALUES ('cleanup_at', ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n").bind(Date.now()),   // 最後に動いた時刻（止まっていないかを夜のまとめ通知で見る）
   ]);
+  try { await dhTables(env); await env.DB.prepare('DELETE FROM dh_win WHERE week < ?').bind(dhPlus(dhWeek(), -14)).run(); } catch (_) {}   // 今週のダークホース：先週より前の分を消す
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(cleanup(env)); },   // 1時間ごとの片付け（wrangler.toml の triggers）
+  async scheduled(ev, env, ctx) { ctx.waitUntil(Promise.all([cleanup(env), todayAsk(env), notifyAsk(env, ev.scheduledTime)])); },   // 1時間ごとの片付けと、今日の一戦の共有画像の頼みと、毎日の通知の頼み（wrangler.toml の triggers）
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.hostname === 'www.hyakkakenten.com') return Response.redirect(SITE + u.pathname + u.search, 301);
@@ -735,6 +820,8 @@ export default {
       if (u.pathname === '/api/og/ask' && req.method === 'POST') return isAdmin(env, req) ? json(env, req, { status: await askImage(env, { id: 'test' }) }) : json(env, req, { error: 'forbidden' }, 403);
       const op = u.pathname.match(/^\/api\/og\/(\d{1,9})$/); if (op && req.method === 'PUT') return await ogPut(env, req, +op[1]);
       const tp = u.pathname.match(/^\/api\/og\/today\/(\d{4}-\d\d-\d\d)$/); if (tp && req.method === 'PUT') return await todayOgPut(env, req, tp[1]);
+      if (u.pathname === '/api/dh' && req.method === 'GET') return await dhGet(env, req);
+      if (u.pathname === '/api/dh' && req.method === 'POST') return await dhPost(env, req);
       if (u.pathname === '/api/plays' && req.method === 'POST') return await plays(env, req);
       if (u.pathname === '/api/pref/ev' && req.method === 'POST') return await prefEvApi(env, req);
       if (u.pathname === '/api/pref' && req.method === 'GET') return await prefBoardApi(env, req);
