@@ -550,60 +550,6 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
   return an; }
 
 /* ---------- 記録（この端末だけ） ---------- */
-/* ---------- 𝕏のアプリの中のブラウザから Safari へ記録を移す（試作） ---------- */
-//   移すのは遊んだ記録だけ（観戦数・図鑑・称号・今日の一戦・県の応援・ダンジョン・王座戦の挑戦・名前）。ブラウザの番号や送る前の対戦数は移さない
-const MV_KEYS=['wb-record-v1','hk-mvdex','hk-pldex','hk-ach','hk_today','hk_pref','hk_derby','hk-dg','hk-dg2','hk-mych','hk-name','hk_mine','hk-speed'];
-const mvB64=u=>{ let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
-const mvUnB64=t=>{ const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; };
-const mvZip=async(b,on)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(on?new CompressionStream('deflate-raw'):new DecompressionStream('deflate-raw'))).arrayBuffer());
-function mvSid(){ try{ let s=localStorage.getItem('hk-mvsid')||''; if(!/^[a-z0-9]{8,32}$/.test(s)){ const a=new Uint8Array(8); crypto.getRandomValues(a); s=[...a].map(x=>x.toString(16).padStart(2,'0')).join(''); localStorage.setItem('hk-mvsid',s); } return s; }catch(_){ return ''; } }
-async function mvPack(){ const d={}; for(const k of MV_KEYS){ try{ const v=localStorage.getItem(k); if(v!==null) d[k]=v; }catch(_){} }
-  const enc=async o=>{ const b=new TextEncoder().encode(JSON.stringify(o)); if(typeof CompressionStream==='function'){ try{ return 'z'+mvB64(await mvZip(b,true)); }catch(_){} } return 'j'+mvB64(b); };
-  const o={v:1,s:mvSid(),d}; let t=await enc(o);
-  if(t.length>30000&&d.hk_today){ try{ const x=JSON.parse(d.hk_today); for(const k in x) if(x[k]) delete x[k].q; d.hk_today=JSON.stringify(x); t=await enc(o); }catch(_){} }   /* 長すぎるときは、今日の一戦の名場面の候補を省く */
-  return t; }
-function mvMerge(o){ const D=o.d||{}, sid=String(o.s||'').slice(0,32), ob=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
-  const J=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(_){ return null; } }, P=k=>{ try{ return typeof D[k]==='string'?JSON.parse(D[k]):null; }catch(_){ return null; } }, W=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(_){} };
-  let IN={}; try{ IN=ob(JSON.parse(localStorage.getItem('hk-mvin')||'{}')); }catch(_){}
-  const old=ob(IN[sid]), snap={at:Date.now()};   /* この送り元から前に受け取った数。2回目からは増えた分だけ足す（同じ試合を重ねて数えない） */
-  const add=(c,i,p)=>Math.max(0,(+c||0)+Math.max(0,(+i||0)-(+p||0)));
-  let moved=0;
-  { const r=ob(P('wb-record-v1')), c=ob(J('wb-record-v1')), p=ob(old.r); if(Object.keys(r).length){ moved=Math.max(0,(+r.battles||0)-(+p.battles||0));
-      W('wb-record-v1',{battles:0,upsets:0,best:0,...c,battles:add(c.battles,r.battles,p.battles),upsets:add(c.upsets,r.upsets,p.upsets),best:Math.max(+c.best||0,+r.best||0)}); snap.r={battles:+r.battles||0,upsets:+r.upsets||0}; } }
-  { const m=ob(P('hk-mvdex')), c=ob(J('hk-mvdex')), p=ob(old.m); if(Object.keys(m).length){ for(const k in m) c[k]=k in c?add(c[k],m[k],p[k]):(+m[k]||1); W('hk-mvdex',c); snap.m=m; } }
-  { const m=ob(P('hk-pldex')), c=ob(J('hk-pldex')), p=ob(old.p), s={}; if(Object.keys(m).length){ for(const k in m){ const x=ob(m[k]); s[k]=+x.n||0; c[k]=c[k]?{...c[k],n:add(c[k].n,x.n,p[k])}:{...x,n:+x.n||1}; } W('hk-pldex',c); snap.p=s; } }
-  { const m=ob(P('hk-ach')), c=ob(J('hk-ach')); if(Object.keys(m).length){ const g={...ob(c.got)}; for(const [k,v] of Object.entries(ob(m.got))) if(!g[k]||String(v)<String(g[k])) g[k]=v; W('hk-ach',{...c,got:g,fl:{...ob(m.fl),...ob(c.fl)}}); } }
-  { const m=ob(P('hk_today')), c=ob(J('hk_today')); if(Object.keys(m).length){ for(const [k,x] of Object.entries(m)){ const y=c[k]; if(!y||(!y.done&&x&&x.done)) c[k]=x; }   /* 同じ日はどちらかで見ていれば見た扱い（両方で見ていたら Safari の予想を残す） */
-      const ks=Object.keys(c).sort(); while(ks.length>60) delete c[ks.shift()]; W('hk_today',c); } }
-  { const m=ob(P('hk_pref')), c=ob(J('hk_pref')), p=ob(old.c); if(Object.keys(m).length){ const cc=ob(c.c), mc=ob(m.c); for(const k in mc) cc[k]=add(cc[k],mc[k],p[k]); W('hk_pref',{...c,p:c.p||m.p,c:cc}); snap.c=mc; } }
-  { const m=ob(P('hk_derby')), c=ob(J('hk_derby')); if(m.day&&(!c.day||String(m.day)>String(c.day))) W('hk_derby',m); }
-  for(const [k,f] of [['hk-dg','done'],['hk-dg2','end']]){ const m=ob(P(k)), c=ob(J(k)); if(m.day&&(!c.day||String(m.day)>String(c.day)||(m.day===c.day&&!c[f]&&m[f]))) W(k,m); }   /* ダンジョンは1日1回：新しい日のほう、同じ日なら終わっているほう */
-  { const m=P('hk-mych'), c=J('hk-mych'); if(Array.isArray(m)){ const L=[...(Array.isArray(c)?c:[])]; for(const x of m) if(x&&x.id&&!L.some(y=>y&&y.id===x.id)) L.push(x); L.sort((a,b)=>(+b.at||0)-(+a.at||0)); W('hk-mych',L.slice(0,30)); } }
-  for(const k of ['hk-name','hk_mine','hk-speed']) try{ if(typeof D[k]==='string'&&localStorage.getItem(k)===null) localStorage.setItem(k,D[k]); }catch(_){}
-  IN[sid]=snap; const ks=Object.keys(IN).sort((a,b)=>(+ob(IN[b]).at||0)-(+ob(IN[a]).at||0)); for(const k of ks.slice(5)) delete IN[k]; W('hk-mvin',IN);
-  return moved; }
-/* 受け取る側：#hkmv= で開いたら、記録を合流して読み込み直す */
-(async()=>{ const h=location.hash; if(!h.startsWith('#hkmv=')) return; const t=h.slice(6);
-  try{ history.replaceState(null,'',location.pathname+location.search); }catch(_){}
-  let o=null; try{ const u=mvUnB64(t.slice(1)); o=JSON.parse(new TextDecoder().decode(t[0]==='z'?await mvZip(u,false):u)); }catch(_){ return; }
-  if(!o||o.v!==1||!o.d) return; if(o.s&&o.s===mvSid()) return;   /* 自分で作ったリンク（𝕏の中で開き直したなど）は足さない */
-  const n=mvMerge(o); try{ sessionStorage.setItem('hk-mvok',String(n)); }catch(_){} location.reload(); })();
-try{ const n=sessionStorage.getItem('hk-mvok'); if(n!==null){ sessionStorage.removeItem('hk-mvok'); setTimeout(()=>{ const t=document.createElement('div'); t.className='achtoast'; t.innerHTML='<small>記録を合流しました</small><b>'+(+n>0?'𝕏で観戦した '+(+n)+'試合':'𝕏の記録')+'</b>'; document.body.append(t); setTimeout(()=>t.remove(),4200); },600); } }catch(_){}
-/* 送る側：iPhone の𝕏アプリの中のブラウザなら、見出しの下に「Safariで続ける」を出す（?mvtest=1 で、ほかのブラウザでも出して試せる） */
-(()=>{ const ua=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  let ref=''; try{ ref=document.referrer?new URL(document.referrer).hostname.toLowerCase():''; }catch(_){}
-  const test=/[?&]mvtest=1(&|$)/.test(location.search); let inX=false;
-  try{ inX=sessionStorage.getItem('hk-inx')==='1'||(ios&&!navigator.standalone&&(/Twitter/i.test(ua)||(!/Safari\//.test(ua)&&/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(ref)))); if(inX) sessionStorage.setItem('hk-inx','1'); }catch(_){}
-  if(!inX&&!test) return; const hd=document.querySelector('.wrap>header'); if(!hd) return;
-  const bar=document.createElement('div'); bar.className='mvbar'; hd.after(bar); let url='', tick=null;
-  const make=async()=>{ const t=await mvPack(); url=HK_SITE+'/#hkmv='+t; try{ history.replaceState(null,'',location.pathname+'#hkmv='+t); }catch(_){} return url; };   /* 𝕏のメニューの「Safariで開く」でも記録ごと移れるよう、今のURLにも入れておく */
-  const copy=t=>{ try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(()=>true,()=>false); }catch(_){} try{ const a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.cssText='position:fixed;top:0;left:0;opacity:0'; document.body.append(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return Promise.resolve(ok); }catch(_){ return Promise.resolve(false); } };
-  const draw=()=>{ bar.innerHTML='<span>𝕏の中では記録が消えることがあります</span><button type="button" class="btn small" id="mvgo">Safariで続ける</button>';
-    bar.querySelector('#mvgo').onclick=async()=>{ const u=await make(); if(!tick) tick=setInterval(make,15000);   /* 押したあとに遊んだ分も、URLに入れ直す */
-      bar.innerHTML='<span>開かないときは、メニューの「Safariで開く」から</span><button type="button" class="btn small" id="mvcp">リンクをコピー</button>';
-      bar.querySelector('#mvcp').onclick=()=>copy(url).then(ok=>{ const b=bar.querySelector('#mvcp'), s=bar.querySelector('span'); if(ok){ if(s) s.textContent='Safariに貼り付けて開くと移れます'; if(b) b.textContent='コピーしました'; } else if(s) s.textContent='コピーできませんでした。メニューの「Safariで開く」から'; });
-      try{ location.href='x-safari-'+u; }catch(_){} }; };
-  draw(); })();
 try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).some(x=>x&&x.done)) document.getElementById('today')?.classList.add('tdl2'); }catch(_){}
 setTimeout(()=>{ try{ const e=document.getElementById('eyebrow'); if(!e) return; const show=()=>document.documentElement.classList.toggle('nostat',localStorage.getItem('hk-nostat')==='1'); show();
   let n=0, t=0; e.addEventListener('click',()=>{ const now=Date.now(); n=now-t<800?n+1:1; t=now; if(n>=5){ n=0; if(localStorage.getItem('hk-nostat')==='1') localStorage.removeItem('hk-nostat'); else localStorage.setItem('hk-nostat','1'); show(); } }); }catch(_){} },0);
@@ -952,7 +898,7 @@ function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
   if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
-  const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */
+  const {r}=an; const ring=$('#ring'); ring.hidden=false;
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
   const fnNum=x=>{ const m=String(x).match(/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(億|万)?/); if(!m) return NaN; let v=parseFloat(m[1].replace(/,/g,'')); if(m[2]==='億') v*=1e8; else if(m[2]==='万') v*=1e4; return v; };
@@ -1593,8 +1539,7 @@ function presAdd(){ try{ const c=current; if(!c||!c.an||!c.an.r) return; const w
   if(w===null){ if(p) presSet([...presGet(),['','',p]]); return; }
   presSet([...presGet(),[F[w][1],F[w===c.ai?c.bi:c.ai][1],p]]); }catch(_){} }
 function prefRefresh(){ if(!API) return; flushPlays(false); const go=()=>{ derbyFetch(true); PBD={t:Date.now(),p:fetch(API+'/api/pref?t='+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null)}; PBD.p.then(j=>{ if(j) PBDJ=j; }); prefDraw(); }; setTimeout(go,1500); setTimeout(go,6000); }   /* 送った結果の書き込みが遅れたときのため、少しあとにもう一度 */
-let FL1=false;   // その回の最初の1試合は、すぐ送る（𝕏などのアプリの中のブラウザは、閉じたときに送れないことがあるため）
-function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; if(!FL1){ FL1=true; setTimeout(()=>flushPlays(false),1500); } presAdd(); if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); } setPend(pend()+1); { const c=current||{}, k=c.today?'t':c.orig&&c.orig.k==='mine'?'m':c.orig&&c.orig.k==='fam'?'f':''; if(k){ const o=pendK(); o[k]=(o[k]||0)+1; setPendK(o); } } if(ALL){ ALL.plays++; renderRec(); } }
+function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return; presAdd(); if(current&&current.orig&&current.orig.k==='pref'){ if(current.orig.derby) derbyDone(current); setTimeout(prefRefresh,0); } setPend(pend()+1); { const c=current||{}, k=c.today?'t':c.orig&&c.orig.k==='mine'?'m':c.orig&&c.orig.k==='fam'?'f':''; if(k){ const o=pendK(); o[k]=(o[k]||0)+1; setPendK(o); } } if(ALL){ ALL.plays++; renderRec(); } }
 function setAll(d){ if(d&&d.count){ ALL={plays:d.count.plays+pend(),throne:d.count.throne}; renderRec(); } }
 function flushPlays(beacon){ const n=Math.min(30,pend()); if(!n||!API||NOSTAT) return; const o=pendK(), k={}; let left=n; for(const x of ['t','m','f','d']){ const v=Math.min(left,Math.max(0,o[x]|0)); if(v){ k[x]=v; left-=v; } }
   const pr=presGet().slice(0,n), today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
@@ -1607,12 +1552,11 @@ function flushPlays(beacon){ const n=Math.min(30,pend()); if(!n||!API||NOSTAT) r
   if(ok){ try{ localStorage.setItem('hk-dayn',JSON.stringify({d:today,n:dn.n+n})); }catch(_){} presSet(presGet().slice(pr.length)); setPend(pend()-n); const o2=pendK(); for(const x in k) o2[x]=Math.max(0,(o2[x]|0)-k[x]); setPendK(o2); } }
 setInterval(()=>flushPlays(false),120000);
 addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') flushPlays(true); });
-addEventListener('pagehide',()=>flushPlays(true));   // 画面を閉じたときも（送った分は差し引くので、二重には数えない）
 addEventListener('pagehide',()=>flushPlays(true));
 // ブラウザごとの番号（個人を表すものではない乱数。挑戦回数の上限を、同じ回線の他人と分けて数えるためだけに使う）
 /* 来た元の種類（このタブで最初に開いたときの来た元。対戦数を送るときに使う。タブを閉じると消える） */
 try{ if(!sessionStorage.getItem('hk-src')){ let h=''; try{ h=document.referrer?new URL(document.referrer).hostname.toLowerCase():''; }catch(_){} if(h===location.hostname) h='';
-  sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':/freegame-mugen\.jp$/.test(h)?'mugen':/(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h)?'x':/(google|bing|yahoo|duckduckgo)\./.test(h)?'search':'other'); } }catch(_){}
+  sessionStorage.setItem('hk-src',window.HK_ORIGIN||/(^|\.)plicy\.net$/.test(h)?'plicy':/(^|\.)waiwai\.town$/.test(h)?'waiwai':!h?'direct':/freegame-mugen\.jp$/.test(h)?'mugen':/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(h)?'x':/(google|bing|yahoo|duckduckgo)\./.test(h)?'search':'other'); } }catch(_){}
 // 名場面：実況の行に点を付けて、いちばん点の高い1行（同じ点なら早い行）。t は共有にそのまま使う形、s は縮めた形
 //   その試合でしか出ない中身（第三の記事の名前・数字）がある行を優先し、決まり文句の審判員の一言は、ほかにないときだけ使う
 function scenes(r,ai,bi){ const L=[], nm=[F[ai][0],F[bi][0]], third=[...new Set(((r&&r.summoned)||[]).map(t=>String(t[0]||'').replace(/\s*\(.*\)$/,'')).filter(x=>x&&!nm.includes(x)))];
@@ -1625,8 +1569,7 @@ function scenes(r,ai,bi){ const L=[], nm=[F[ai][0],F[bi][0]], third=[...new Set(
     const n=[...sh].length; if(n>60) sc-=5; else if(n>50) sc-=1; if(n<14) sc-=3;
     L.push({t,s:sh,sc,k}); });
   return L.filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.k-b.k).slice(0,1); }
-let SH1_DONE=false;
-let LEAD1=true;   // 共有リンクから来た最初の試合を、画面の上（見出しのすぐ下）に出すのは1回だけ   // 共有リンクから来た最初の試合の入口は1回だけ
+let SH1_DONE=false;   // 共有リンクから来た最初の試合の入口は1回だけ
 const LAND=(()=>{ try{ const q=new URLSearchParams(location.search); return q.has('pref')?'pref':q.has('today')?'today':q.has('c')?'c':q.has('hall')?'hall':(q.has('a')&&q.has('b'))?'battle':[...q.keys()].filter(k=>!['nostat','v'].includes(k)).length?'other':'top'; }catch(_){ return 'other'; } })();   // 入ってきたときのURLで決める（あとで書き換わる前）
 function sendVisit(){ if(!API||NOSTAT) return; try{ const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10); if(localStorage.getItem('hk-vday')===day) return;
     const fresh=!localStorage.getItem('hk-cid'); let ref=''; try{ const h=document.referrer?new URL(document.referrer).hostname:''; if(h&&h!==location.hostname) ref=h.toLowerCase(); }catch(_){} if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();
@@ -1999,7 +1942,7 @@ renderRec();
   const [m,ex]=await Promise.all([fetch(HKD+'data/meta.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()), fetch(HKD+'data/exclude.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
   N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; POPULAR=m.popular||[]; EXCL=new Set(ex); setCount(); famToday(); mineInit(); todayInit(); dgInit();
   const nrP=Promise.all([norandGet(),holdsGet()]).then(([a,h])=>{ NORAND=new Set([...a,...h]); }).catch(()=>{});
-  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; r.classList.remove('lead'); } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
+  const shared=await openShared(); { const r=$('#ring'); if(r&&r.dataset.pre&&!current){ r.hidden=true; r.innerHTML=''; } } if(shared) return;   // サーバーが書き込んだ試合のはじまりは、再生できなかったときは消す
   const [x,y]=await Promise.all([rnd([],1),rnd([],1)]); await nrP;   // 2記事を同時に読む。ランダムに出さない記事に当たっていたら引き直す
   sel[0]=NORAND.has(F[x][1])?await rnd([y],1):x; sel[1]=(y===sel[0]||NORAND.has(F[y][1]))?await rnd([sel[0]],1):y;
 }catch(e){ $('#pickA').innerHTML='<div class="empty">記事データを読み込めませんでした。ページを再読み込みしてください。</div>'; return; }
