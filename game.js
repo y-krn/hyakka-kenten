@@ -602,7 +602,7 @@ try{ const n=sessionStorage.getItem('hk-mvok'); if(n!==null){ sessionStorage.rem
     bar.querySelector('#mvgo').onclick=async()=>{ const u=await make(); if(!tick) tick=setInterval(make,15000);   /* 押したあとに遊んだ分も、URLに入れ直す */
       bar.innerHTML='<span>開かないときは、メニューの「Safariで開く」から</span><button type="button" class="btn small" id="mvcp">リンクをコピー</button>';
       bar.querySelector('#mvcp').onclick=()=>copy(url).then(ok=>{ const b=bar.querySelector('#mvcp'), s=bar.querySelector('span'); if(ok){ if(s) s.textContent='Safariに貼り付けて開くと移れます'; if(b) b.textContent='コピーしました'; } else if(s) s.textContent='コピーできませんでした。メニューの「Safariで開く」から'; });
-      try{ location.href='x-safari-'+u; }catch(_){} }; };
+      try{ const f=document.createElement('iframe'); f.style.display='none'; f.src='x-safari-'+u; document.body.append(f); setTimeout(()=>f.remove(),2000); }catch(_){} }; };   /* ページ自体は移さない（ページのアドレスに x-safari- が残ると、𝕏のメニューの「Safariで開く」が効かなくなるため） */
   draw(); })();
 try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).some(x=>x&&x.done)) document.getElementById('today')?.classList.add('tdl2'); }catch(_){}
 setTimeout(()=>{ try{ const e=document.getElementById('eyebrow'); if(!e) return; const show=()=>document.documentElement.classList.toggle('nostat',localStorage.getItem('hk-nostat')==='1'); show();
