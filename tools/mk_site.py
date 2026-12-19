@@ -3595,7 +3595,7 @@ rep("\n</style>\n</head>", r"""
 .og-t{font-size:16px;font-weight:700;margin:6px 0 4px}.og-t small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 .og-bar{position:relative;height:16px;border-radius:8px;background:var(--line);overflow:hidden}.og-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--hl)}
 .og-bar span{position:relative;display:block;text-align:center;font-size:11px;line-height:16px;font-weight:700}
-.oshi-acts{display:flex;flex-direction:column;gap:8px}.oshi-acts>.btn.big{width:100%}.oshi-acts .go>.btn{flex:1 1 0}
+.oshi-acts{display:flex;flex-direction:column;gap:8px}.oshi-acts>.btn.big{width:100%;box-sizing:border-box}.oshi-acts .go>.btn{flex:1 1 0}
 .oshi-all>summary{cursor:pointer;font-size:13px;padding:4px 0}.oshi-all ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
 .oshi-all li{font-size:13px;opacity:.45}.oshi-all li.got{opacity:1}.oshi-all li b{margin-right:8px}.oshi-all li small{color:var(--muted)}
 #dh{padding:16px;display:flex;flex-direction:column;gap:10px}
