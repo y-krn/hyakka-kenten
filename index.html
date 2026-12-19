@@ -148,6 +148,8 @@ footer .record{border-bottom:1px solid var(--line);padding-bottom:10px;margin-bo
 .scoreboard{overflow:visible}.scoreboard .sb{position:relative}
 .fxbar{position:relative}.fxbar>i{position:relative;z-index:1}.fxbar .hptr{position:absolute;top:0;bottom:0;background:#fff;opacity:.85;transition:width .5s ease-out;z-index:0}.sb.A .hptr{left:0}.sb.B .hptr{right:0}
 .ring{position:relative}
+.wrap>header{order:-2}.wrap>#ring.lead{order:-1}
+.mvbar{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:-10px}   /* 𝕏の中から Safari へ記録を移す（補助の1行） */   /* 共有リンクから来た試合は、見出しのすぐ下に出す（読み込み中に出す試合のはじまりも） */
 .intro{position:fixed;inset:0;z-index:60;overflow:hidden;cursor:pointer;touch-action:none;background:#05081a;animation:inOut 1.9s ease both}
 .inwrap{position:absolute;inset:0;animation:inShake .4s .62s ease-out both}
 .inbg{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.09) 0 3deg,transparent 3deg 11deg);animation:inSpin 5s linear infinite}
@@ -646,7 +648,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=de97a6c0b0"></script>
+<script src="game.js?v=8920f1c8b2"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
