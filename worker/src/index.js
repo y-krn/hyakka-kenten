@@ -18,6 +18,7 @@
 //   GET  / （?c=番号 / ?a=記事&b=記事 / ?today=1&d=日付） … ゲームの画面。共有カード（OGP）の文字をその試合用に書き換え、本文には試合のはじまり（実況の最初の数行）を書き込んで返す
 //   それ以外（data/ や画像）は静的ファイルとしてそのまま配る（Workerを通らないので無料枠を使わない）
 import * as E from './engine.mjs';
+import { morningHour } from './holiday.mjs';
 
 const SEED = '東京タワー';                 // 王者がいないときの初代
 const MAX_NAME = 16;
@@ -361,9 +362,10 @@ async function todayAsk(env) {
 }
 // 毎日の通知：決まった時刻（日本時間）に、GitHub の通知のワークフローを今すぐ動かすよう頼む（毎時7分の定期処理から）
 //   GitHub の予定実行は混むと半日近く遅れたり飛んだりするため。ワークフローの側で、その日の分を送ってあれば何もしない
-const NOTIFY_AT = { 7: 'today-notify', 12: 'trend', 21: 'throne-digest' };   // 今日の一戦（7:07）・話題の記事（12:07）・王座戦のまとめ（21:07）
+const NOTIFY_AT = { 12: 'trend', 21: 'throne-digest' };   // 話題の記事（12:07）・王座戦のまとめ（21:07）。今日の一戦は下の morningHour の時刻
 async function notifyAsk(env, t) {
-  const ev = NOTIFY_AT[new Date((t || Date.now()) + 9 * 3600000).getUTCHours()];
+  const h = new Date((t || Date.now()) + 9 * 3600000).getUTCHours();
+  const ev = h === morningHour(t || Date.now()) ? 'today-notify' : NOTIFY_AT[h];   // 今日の一戦は平日 7:07、土日祝 9:07
   if (!ev || !env.GH_DISPATCH_TOKEN) return null;
   try {
     const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',

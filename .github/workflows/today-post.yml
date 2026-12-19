@@ -1,10 +1,10 @@
 # 今日の一戦の投稿の通知（半自動・無料）
-#  - 毎朝 7時43分ごろ（日本時間）。今日の一戦の投稿文を作り、ntfy でスマホに送る。タップするとXの投稿画面が開く（投稿は本人が押す）
+#  - 毎朝（平日 7時台、土日祝 9時台、日本時間）。今日の一戦の投稿文を作り、ntfy でスマホに送る。タップするとXの投稿画面が開く（投稿は本人が押す）
 #  - 共有画像（今日の一戦の共有画像のワークフロー、0時5分と3時5分）ができたあとに動く
 #  必要な設定: Secrets の NTFY_TOPIC
 name: 今日の一戦の投稿の通知
 on:
-  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 7:07ごろに頼む。GitHub の予定実行は混むと半日近く遅れるため
+  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 7:07ごろ（土日祝は 9:07ごろ）に頼む。GitHub の予定実行は混むと半日近く遅れるため
     types: [today-notify]
   schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
     - cron: '43 22 * * *'   # 22:43（UTC）＝ 日本時間 7:43
@@ -23,13 +23,19 @@ jobs:
     outputs:
       skip: ${{ steps.c.outputs.skip }}
     steps:
+      - if: github.event_name == 'schedule'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: worker/src/holiday.mjs
+          sparse-checkout-cone-mode: false
       - id: c
         if: github.event_name != 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           h=$(TZ=Asia/Tokyo date +%-H)
-          if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt 7 ]; then echo "前の日の遅れた予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
+          # 本来の時刻より前の予定実行は止める（平日 7時、土日祝 9時。休日は取りこぼし用の 7時台の予定実行で先に送らないように）
+          if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt "$(node worker/src/holiday.mjs)" ]; then echo "本来の時刻より前の予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
           since=$(date -u -d "$(TZ=Asia/Tokyo date +%F) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
           n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow today-post.yml --created ">=$since" -L 50 --json databaseId,status,conclusion \
             -q '[.[] | select(.databaseId != ${{ github.run_id }}) | select(.conclusion == "success" or (.status != "completed" and .databaseId < ${{ github.run_id }}))] | length')
