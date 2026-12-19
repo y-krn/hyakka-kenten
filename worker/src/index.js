@@ -5,6 +5,8 @@
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
 //   POST /api/visit             … {client, ref, mob, fresh} ページを開いたブラウザを1日1回数える（どこから来たか・スマホか・初めてか）
+//   GET  /api/dh               … 今週のダークホース（あまり読まれていない記事の大物食い）の上位と、先週の上位3
+//   POST /api/dh               … {w, l, nm} 大物食いの勝ちを1つ届ける。勝敗と閲覧数はサーバーで計算し直して確かめる
 //   POST /api/plays             … {n, k:{t,m,f,d}, client} 自由対戦などの対戦数（ブラウザでまとめて数えたもの）を足す。k は遊び方ごとの内訳
 //   GET  /og/c/番号.jpg          … 王座戦の試合ごとの共有画像
 //   GET  /api/og/pending        … 画像がまだない挑戦の一覧（管理用。GitHub Actions が使う）
@@ -185,6 +187,57 @@ async function challenge(env, req, ctx) {
   let nowC = null;   // ひと足遅れ・王者がもう倒されていたとき：いまの王者を知らせる（そのまま挑み直せるように）
   if (result === 'late' || gone) { const n = await current(env); nowC = { id: n.id, title: n.title, display: n.display, holder: n.holder }; }
   return json(env, req, { id: ins.meta.last_row_id, reignNo: c.id, result, gone, now: nowC, newChamp: !!newReign, champ: { id: c.id, title: c.title, display: c.display, defenses: after ? after.defenses : c.defenses }, challenger: { title: B.title, display: B.name }, how: v.how, kind: v.kind, name: nm.name });
+}
+
+// ---------- 今週のダークホース（2026-12-19 試作） ----------
+//   あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝ったら「大物食い」。週（日本時間の月曜始まり）ごとに、記事ごとの倒した相手の数で並べる
+//   同じ組み合わせは週に1回だけ数える（勝敗は記事のデータで決まり、何度送っても同じ）。勝敗と閲覧数は、届いたときにサーバーで計算し直して確かめる
+//   持つのは記事と、最初に届けた人が名乗った名前（王座戦と同じ扱い。非表示は /api/admin/hide の dh）だけ。IPアドレス・ブラウザの番号は持たない。2週より前の分は1時間ごとの片付けで消す
+const DH_RATIO = 10, DH_MAXPV = 10000;   // ページ側（mk_site.py 197）と同じ値
+let DHOK = false;
+async function dhTables(env) {   // 表がなければ作る（プレビュー用のデータベースにも、本番にも、そのまま使える）
+  if (DHOK) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT NOT NULL, wpv INTEGER NOT NULL, l TEXT NOT NULL, ld TEXT NOT NULL, lpv INTEGER NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (week, w, l))'),
+  ]);
+  DHOK = true;
+}
+const dhWeek = (t = Date.now()) => { const d = new Date(t + 9 * 3600e3); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+const dhPlus = (w, n) => new Date(Date.parse(w + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+async function dhRank(env, week, lim) {   // 倒した相手の多い順。同じ数なら、いちばんの大物との閲覧数の差が大きいほう、先に届いたほう
+  const r = await env.DB.prepare(`SELECT w AS t, MAX(wd) AS d, MAX(wpv) AS pv, COUNT(*) AS n, MAX(lpv) AS bpv,
+      (SELECT x.l FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bt,
+      (SELECT x.ld FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bd,
+      (SELECT x.name FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.at, x.rowid LIMIT 1) AS who
+    FROM dh_win g WHERE g.week = ? GROUP BY g.w ORDER BY n DESC, MAX(lpv) * 1.0 / MAX(MAX(wpv), 1) DESC, MIN(at) LIMIT ?`).bind(week, lim).all();
+  return r.results || [];
+}
+async function dhGet(env, req) {
+  await dhTables(env);
+  const wk = dhWeek(), pw = dhPlus(wk, -7);
+  const [rows, prev] = await Promise.all([dhRank(env, wk, 10), dhRank(env, pw, 3)]);
+  const res = json(env, req, { week: wk, end: dhPlus(wk, 6), rows, prev: { week: pw, rows: prev } });
+  res.headers.set('Cache-Control', 'public, max-age=30'); return res;
+}
+async function dhPost(env, req) {
+  let b; try { b = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+  const wt = String(b.w || '').trim().slice(0, 200), lt = String(b.l || '').trim().slice(0, 200);
+  if (!wt || !lt || wt === lt) return json(env, req, { error: 'bad' }, 400);
+  await dhTables(env);
+  const wk = dhWeek();
+  const hit = await env.DB.prepare('SELECT 1 AS x FROM dh_win WHERE week = ? AND w = ? AND l = ?').bind(wk, wt, lt).first();
+  if (!hit) {   // 初めての組み合わせだけ、記事を読んで確かめる
+    await meta(env);
+    const wi = await E.loadOne(wt), li = await E.loadOne(lt);
+    if (wi < 0 || li < 0) return json(env, req, { ok: false });
+    const W = E.info(wi), L = E.info(li);
+    if (W.title !== wt || L.title !== lt || W.blocked || L.blocked || !(W.pv > 0 && W.pv < DH_MAXPV && L.pv >= W.pv * DH_RATIO)) return json(env, req, { ok: false });
+    if (E.verdict(wi, li).w !== W.title) return json(env, req, { ok: false });
+    let nm = cleanName(b.nm); if (nm.error || !String(b.nm || '').trim()) nm = { name: '名無し' };
+    await env.DB.prepare('INSERT OR IGNORE INTO dh_win (week, w, wd, wpv, l, ld, lpv, name, at) VALUES (?,?,?,?,?,?,?,?,?)').bind(wk, W.title, W.name, W.pv, L.title, L.name, L.pv, nm.name, now()).run();
+  }
+  const top = await dhRank(env, wk, 100), k = top.findIndex(x => x.t === wt);
+  return json(env, req, { ok: true, rank: k >= 0 ? k + 1 : null, n: k >= 0 ? top[k].n : null });
 }
 
 // 1つの挑戦の記録（共有URL ?c=番号 で、その試合を再生するため）
@@ -454,6 +507,7 @@ async function hide(env, req) {
   const b = await req.json();
   if (b.challenge) await env.DB.prepare("UPDATE challenges SET name = '（非表示）' WHERE id = ?").bind(b.challenge).run();
   if (b.reign) await env.DB.prepare("UPDATE reigns SET holder = '（非表示）' WHERE id = ?").bind(b.reign).run();
+  if (b.dh && b.dh.week && b.dh.w) await env.DB.prepare("UPDATE dh_win SET name = '（非表示）' WHERE week = ? AND w = ?").bind(String(b.dh.week), String(b.dh.w)).run();   // 今週のダークホースの「見つけた人」
   await env.DB.prepare("INSERT INTO stats (k, n) VALUES ('hall_v', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1").run();   // 王者の殿堂の使い回しを作り直させる
   return json(env, req, { ok: true });
 }
@@ -741,6 +795,7 @@ async function cleanup(env) {
     env.DB.prepare("DELETE FROM reports WHERE status <> 'new' AND at < ?").bind(ago(24 * 365)),
     env.DB.prepare("INSERT INTO stats (k, n) VALUES ('cleanup_at', ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n").bind(Date.now()),   // 最後に動いた時刻（止まっていないかを夜のまとめ通知で見る）
   ]);
+  try { await dhTables(env); await env.DB.prepare('DELETE FROM dh_win WHERE week < ?').bind(dhPlus(dhWeek(), -14)).run(); } catch (_) {}   // 今週のダークホース：先週より前の分を消す
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
 export default {
@@ -765,6 +820,8 @@ export default {
       if (u.pathname === '/api/og/ask' && req.method === 'POST') return isAdmin(env, req) ? json(env, req, { status: await askImage(env, { id: 'test' }) }) : json(env, req, { error: 'forbidden' }, 403);
       const op = u.pathname.match(/^\/api\/og\/(\d{1,9})$/); if (op && req.method === 'PUT') return await ogPut(env, req, +op[1]);
       const tp = u.pathname.match(/^\/api\/og\/today\/(\d{4}-\d\d-\d\d)$/); if (tp && req.method === 'PUT') return await todayOgPut(env, req, tp[1]);
+      if (u.pathname === '/api/dh' && req.method === 'GET') return await dhGet(env, req);
+      if (u.pathname === '/api/dh' && req.method === 'POST') return await dhPost(env, req);
       if (u.pathname === '/api/plays' && req.method === 'POST') return await plays(env, req);
       if (u.pathname === '/api/pref/ev' && req.method === 'POST') return await prefEvApi(env, req);
       if (u.pathname === '/api/pref' && req.method === 'GET') return await prefBoardApi(env, req);

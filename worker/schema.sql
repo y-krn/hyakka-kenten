@@ -60,3 +60,5 @@ CREATE TABLE IF NOT EXISTS today_og (day TEXT PRIMARY KEY, a TEXT NOT NULL, b TE
 --   ev：visit 来訪（k＝初めて new／前日も d1／1週間以内 w／久しぶり long、x＝入口）・ref 来た元のサイト（k＝サイト名）・play 対戦（k＝t 今日の一戦／m 代表戦／f 図鑑から／d ダンジョン／free）・reach その日の節目（k＝1・2・4・10試合目）
 --   dev：m スマホ／d パソコン、src：来た元の種類（mugen・x・search・direct・other）
 CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, ev TEXT NOT NULL, k TEXT NOT NULL, dev TEXT NOT NULL DEFAULT '', src TEXT NOT NULL DEFAULT '', x TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (day, ev, k, dev, src, x));
+-- 今週のダークホース：あまり読まれていない記事が、10倍以上読まれている記事に勝った組み合わせ（week は日本時間の週の月曜。name は最初に届けた人が名乗った名前）。worker も表がなければ作る
+CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT NOT NULL, wpv INTEGER NOT NULL, l TEXT NOT NULL, ld TEXT NOT NULL, lpv INTEGER NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (week, w, l));
