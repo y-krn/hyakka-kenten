@@ -3596,7 +3596,7 @@ rep("\n</style>\n</head>", r"""
 .dh-b .dh-s{font-size:12px;color:var(--muted)}
 .dh-prev{font-size:13px;display:flex;flex-direction:column;gap:2px}
 .dh-name{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-.dh-name input{max-width:16em}
+.dh-name input{max-width:16em;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}   /* 百科ダンジョンの記事名の欄（#dgpin）と同じ見た目 */
 .dh-hit a{color:inherit}
 </style>
 </head>""")
