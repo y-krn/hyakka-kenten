@@ -1986,7 +1986,7 @@ function oshiSet(i){ const o=oshiGet(), t=F[i][1], x=o.R[t]||{d:F[i][0],since:js
 function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
   const tl=OSHI_T.filter(a=>x.t&&x.t[a[0]]), n=Object.keys(x.o).length; el.hidden=false;
   el.innerHTML=`<div class="sechead"><h2>推し選手</h2><span>看板の記事に、戦績がたまっていく</span></div>
-  <div class="oshi-nn">「${esc(x.nn||'')}」</div><div class="oshi-nm">${esc(x.d)}</div>
+  ${x.nn?`<div class="oshi-nn">「${esc(x.nn)}」</div>`:''}<div class="oshi-nm">${esc(x.d)}</div>
   <div class="oshi-rec"><b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>
   ${tl.length?`<div class="oshi-tl">${tl.map(a=>`<span title="${esc(a[2])}">${esc(a[1])}</span>`).join('')}</div>`:''}
   ${x.b&&x.b.length?`<div><div class="oshi-fh">名勝負</div>${x.b.map((b,k)=>`<div class="oshi-b"><span>vs <b>${esc(b.od)}</b>${b.u?'<small>番狂わせ</small>':''}</span><button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div>`:''}
@@ -2016,7 +2016,7 @@ function dhLines(D){ let h=''; if(!D) return h;
   if(D.gk) h+=`<div class="sub dh-hit">🐎 大物食い！ 年間${jn(pvOf(D.w))}回読まれる${esc(F[D.w][0])}が、${jn(pvOf(D.l))}回の${esc(F[D.l][0])}を倒した <span id="dhst"></span></div>`;
   const X=D.oshi; if(X){ const x=X.x, k=X.dup?'':X.k, ML={w:['勝った！','推しが勝つと、なぜか自分が誇らしい','勝利。看板に恥じない戦いでした'],l:['敗れた。','それでも、看板は下ろさない','負けた。推しは、負けても推し'],d:['引き分け。','推しは、倒れていない']}[k];
     const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]+'<small>'+esc(ML[1+hash('or/'+F[X.op][1])%(ML.length-1)])+'</small>';
-    h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}<small>「${esc(x.nn||'')}」</small></div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}</div>`; }
+    h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}${x.nn?`<small>「${esc(x.nn)}」</small>`:''}</div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}</div>`; }
   return h; }
 function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur, L=[ai,bi].filter(i=>F[i][1]!==cur&&!BLOCK.has(i)); if(!L.length) return '';
   return `<div class="reads oshiops"><span>推しにする</span>${L.map(i=>`<a href="#oshi" data-oshi="${i}">${esc(F[i][0])}</a>`).join('')}</div>`; }
