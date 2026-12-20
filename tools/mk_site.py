@@ -3796,6 +3796,7 @@ repall(".fsns{margin-top:4px}", ".fnote>summary{cursor:pointer;width:max-content
 #   ・開くときに履歴を1つ積み、ブラウザの戻る（iPhoneの左端からのスワイプ）で閉じる。共有リンクから来たときは、下にトップの履歴を差し込んでから積む
 #   ・結果のボタンでトップの欄（自由対戦・推しのカード・王座戦・県の応援・ダンジョンなど）へ移るときは、先に覆いを閉じる（scrollIntoView で判定するので、ボタンごとの直しはいらない）
 #   ・置き場所は欄の後ろではなく body の最後（たたんだ欄の中に入って見えなくならないように）
+#   ・.ring{display:flex} が hidden より強いので、#ring[hidden] を明示して隠す（覆いが空のまま画面を覆わないように）
 rep("(current.mode?$('#throne'):current.today?$('#today'):$('#setup')).after(ring);", "if(ring.parentNode!==document.body) document.body.append(ring);")
 rep("  ring.innerHTML=`\n  ${ringHead(current.mode,current)}", "  ring.innerHTML=`<div class=\"ringbar\"><button type=\"button\" class=\"btn small ringx\">閉じる</button></div>\n  ${ringHead(current.mode,current)}")
 rep('<div id="res"></div>', '<div id="res"></div><div class="ringend"><button type="button" class="btn ringx">トップに戻る</button></div>')
@@ -3824,7 +3825,8 @@ document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.tar
 
 renderRec();
 """)
-repall(".fsns{margin-top:4px}", r"""#ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
+repall(".fsns{margin-top:4px}", r"""#ring[hidden]{display:none!important}
+#ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
 #ring>.ringbar{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;align-items:center;min-height:48px;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 #ring .scoreboard{top:calc(48px + env(safe-area-inset-top,0px))}
 #ring .ringend{display:flex;justify-content:center}#ring:not(:has(.result)) .ringend{display:none}
