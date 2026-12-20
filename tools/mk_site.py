@@ -3905,6 +3905,10 @@ rep("dlg.close(); replayChallenge(+a.dataset.c); });", "dlg.close(); HALLRET=tru
 rep("document.title=RINGT0;\n  if(pop) return;", "document.title=RINGT0;\n  if(HALLRET){ HALLRET=false; setTimeout(()=>openHall(),400); }\n  if(pop) return;")
 rep("let RINGPUSH=false, RINGQ='', RINGIGN=false;", "let RINGPUSH=false, RINGQ='', RINGIGN=false, HALLRET=false;")
 
+# ---- 202. 今日の一戦を見終えたら、ダークホース一覧の伏せた行を開ける（2026-12-20）
+#   一覧は欄を開いたときにしか描き直さないため、開いたまま今日の一戦を見ると「伏せています」のまま観戦ボタンが出なかった
+rep("function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return;", "function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; setTimeout(()=>{ try{ const e=$('#dh'); if(e&&e.dataset.ok) dhDraw(); }catch(_){} },0);")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
