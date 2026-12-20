@@ -2053,12 +2053,13 @@ oshiDraw();
 
 /* ---------- 試合のレイヤー：開く・閉じる・戻る操作 ---------- */
 let RINGPUSH=false, RINGQ='', RINGIGN=false;
+const RINGT0=/ ― 百科拳典$/.test(document.title)?"百科拳典（ひゃっかけんてん）｜Wikipediaの記事どうしが事実で戦うブラウザゲーム":document.title;   // 閉じたときのページの題名（共有リンクから来たときは、試合の題名になっているので戻す）
 try{ history.scrollRestoration='manual'; }catch(_){}
 const ringEl=()=>document.getElementById('ring');
 const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
 const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
 // pop：戻る操作で閉じたとき（履歴はもう戻っている）
-function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead');
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
   if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
 { const sb=startBattle; startBattle=function(...a){ let pushed=false;
     if(!RINGPUSH){ try{ const here=location.pathname+location.search, base=ringBase(); if(here!==base) history.replaceState(null,'',base); history.pushState({hk:'ring'},'',here); RINGPUSH=pushed=true; }catch(_){} }

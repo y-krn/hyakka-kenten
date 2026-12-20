@@ -3800,16 +3800,18 @@ repall(".fsns{margin-top:4px}", ".fnote>summary{cursor:pointer;width:max-content
 rep("(current.mode?$('#throne'):current.today?$('#today'):$('#setup')).after(ring);", "if(ring.parentNode!==document.body) document.body.append(ring);")
 rep("  ring.innerHTML=`\n  ${ringHead(current.mode,current)}", "  ring.innerHTML=`<div class=\"ringbar\"><button type=\"button\" class=\"btn small ringx\">閉じる</button></div>\n  ${ringHead(current.mode,current)}")
 rep('<div id="res"></div>', '<div id="res"></div><div class="ringend"><button type="button" class="btn ringx">トップに戻る</button></div>')
+_tt = re.search(r"<title>(.*?)</title>", s).group(1)
 rep("oshiDraw();\n\nrenderRec();\n", r"""oshiDraw();
 
 /* ---------- 試合のレイヤー：開く・閉じる・戻る操作 ---------- */
 let RINGPUSH=false, RINGQ='', RINGIGN=false;
+const RINGT0=/ ― 百科拳典$/.test(document.title)?__TOPTITLE__:document.title;   // 閉じたときのページの題名（共有リンクから来たときは、試合の題名になっているので戻す）
 try{ history.scrollRestoration='manual'; }catch(_){}
 const ringEl=()=>document.getElementById('ring');
 const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
 const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
 // pop：戻る操作で閉じたとき（履歴はもう戻っている）
-function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead');
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
   if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
 { const sb=startBattle; startBattle=function(...a){ let pushed=false;
     if(!RINGPUSH){ try{ const here=location.pathname+location.search, base=ringBase(); if(here!==base) history.replaceState(null,'',base); history.pushState({hk:'ring'},'',here); RINGPUSH=pushed=true; }catch(_){} }
@@ -3824,7 +3826,7 @@ document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.tar
     return siv.apply(this,a); }; }
 
 renderRec();
-""")
+""".replace('__TOPTITLE__', json.dumps(_tt, ensure_ascii=False)))
 repall(".fsns{margin-top:4px}", r"""#ring[hidden]{display:none!important}
 #ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
 #ring>.ringbar{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;align-items:center;min-height:48px;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
