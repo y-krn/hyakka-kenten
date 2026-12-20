@@ -7,10 +7,11 @@
 <div id="w">375×812</div>
 <iframe id="f" title="百科拳典（375px幅）"></iframe>
 <script>
-// 確認用：本番を幅375pxの枠で表示する（プレビューにだけ置く）。?u= で本番のパスを指定できる（hyakkakenten.com のみ）
+// 確認用：本番を幅375pxの枠で表示する（プレビューにだけ置く）。?u= でパスを指定できる。?o=p でこのプレビュー自身を表示する
+// 枠は credentialless（その場かぎりの保存）なので、いつも初めて来た人の状態で開く
 const q=new URLSearchParams(location.search); let u=q.get('u')||'/?nostat=1';
 if(!u.startsWith('/')) u='/?nostat=1';
 const h=+q.get('h'); if(h>=500&&h<=980) document.getElementById('f').style.height=h+'px';
-document.getElementById('f').src='https://hyakkakenten.com'+u;
+const f=document.getElementById('f'); f.setAttribute('credentialless',''); f.src=(q.get('o')==='p'?location.origin:'https://hyakkakenten.com')+u;
 </script>
 </body></html>
