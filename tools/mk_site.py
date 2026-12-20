@@ -4018,6 +4018,16 @@ rep(r"""filter(k=>!['nostat','v'].includes(k))""", r"""filter(k=>!['nostat','v',
 rep(r"""function sendVisit(){""", r"""if(VIA){ try{ const u=new URL(location.href); u.searchParams.delete('via'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); }catch(_){} }
 function sendVisit(){""")
 
+# ---- 206. 試合中にスクロールしても、速さと「結果に移動」を押せるようにする（2026-12-21）
+#   2つのボタンは実況の見出しの横にあり、実況が伸びてスクロールすると、上に貼りつく帯（閉じる）と点数板の裏に隠れて押せなくなっていた
+#   ・2つを上の帯（「閉じる」の左）へ移し、どこまでスクロールしても見えるようにする。実況の見出しは「実況」だけにする
+#   ・結果が出たら、2つとも帯から消す（「閉じる」だけを残す）
+rep('<div class="ringbar"><button type="button" class="btn small ringx">閉じる</button></div>',
+    '<div class="ringbar"><div class="ringctl"><button type="button" class="btn small" id="spd" aria-label="実況の速さを切り替える">速さ：${SPD_LB[spdGet()]}</button><button type="button" class="btn small" id="skip">結果に移動</button></div><button type="button" class="btn small ringx">閉じる</button></div>')
+rep('<div class="logbar"><h3>実況</h3><div style="display:flex;gap:6px"><button type="button" class="btn small" id="spd" aria-label="実況の速さを切り替える">速さ：${SPD_LB[spdGet()]}</button><button type="button" class="btn small" id="skip">結果に移動</button></div></div>',
+    '<div class="logbar"><h3>実況</h3></div>')
+repall("#ring .scoreboard{top:", "#ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}\n#ring .scoreboard{top:")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
