@@ -3607,6 +3607,11 @@ rep("\n</style>\n</head>", r"""
 .dh-name{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .dh-name input{max-width:16em;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}   /* 百科ダンジョンの記事名の欄（#dgpin）と同じ見た目 */
 .dh-hit a{color:inherit}
+.oshiops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.oshiops .oo{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:8px 10px;border-radius:6px;border-left:4px solid var(--a);background:rgba(255,255,255,.06);min-width:0}
+.oshiops .oo.B{border-left-color:var(--b)}
+.oo-n{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.oo-cur{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
 .oshi-nn{font-size:13px;color:var(--muted);margin-bottom:-6px}
 #oshi .sechead h2::before{content:'★ ';color:var(--hl-ink);background:var(--hl);padding:0 4px;border-radius:3px;margin-right:4px;font-size:16px}
 .intro .innn{display:block;font-style:normal;font-size:14px;letter-spacing:.1em;margin-top:6px;opacity:.95}
@@ -3737,8 +3742,10 @@ function dhLines(D){ let h=''; if(!D) return h;
     const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]+'<small>'+esc(ML[1+hash('or/'+F[X.op][1])%(ML.length-1)])+'</small>';
     h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}${x.nn?`<small>「${esc(x.nn)}」</small>`:''}</div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}${(()=>{ const nx=oshiNext(x); return nx?`<div class="or-nx">次の目標：${esc(nx.txt)}${nx.pr?`（${Math.min(nx.pr[0],nx.pr[1])}／${nx.pr[1]}）`:''}</div>`:''; })()}</div>`; }
   return h; }
-function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur, L=[ai,bi].filter(i=>F[i][1]!==cur&&!BLOCK.has(i)); if(!L.length) return '';
-  return `<div class="reads oshiops"><span>推しにする</span>${L.map(i=>`<a href="#oshi" data-oshi="${i}">${esc(F[i][0])}</a>`).join('')}</div>`; }
+// 推しにする：記事へのリンクと見分けられるよう、記事名は上に出し、その下に「★ 推しにする」のボタン（青・赤の2つ）
+function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;
+  const one=(i,c)=>`<div class="oo ${c}"><span class="oo-n">${esc(F[i][0])}</span>${F[i][1]===cur?'<span class="oo-cur">★ 推し</span>':BLOCK.has(i)?'':`<button type="button" class="btn small" data-oshi="${i}">★ 推しにする</button>`}</div>`;
+  return `<div class="oshiops">${one(ai,'A')}${one(bi,'B')}</div>`; }
 let DHJ=null;
 async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=null;
   try{ j=await fetch(API+'/api/dh'+(fresh||!DHJ?'?t='+Date.now():'')).then(r=>r.ok?r.json():null); }catch(_){}
@@ -3757,7 +3764,7 @@ async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=nul
   const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(x&&!x.dh&&j.rows.some(r=>r.t===o.cur)){ x.dh=1; oshiTitles(x); oshiPut(o); oshiDraw(); } }
 { const d=$('#dhx'); if(d) d.addEventListener('toggle',()=>{ if(d.open) dhDraw(); }); }
 document.addEventListener('click',e=>{ const t=e.target; if(!t||!t.closest) return;
-  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r) r.innerHTML='<span>推しにしました</span><b>'+esc(F[i][0])+'</b>'; return; }
+  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r) r.querySelectorAll('.oo').forEach(d=>{ const b=d.querySelector('[data-oshi]'), mine=b?b===a:!!d.querySelector('.oo-cur'); if(mine) d.querySelector('[data-oshi],.oo-cur').outerHTML='<span class="oo-cur">★ 推し</span>'; else if(!b&&d.querySelector('.oo-cur')){ const k=d===r.firstElementChild?current.ai:current.bi; d.querySelector('.oo-cur').outerHTML=`<button type="button" class="btn small" data-oshi="${k}">★ 推しにする</button>`; } }); return; }
   const g=t.closest('.dh-go'); if(g){ e.preventDefault(); const d=$('#dh'); if(d){ d.scrollIntoView({behavior:'smooth',block:'start'}); dhDraw(true); } } });
 oshiDraw();
 
