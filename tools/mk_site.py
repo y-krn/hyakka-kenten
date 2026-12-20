@@ -3773,6 +3773,23 @@ oshiDraw();
 
 renderRec();
 (async()=>{ try{""")
+# ---- 198. トップを短くする（2026-12-20）
+#   機能が増えてトップが長くなったため、正面は「今日の一戦」と「自由対戦」だけにする（𝕏から来た人の多くが1試合目まで進んでいない）
+#   ・都道府県を応援（県ダービー・応援試合・県対抗の表）は「ほかの遊び方」へたたむ（王座戦の下）。たたんだ欄へ移るボタンは、開いてから移る（110 の仕組み）
+#   ・目次はやめる（「ほかの遊び方」と同じ並びを2回出していた。推し・県の欄が間に入り、1試合目の前から出ていた）
+#   ・推し選手の名勝負は、称号と同じく押すと開く形に
+#   ・足もとのデータの注記は「データについて」を押すと開く形に（非公式であることの断りは、そのまま出す）
+_pf = '  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>\n'
+rep('\n' + _pf, '\n')
+rep_span('  <nav class="toc"', '</ol></nav>\n', '')
+rep('  <details class="more" id="dhx">', '  <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>\n' + _pf + '  </details>\n  <details class="more" id="dhx">')
+rep("""${x.b&&x.b.length?`<div><div class="oshi-fh">名勝負</div>${x.b.map(""", """${x.b&&x.b.length?`<details class="oshi-all"><summary>名勝負 ${x.b.length}</summary><div>${x.b.map(""")
+rep("""<button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div>`:''}""", """<button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div></details>`:''}""")
+rep('    <span>データ：', '    <details class="fnote"><summary>データについて</summary><span>データ：')
+_k = s.index('<details class="fnote">'); _e = s.index('</span>\n', _k) + len('</span>')
+s = s[:_e] + '</details>' + s[_e:]
+repall(".fsns{margin-top:4px}", ".fnote>summary{cursor:pointer;width:max-content;text-decoration:underline;text-underline-offset:3px;padding:4px 0}.fnote>span{display:block;margin-top:4px}\n.fsns{margin-top:4px}")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
