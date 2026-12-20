@@ -3883,6 +3883,7 @@ body{line-break:strict}
 .fsns{margin-top:4px}""")
 rep("に勝った</div><div class=\"dh-s\">倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div>", "に勝った</div><div class=\"dh-s\">倒した大物 ${r.n}　<span class=\"nw\">見つけた人：${esc(r.who)}</span></div>")
 rep("（年間${jn(r.bpv)}回）", "<span class=\"nw\">（年間${jn(r.bpv)}回）</span>")
+rep("<small>年間${jn(r.pv)}回</small>", "<small class=\"nw\">年間${jn(r.pv)}回</small>")
 rep("代表を選んで出陣しよう（1日1回）", "代表を選んで出陣しよう<span class=\"nw\">（1日1回）</span>")
 #   ・王座戦の入力欄：500px幅前後で案内文が切れていたので短くする
 rep('placeholder="挑戦する記事名（一部でも可）"', 'placeholder="記事名（一部でも可）"')

@@ -2038,7 +2038,7 @@ async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=nul
   try{ j=await fetch(API+'/api/dh'+(fresh||!DHJ?'?t='+Date.now():'')).then(r=>r.ok?r.json():null); }catch(_){}
   if(!j||!j.rows){ if(!el.dataset.ok) el.innerHTML='<div class="fsub">読み込めませんでした</div>'; return; } DHJ=j; el.dataset.ok=1;
   let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
-  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small>年間${jn(r.pv)}回</small></div><div class="dh-g"><b>${jn(Math.round(r.g))}倍</b>の相手、${esc(r.bd)}<span class="nw">（年間${jn(r.bpv)}回）</span>に勝った</div><div class="dh-s">倒した大物 ${r.n}　<span class="nw">見つけた人：${esc(r.who)}</span></div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
+  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small class="nw">年間${jn(r.pv)}回</small></div><div class="dh-g"><b>${jn(Math.round(r.g))}倍</b>の相手、${esc(r.bd)}<span class="nw">（年間${jn(r.bpv)}回）</span>に勝った</div><div class="dh-s">倒した大物 ${r.n}　<span class="nw">見つけた人：${esc(r.who)}</span></div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
   const P=j.prev&&j.prev.rows||[];
   el.innerHTML=`<div class="sechead"><h2>今週のダークホース</h2><span>あまり読まれていない記事の大物食い</span></div>
   <div class="dh-wk">${esc(mdS(j.week))}〜${esc(mdS(j.end))}　自分より何倍も読まれている相手に勝った、格差の大きい順</div>
