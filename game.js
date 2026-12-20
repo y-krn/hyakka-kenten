@@ -1496,7 +1496,7 @@ function tdWithQuote(base,q){ const room=280-24-xlen(DISC)-1; const L=Array.isAr
   let s=L.find(x=>xlen(x)<=left);
   if(!s){ let o=''; for(const c of L[0]){ if(xlen(o+c)>left-2) break; o+=c; } const k=Math.max(o.lastIndexOf('、'),o.lastIndexOf('！'),o.lastIndexOf('。')); if(k<10) return base; s=o.slice(0,k)+'…'; }
   return base+'\n「'+s+'」'; }
-function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
+function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; setTimeout(()=>{ try{ const e=$('#dh'); if(e&&e.dataset.ok) dhDraw(); }catch(_){} },0); const o=tdLoad(), me=o[TD.day]||{p:null}; const w=cur.an.r.w;
   if(!Array.isArray(me.q)){ const q=tdQuote(cur.an.r); if(q.length){ me.q=q; o[TD.day]=me; tdSave(o); } }
   const wi=w===null?null:(w===TD.a?0:1); if(!me.done){ me.done=1; me.w=wi; me.hit=me.p!==null&&me.p!==undefined&&me.p===wi; o[TD.day]=me; tdSave(o); }
   todayDraw();
