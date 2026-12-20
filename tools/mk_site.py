@@ -3627,6 +3627,7 @@ rep("\n</style>\n</head>", r"""
 .oshi-res.lose .or-m{font-size:22px}
 .or-rec{font-size:14px}.or-rec b{font-size:22px;margin:0 2px}
 .or-nx{font-size:12px;margin-top:8px;opacity:.85}
+.or-go{margin-top:10px}
 .or-t{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.or-t span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
 .oshi-cer{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,26,.82);cursor:pointer;animation:ocIn .25s ease both}
 .oc-in{text-align:center;color:#fff;padding:24px 20px;max-width:92vw;animation:ocPop .5s cubic-bezier(.2,1.6,.4,1) both}
@@ -3741,7 +3742,7 @@ function dhLines(D){ let h=''; if(!D) return h;
   if(D.gk) h+=`<div class="sub dh-hit">🐎 大物食い！ 年間${jn(pvOf(D.w))}回読まれる${esc(F[D.w][0])}が、${jn(pvOf(D.l))}回の${esc(F[D.l][0])}を倒した <span id="dhst"></span></div>`;
   const X=D.oshi; if(X){ const x=X.x, k=X.dup?'':X.k, ML={w:['勝った！','推しが勝つと、なぜか自分が誇らしい','勝利。看板に恥じない戦いでした'],l:['敗れた。','それでも、看板は下ろさない','負けた。推しは、負けても推し'],d:['引き分け。','推しは、倒れていない']}[k];
     const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]+'<small>'+esc(ML[1+hash('or/'+F[X.op][1])%(ML.length-1)])+'</small>';
-    h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}${x.nn?`<small>「${esc(x.nn)}」</small>`:''}</div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}${(()=>{ const nx=oshiNext(x); return nx?`<div class="or-nx">次の目標：${esc(nx.txt)}${nx.pr?`（${Math.min(nx.pr[0],nx.pr[1])}／${nx.pr[1]}）`:''}</div>`:''; })()}</div>`; }
+    h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}${x.nn?`<small>「${esc(x.nn)}」</small>`:''}</div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}${(()=>{ const nx=oshiNext(x); return nx?`<div class="or-nx">次の目標：${esc(nx.txt)}${nx.pr?`（${Math.min(nx.pr[0],nx.pr[1])}／${nx.pr[1]}）`:''}</div>`:''; })()}<div class="or-go"><button type="button" class="btn small oshi-back">推しのカードへ</button></div></div>`; }
   return h; }
 // 推しにする：記事へのリンクと見分けられるよう、記事名は上に出し、その下に「★ 推しにする」のボタン（青・赤の2つ）
 function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;
@@ -3766,6 +3767,7 @@ async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=nul
 { const d=$('#dhx'); if(d) d.addEventListener('toggle',()=>{ if(d.open) dhDraw(); }); }
 document.addEventListener('click',e=>{ const t=e.target; if(!t||!t.closest) return;
   const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r&&current) r.outerHTML=oshiOps(current.ai,current.bi,current.mode); return; }
+  if(t.closest('.oshi-back')){ e.preventDefault(); oshiDraw(); const o=$('#oshi'); if(o) o.scrollIntoView({behavior:'smooth',block:'start'}); return; }
   const g=t.closest('.dh-go'); if(g){ e.preventDefault(); const d=$('#dh'); if(d){ d.scrollIntoView({behavior:'smooth',block:'start'}); dhDraw(true); } } });
 oshiDraw();
 
