@@ -103,10 +103,10 @@ h1{font-family:var(--f-display);font-weight:400;font-size:clamp(28px,6vw,44px);l
 #throne a.rp{color:inherit;text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px}
 
 .btn{all:unset;cursor:pointer;font-size:14px;font-weight:700;padding:8px 14px;border:1.5px solid var(--ink);border-radius:4px;text-align:center}
-.btn:hover{background:var(--ink);color:var(--bg)}
+@media (hover:hover){.btn:hover{background:var(--ink);color:var(--bg)}}
 .btn:focus-visible,.pick input:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .btn.big{font-family:var(--f-display);font-weight:400;font-size:20px;padding:12px 22px;background:var(--ink);color:var(--bg)}
-.btn.big:hover{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}
+@media (hover:hover){.btn.big:hover{background:var(--hl);color:var(--hl-ink);border-color:var(--hl)}}
 .btn.small{font-size:12px;padding:4px 10px}
 .btn[disabled]{opacity:.4;pointer-events:none}
 /* 選手選び */
@@ -297,6 +297,13 @@ html:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden
 #ring .scoreboard{top:calc(48px + env(safe-area-inset-top,0px))}
 #ring .ringend{display:flex;justify-content:center}#ring:not(:has(.result)) .ringend{display:none}
 :root:has(#ring:not([hidden])),:root:has(#ring:not([hidden])) body{overflow:hidden}
+#oshi[hidden]{display:none!important}
+details.more #pdby>.pbd:first-child{margin-top:0;border-top:0;padding-top:0}
+details.more>section{scroll-margin-top:64px}
+#today.tdload::after{content:'読み込んでいます…';display:block;text-align:center;color:var(--muted);font-size:13px;padding-top:72px}
+body{line-break:strict}
+.pick .sgw .sg{right:auto;width:max(100%,min(calc(100vw - 64px),360px))}
+.nw{white-space:nowrap}
 .fsns{margin-top:4px}.fsns a{color:inherit;font-weight:700}
 .morebox{margin-top:8px}.morebox .moreh{font-family:var(--f-display);font-weight:400;font-size:20px;margin:0 0 6px}
 details.more{border-top:1px solid var(--line)}details.more:last-child{border-bottom:1px solid var(--line)}
@@ -373,7 +380,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 .share{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
 .share output{white-space:pre-line;flex:1;min-width:0;background:var(--paper);color:var(--ink);padding:8px 10px;border-radius:4px;font-size:13px;overflow-wrap:anywhere;user-select:all}
 .result .btn{border-color:var(--bg);color:var(--bg)}
-.result .btn:hover{background:var(--bg);color:var(--ink)}
+@media (hover:hover){.result .btn:hover{background:var(--bg);color:var(--ink)}}
 .next{display:flex;gap:8px;flex-wrap:wrap}
 .next .btn.big{background:var(--hl);color:var(--hl-ink);border-color:var(--hl);font-size:17px}
 .gloss{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
@@ -396,7 +403,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 .fams{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .fams .fl{font-size:11px;color:var(--muted);margin-right:2px}
 .famchip{font:inherit;font-size:12px;line-height:1.4;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
-.famchip:hover{border-color:var(--ink)}
+@media (hover:hover){.famchip:hover{border-color:var(--ink)}}
 .famchip b{margin-left:6px;font-family:var(--f-display);font-weight:400;color:var(--muted)}
 .famchip.big{font-size:15px;font-weight:700;padding:6px 14px;border-color:var(--ink)}
 #today{padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -407,7 +414,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 #zukan,#mine{display:flex;flex-direction:column;gap:8px;min-width:0}
 #zukan h3,#mine h3{margin:0;font-size:16px}
 .famcard{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;gap:2px 12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 14px;cursor:pointer}
-.famcard:hover{border-color:var(--ink)}
+@media (hover:hover){.famcard:hover{border-color:var(--ink)}}
 .famcard small{grid-column:1;font-size:11px;color:var(--muted)}
 .famcard b{grid-column:1;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
 .famcard span{grid-column:2;grid-row:1/3;font-size:13px;color:var(--muted);white-space:nowrap}
@@ -524,7 +531,7 @@ details.more>summary small{color:var(--muted);font-size:13px}details.more>sectio
 .facts.pick li[data-fi].on{text-decoration:underline solid}
 .facts li .fxok{font-size:12px;opacity:.7}
 .repf{margin-top:6px;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
-.facts .repf{margin:8px 0 4px}.result .repf .btn{border-color:var(--ink);color:var(--ink);background:var(--paper)}.result .repf .btn:hover{background:var(--ink);color:var(--paper)}
+.facts .repf{margin:8px 0 4px}.result .repf .btn{border-color:var(--ink);color:var(--ink);background:var(--paper)}@media (hover:hover){.result .repf .btn:hover{background:var(--ink);color:var(--paper)}}
 .repf .rhd{font-size:14px;font-weight:700;overflow-wrap:anywhere}
 .repf .rnum,.repf .rbad{display:flex;flex-direction:column;gap:8px}
 .repf textarea,.repf input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);box-sizing:border-box;width:100%}
@@ -711,7 +718,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=4e5e59a35f"></script>
+<script src="game.js?v=38d35ef102"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
