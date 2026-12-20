@@ -3846,6 +3846,75 @@ repall(".fsns{margin-top:4px}", r"""#ring[hidden]{display:none!important}
 :root:has(#ring:not([hidden])),:root:has(#ring:not([hidden])) body{overflow:hidden}
 .fsns{margin-top:4px}""")
 
+# ---- 200. 点検で見つけた4点を直す（2026-12-20）
+#   ・推し選手がいない人（初めて来た人は全員）に、自由対戦の下へ空の白い枠が出ていた。#oshi{display:flex} が hidden より強いので明示して隠す
+#   ・試験用（?nostat=1）のブラウザでも大物食いを今週のダークホースへ送っていた。ほかの送信と同じく止める
+#   ・今週のダークホースに今日の一戦の結果が載り、予想する前に勝敗が分かっていた。今日の一戦をまだ見ていない人には、その行の中身を伏せる
+#   ・王者の殿堂・図鑑・仲間さがしなどの下から出るシート（dialog）が、ブラウザの戻る（iPhoneの左端からのスワイプ）で閉じず、ページごと前へ戻っていた。
+#     開くときに同じアドレスの履歴を1つ積み、戻るで閉じる。閉じるボタンで閉じたときは、積んだ履歴を戻して取り除く（その間に別の履歴が積まれていたら触らない）
+rep("function dhSend(w,l){ if(!API) return Promise.resolve(null);", "function dhSend(w,l){ if(!API||NOSTAT) return Promise.resolve(null);")
+rep("\nlet DHJ=null;\n", r"""
+let DHJ=null;
+// 今日の一戦をまだ見ていない人には、今日の組み合わせの行を伏せる（予想の前に勝敗が分からないように）
+const dhHide=r=>{ try{ if(typeof TD==='undefined'||!TD) return false; const me=tdLoad()[TD.day]||{}; if(me.done) return false;
+  const p=new Set([F[TD.a][1],F[TD.b][1]]); return p.has(r.t)&&p.has(r.bt); }catch(_){ return false; } };
+const dhMask=k=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>今日の一戦から</b></div><div class="dh-s">勝敗が分かってしまうので、今日の一戦を見るまで伏せています</div></div></div>`;
+""")
+rep("${j.rows.length?j.rows.map(row).join('')", "${j.rows.length?j.rows.map((r,k)=>dhHide(r)?dhMask(k):row(r,k)).join('')")
+rep("\nrenderRec();\n", r"""
+/* ---------- 下から出るシート（dialog）：ブラウザの戻るで閉じる ---------- */
+{ const sm=HTMLDialogElement.prototype.showModal; let n=0;
+  HTMLDialogElement.prototype.showModal=function(...a){ const r=sm.apply(this,a); const d=this;
+    try{ if(!d._hkst){ const st={hkdlg:++n}; history.pushState(st,'',location.href); d._hkst=st;
+      d.addEventListener('close',()=>{ const st0=d._hkst; d._hkst=null; if(d._hkpop){ d._hkpop=false; return; }
+        setTimeout(()=>{ try{ if(history.state&&history.state.hkdlg===st0.hkdlg) history.back(); }catch(_){} },0); },{once:true}); } }catch(_){}
+    return r; };
+  addEventListener('popstate',()=>{ const ds=[...document.querySelectorAll('dialog[open]')].filter(d=>d._hkst); const d=ds[ds.length-1]; if(d){ d._hkpop=true; d.close(); } }); }
+
+renderRec();
+""")
+rep(".fsns{margin-top:4px}", "#oshi[hidden]{display:none!important}\n.fsns{margin-top:4px}")
+
+# ---- 201. 点検で見つけた小さい点を直す（2026-12-20）
+#   ・決め手の技名を実況と同じ名前にする（実況は「噴火」、決め手は元の「正体開示」と出ていた）
+rep("function analyze0(ai,bi,lite){", "const mvDisp=(i,o,m)=>{ try{ const x=pickMoves(i,o).find(x=>x[1]===m); return (x&&x[8])||m; }catch(_){ return m; } };   // 実況で使う技の名前（「正体開示」→「噴火」など）\nfunction analyze0(ai,bi,lite){")
+rep("dec.push({who:i,move:m,", "dec.push({who:i,move:mvDisp(i,i===ai?bi:ai,m),")
+#   ・都道府県を応援：たたんだ欄の中では見出しを隠しているので、県ダービーの上の線と余白をなくす
+#   ・たたんだ欄の中へ移るとき（「今週のダークホース n位」「県を応援する」）、欄の見出しの行が画面の上に隠れないようにする
+#   ・読み込み中の今日の一戦の枠が空白に見えないよう、読み込み中と出す
+#   ・カタカナの長音（ー）や小さい文字から行が始まらないようにする（「モンテデラ／ーモ」「激レアハンタ／ー」）
+#   ・候補の一覧を入力欄より広くし、長い記事名が2行にならないようにする
+#   ・言葉の途中で改行しない部分（「（年間◯回）」「見つけた人：名前」「（1日1回）」）
+rep(".fsns{margin-top:4px}", """details.more #pdby>.pbd:first-child{margin-top:0;border-top:0;padding-top:0}
+details.more>section{scroll-margin-top:64px}
+#today.tdload::after{content:'読み込んでいます…';display:block;text-align:center;color:var(--muted);font-size:13px;padding-top:72px}
+body{line-break:strict}
+.pick .sgw .sg{right:auto;width:max(100%,min(calc(100vw - 64px),360px))}
+.nw{white-space:nowrap}
+.fsns{margin-top:4px}""")
+rep("に勝った</div><div class=\"dh-s\">倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div>", "に勝った</div><div class=\"dh-s\">倒した大物 ${r.n}　<span class=\"nw\">見つけた人：${esc(r.who)}</span></div>")
+rep("（年間${jn(r.bpv)}回）", "<span class=\"nw\">（年間${jn(r.bpv)}回）</span>")
+rep("代表を選んで出陣しよう（1日1回）", "代表を選んで出陣しよう<span class=\"nw\">（1日1回）</span>")
+#   ・王座戦の入力欄：500px幅前後で案内文が切れていたので短くする
+rep('placeholder="挑戦する記事名（一部でも可）"', 'placeholder="記事名（一部でも可）"')
+#   ・スマホでは押したあともボタンが黒く塗られたまま（:hover が残る）だったので、ホバーの見た目はマウスのある端末だけにする
+for _sel in ['.btn:hover', '.btn.big:hover', '.result .btn:hover', '.result .repf .btn:hover', '.famchip:hover', '.famcard:hover']:
+    _p = r'(?<=[\n}])' + re.escape(_sel) + r'\{[^}]*\}'
+    assert len(re.findall(_p, s)) == 1, _sel
+    s = re.sub(_p, lambda m: '@media (hover:hover){' + m.group(0) + '}', s)
+#   ・「今週のダークホース n位」を押したとき、たたんだ欄を開いてから移る
+rep("const d=$('#dh'); if(d){ d.scrollIntoView(", "const d=$('#dh'); if(d){ const x=$('#dhx'); if(x) x.open=true; d.scrollIntoView(")
+#   ・候補の並び：完全一致のあと、入力で始まる記事を先に（「富士」で富士山が力士より後ろに出ていた）
+rep("const all=[...new Set([...b.filter(t=>normQ(t)===n),...a.filter(t=>normQ(t)===n),...b,...a])];", "const pf=t=>normQ(t).startsWith(n); const all=[...new Set([...b.filter(t=>normQ(t)===n),...a.filter(t=>normQ(t)===n),...b.filter(pf),...a.filter(pf),...b,...a])];")
+#   ・結果で「★ 推しにする」を押したとき、試合の画面の表示位置が動かないようにする
+rep("if(r&&current) r.outerHTML=oshiOps(current.ai,current.bi,current.mode); return; }", "if(r&&current){ const g=document.getElementById('ring'), st=g?g.scrollTop:0, y0=r.getBoundingClientRect().top; r.outerHTML=oshiOps(current.ai,current.bi,current.mode);\n    const fix=()=>{ const n=g&&g.querySelector('.oshiops'); if(n) g.scrollTop=st+(n.getBoundingClientRect().top-y0)+(g.scrollTop-st); }; fix(); requestAnimationFrame(fix); } return; }")
+#   ・試合を開いている間は、タブの題名を試合の名前にする（今日の一戦から王座戦の記録を開くと、今日の一戦の題名のままだった）
+rep("const out=sb.apply(this,a); RINGQ=location.search;", "const out=sb.apply(this,a); RINGQ=location.search; try{ if(current&&F[current.ai]&&F[current.bi]) document.title=F[current.ai][0]+' vs '+F[current.bi][0]+' ― 百科拳典'; }catch(_){}")
+#   ・王者の殿堂から試合を見て閉じたら、殿堂に戻る
+rep("dlg.close(); replayChallenge(+a.dataset.c); });", "dlg.close(); HALLRET=true; replayChallenge(+a.dataset.c); });")
+rep("document.title=RINGT0;\n  if(pop) return;", "document.title=RINGT0;\n  if(HALLRET){ HALLRET=false; setTimeout(()=>openHall(),400); }\n  if(pop) return;")
+rep("let RINGPUSH=false, RINGQ='', RINGIGN=false;", "let RINGPUSH=false, RINGQ='', RINGIGN=false, HALLRET=false;")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
