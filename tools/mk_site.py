@@ -3566,6 +3566,211 @@ rep(r""".ring{position:relative}""", r""".ring{position:relative}
 # ランダムに出さない記事の一覧（data/norand.json、約87KB）は、一度読んだら使い回す（トップ・今日の一戦・王座戦などで何度も読みに行かない）
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
+# ---- 197. 今週のダークホース・推し選手（2026-12-19 試作）
+#   今週のダークホース：あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝つと「大物食い」。週ごとに、記事ごとのいちばん大きな格差（相手の閲覧数÷自分の閲覧数）で並べる（サーバーの /api/dh。勝敗と閲覧数はサーバーで確かめる）
+#     見つけた人：その週にその記事で最初に大物食いを送った人の名前（王座戦と同じ名前 hk-name）。名前のほかは送らない
+#   推し選手：記事を1つ看板にして、戦績・称号・名勝負をためる。この端末だけに保存（hk-oshi）。選手は強くならない。同じ相手との勝敗は1回だけ数える
+#     推しの演出：推しにした瞬間の「専属契約」の場面、記事の事実から作る異名（固定）、入場・得点板の★推し、客席の声援1行、推しの勝ち負けの判定札と紙テープ、結果の推しの欄
+rep(r"""<section id="ring" class="ring" hidden></section>""", r"""<section id="ring" class="ring" hidden></section>
+
+  <section id="oshi" class="card" hidden aria-live="polite"></section>""")
+rep(r"""  <details class="more"><summary><b>百科ダンジョン</b>""", r"""  <details class="more" id="dhx"><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
+  <section id="dh" class="card"><div class="fsub">読み込んでいます…</div></section>
+  </details>
+  <details class="more"><summary><b>百科ダンジョン</b>""")
+rep(r"""<small>王者に挑んで王座を奪う</small></li>""", r"""<small>王者に挑んで王座を奪う</small></li>
+    <li><a href="#dh" onclick="event.preventDefault();document.getElementById('dh').scrollIntoView()">今週のダークホース</a><small>あまり読まれていない記事の大物食い</small></li>""")
+rep("\n</style>\n</head>", r"""
+#oshi{padding:16px;display:flex;flex-direction:column;gap:10px}
+.oshi-nm{font-family:var(--f-display);font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+.oshi-rec{font-size:14px}.oshi-rec b{font-size:20px;margin:0 2px}.oshi-rec small{display:block;font-size:12px;color:var(--muted)}
+.oshi-tl{display:flex;flex-wrap:wrap;gap:6px}.oshi-tl span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.oshi-fh,.dh-fh{font-size:12px;color:var(--muted);margin-bottom:2px}
+.oshi-b,.dh-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.oshi-b>span,.dh-b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.oshi-b small{font-size:12px;color:var(--muted);margin-left:6px}
+.oshi-msg:empty{display:none}
+.oshi-goal{padding:10px 12px;border-radius:8px;border:2px solid var(--hl);background:rgba(255,214,0,.12)}
+.og-h{font-size:12px;font-weight:700;color:var(--hl-ink);background:var(--hl);display:inline-block;padding:1px 8px;border-radius:3px}
+.og-t{font-size:16px;font-weight:700;margin:6px 0 4px}.og-t small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.og-bar{position:relative;height:16px;border-radius:8px;background:var(--line);overflow:hidden}.og-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--hl)}
+.og-bar span{position:relative;display:block;text-align:center;font-size:11px;line-height:16px;font-weight:700}
+.oshi-acts{display:flex;flex-direction:column;gap:8px}.oshi-acts>.btn.big{width:100%;box-sizing:border-box}.oshi-acts .go>.btn{flex:1 1 0}
+.oshi-all>summary{cursor:pointer;font-size:13px;padding:4px 0}.oshi-all ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.oshi-all li{font-size:13px;opacity:.45}.oshi-all li.got{opacity:1}.oshi-all li b{margin-right:8px}.oshi-all li small{color:var(--muted)}
+#dh{padding:16px;display:flex;flex-direction:column;gap:10px}
+.dh-wk{font-size:12px;color:var(--muted)}
+.dh-rk{font-family:var(--f-display);font-size:20px;min-width:1.4em;text-align:center}
+.dh-b small{margin-left:6px;font-size:12px;color:var(--muted)}
+.dh-b .dh-s{font-size:12px;color:var(--muted)}
+.dh-g{font-size:13px;margin:2px 0}.dh-g b{font-family:var(--f-display);font-size:18px;color:var(--hl-ink);background:var(--hl);padding:0 6px;border-radius:3px;margin-right:2px}
+.dh-prev{font-size:13px;display:flex;flex-direction:column;gap:2px}
+.dh-name{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.dh-name input{max-width:16em;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}   /* 百科ダンジョンの記事名の欄（#dgpin）と同じ見た目 */
+.dh-hit a{color:inherit}
+.oshiops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.oshiops .oo{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:8px 10px;border-radius:6px;border-left:4px solid var(--a);background:rgba(255,255,255,.06);min-width:0}
+.oshiops .oo.B{border-left-color:var(--b)}
+.oo-n{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.oo-cur{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.oshi-nn{font-size:13px;color:var(--muted);margin-bottom:-6px}
+#oshi .sechead h2::before{content:'★ ';color:var(--hl-ink);background:var(--hl);padding:0 4px;border-radius:3px;margin-right:4px;font-size:16px}
+.intro .innn{display:block;font-style:normal;font-size:14px;letter-spacing:.1em;margin-top:6px;opacity:.95}
+.oshistar{font-style:normal;color:var(--hl);margin-right:3px;text-shadow:0 0 6px rgba(255,214,0,.7)}
+.oshi-cheer{font-size:13px;padding:8px 12px;margin:6px 0;border-radius:6px;background:var(--hl);color:var(--hl-ink);font-weight:700}
+.kostamp.oshi{background:var(--hl);color:var(--hl-ink);font-size:26px}
+.oshi-res{margin:10px 0;padding:12px 14px;border-radius:8px;border:3px solid var(--hl);background:rgba(255,214,0,.08)}
+.oshi-res.lose{border-color:#777}
+.or-h{font-size:14px;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.or-h small{font-weight:400;opacity:.8}
+.or-rib{font-size:12px;padding:1px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.or-m{font-family:var(--f-display);font-size:26px;line-height:1.3;margin:6px 0 2px}.or-m small{display:block;font-family:var(--f-body);font-size:13px;opacity:.85;margin-top:2px}
+.oshi-res.lose .or-m{font-size:22px}
+.or-rec{font-size:14px}.or-rec b{font-size:22px;margin:0 2px}
+.or-nx{font-size:12px;margin-top:8px;opacity:.85}
+.or-t{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.or-t span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.oshi-cer{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(5,8,26,.82);cursor:pointer;animation:ocIn .25s ease both}
+.oc-in{text-align:center;color:#fff;padding:24px 20px;max-width:92vw;animation:ocPop .5s cubic-bezier(.2,1.6,.4,1) both}
+.oc-in small{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.2em;background:var(--hl);color:var(--hl-ink);padding:2px 12px;border-radius:3px}
+.oc-in b{display:block;font-family:var(--f-display);font-size:34px;line-height:1.25;margin:14px 0 8px;overflow-wrap:anywhere}
+.oc-in span{display:block;font-size:16px;letter-spacing:.08em}.oc-in em{display:block;font-style:normal;font-size:12px;opacity:.7;margin-top:14px}
+@keyframes ocIn{from{opacity:0}to{opacity:1}}@keyframes ocPop{from{transform:scale(.6) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
+.oshi-tape{position:fixed;inset:0;z-index:65;pointer-events:none;overflow:hidden}
+.oshi-tape i{position:absolute;top:-30px;width:8px;height:44px;border-radius:2px;animation:tape 2.2s ease-in forwards}
+@keyframes tape{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion: reduce){.oc-in,.oshi-cer{animation:none}.oshi-tape{display:none}}
+</style>
+</head>""")
+rep(r"""<span class="cn">青コーナー</span><b>${esc(F[ai][0])}</b>""", r"""<span class="cn">青コーナー${oshiIs(ai)?'　★推し':''}</span><b>${esc(F[ai][0])}</b>${oshiIs(ai)?`<em class="innn">「${esc(oshiNN(ai))}」</em>`:''}""")
+rep(r"""<span class="cn">赤コーナー</span><b>${esc(F[bi][0])}</b>""", r"""<span class="cn">赤コーナー${oshiIs(bi)?'　★推し':''}</span><b>${esc(F[bi][0])}</b>${oshiIs(bi)?`<em class="innn">「${esc(oshiNN(bi))}」</em>`:''}""")
+rep(r"""<span class="nm">${esc(F[ai][0])}</span>""", r"""<span class="nm">${oshiIs(ai)?'<i class="oshistar">★</i>':''}${esc(F[ai][0])}</span>""")
+rep(r"""<span class="nm">${esc(F[bi][0])}</span>""", r"""<span class="nm">${oshiIs(bi)?'<i class="oshistar">★</i>':''}${esc(F[bi][0])}</span>""")
+rep("""  <div class="plan"><div><b>${esc(F[ai][0])}</b>の技：""", """  ${oshiCheer(ai,bi,current.mode)}<div class="plan"><div><b>${esc(F[ai][0])}</b>の技：""")
+rep("""s.className='kostamp'+(r.w===null?' draw':up?' up':''); s.textContent=r.w===null?'引き分け':up?'番狂わせ！':'決着！'; sb.append(s); };""",
+    """s.className='kostamp'+(r.w===null?' draw':up?' up':''); s.textContent=r.w===null?'引き分け':up?'番狂わせ！':'決着！'; { const oi=[ai,bi].find(oshiIs); if(oi!==undefined&&!(current.mode&&current.mode.replay)&&r.w!==null){ s.classList.add('oshi'); s.textContent=r.w===oi?'推し、勝利！':'推し、散る…'; if(r.w===oi) oshiTape(); } } sb.append(s); };""")
+rep("  const M=current.mode;\n", "  const M=current.mode; const DHO=dhOshiAfter(current,M);   /* 大物食い（今週のダークホースに送る）と推し選手の戦績 */\n")
+rep(r"""<div class="reads"><span>記事を読む</span>${[ai,bi].map(""", r"""${dhLines(DHO)}${oshiOps(ai,bi,M)}<div class="reads"><span>記事を読む</span>${[ai,bi].map(""")
+rep("\nrenderRec();\n(async()=>{ try{", r"""
+/* ---------- 今週のダークホース・推し選手（2026-12-19 試作） ---------- */
+const DH_RATIO=10, DH_MAXPV=10000;   // 相手が10倍以上読まれていて、自分は年間1万回未満のときの勝ちを「大物食い」として数える（サーバーも同じ値）
+const pvOf=i=>{ const m=META[i]; return m&&m.pv>0?m.pv:0; };
+const gkOf=(w,l)=>{ const a=pvOf(w), b=pvOf(l); return a>0&&b>0&&a<DH_MAXPV&&b>=a*DH_RATIO?b/a:0; };
+const mdS=s=>+String(s).slice(5,7)+'/'+ +String(s).slice(8,10);
+function dhSend(w,l){ if(!API) return Promise.resolve(null); let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
+  return fetch(API+'/api/dh',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({w:F[w][1],l:F[l][1],nm}),keepalive:true}).then(r=>r.ok?r.json():null).catch(()=>null); }
+const OSHI_KEY='hk-oshi';
+const oshiIs=i=>{ try{ return i!==null&&i!==undefined&&!!F[i]&&F[i][1]===oshiGet().cur; }catch(_){ return false; } };
+// 異名：記事の事実（分類・職業・場所・閲覧数）から作る。記事ごとに1つに決まる
+function oshiNick(i){ const P=POOL[i]||[], j=P.find(m=>m[1]==='本業'), c=P.find(m=>m[1]==='正体開示'), cut=t=>String(t||'').replace(/（.*?）|\(.*?\)/g,'').trim();
+  const kind=cut((j||c||[])[2]); let pl=''; for(const m of P){ const x=String(m[3]||'').match(/^(所在地|生まれた場所|活動地)：(.+)$/); if(x){ pl=cut(x[2]); break; } }
+  const pv=pvOf(i), L=[];
+  if(pl&&kind) L.push(pl+'が生んだ'+kind,pl+'から来た'+kind); if(kind) L.push(kind+'界の暴れん坊',kind+'の皮をかぶった何か','自称・最強の'+kind);
+  if(pl) L.push(pl+'の刺客',pl+'の最終兵器'); if(pv) L.push(pv<1e4?'年間'+jn(pv)+'回の伏兵':'年間'+jn(pv)+'回の人気者'); if(!L.length) L.push('百科事典の迷い子');
+  return L[hash('oshi-nick/'+F[i][1])%L.length]; }
+function oshiNN(i){ const o=oshiGet(), x=o.R[F[i][1]]; if(x&&x.nn) return x.nn; const nn=oshiNick(i); if(x){ x.nn=nn; oshiPut(o); } return nn; }
+// 客席の声援（推しが出る試合に1行。組み合わせごとに1つに決まる）
+function oshiCheer(ai,bi,M){ if(M&&M.replay) return ''; const i=[ai,bi].find(oshiIs); if(i===undefined) return ''; const n=F[i][0], nn=oshiNN(i);
+  const L=['客席の一角で、手作りのうちわが揺れている。「'+n+'」と書いてある','最前列から「'+n+'ーっ！」と声が飛ぶ。声の主はあなたです','花道に紙テープが投げ込まれた。'+n+'の推しは、少なくとも一人いる','応援席に横断幕。「'+nn+'」',n+'の入場。客席の拍手は、ほぼあなた一人ぶん'];
+  return '<div class="oshi-cheer">📣 '+esc(L[hash('cheer/'+F[ai][1]+'/'+F[bi][1])%L.length])+'</div>'; }
+function oshiTape(){ try{ if(matchMedia('(prefers-reduced-motion: reduce)').matches) return; }catch(_){} const t=document.createElement('div'); t.className='oshi-tape'; const C=['#ffd600','#ff3b5c','#2a6bff','#18c26b','#ff8a00','#fff'];
+  t.innerHTML=Array.from({length:18},(_,k)=>`<i style="left:${(k*53+7)%100}%;background:${C[k%C.length]};animation-delay:${(k%6)*0.12}s"></i>`).join(''); document.body.append(t); setTimeout(()=>t.remove(),3000); }
+function oshiCeremony(x){ const o=document.createElement('div'); o.className='oshi-cer'; o.setAttribute('role','status');
+  o.innerHTML=`<div class="oc-in"><small>専属契約、成立</small><b>${esc(x.d)}</b><span>異名「${esc(x.nn)}」</span><em>あなたの推しになりました</em></div>`;
+  o.onclick=()=>o.remove(); document.body.append(o); setTimeout(()=>o.remove(),3200); }
+function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R) return o; }catch(_){} return {cur:'',R:{}}; }
+function oshiPut(o){ try{ localStorage.setItem(OSHI_KEY,JSON.stringify(o)); }catch(_){} }
+const OSHI_T=[['w1','初勝利','はじめて勝った',x=>x.w>=1],['w10','二桁勝利','10勝した',x=>x.w>=10],['w30','歴戦の雄','30勝した',x=>x.w>=30],
+  ['r3','三連勝','3連勝した',x=>(x.br||0)>=3],['r5','負け知らず','5連勝した',x=>(x.br||0)>=5],['ko','KOアーティスト','KO勝ちを5回した',x=>(x.ko||0)>=5],
+  ['gk','大物食い','10倍以上読まれている記事に勝った',x=>(x.gk||0)>=1],['gk100','ジャイアントキリング','100倍以上読まれている記事に勝った',x=>(x.gm||0)>=100],
+  ['up','下馬評破り','番狂わせで勝った',x=>(x.up||0)>=1],['l10','不屈','10敗しても看板を下ろさなかった',x=>x.l>=10],
+  ['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];
+function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of OSHI_T) if(!x.t[id]&&f(x)){ x.t[id]=jstDay(); nw.push(nm); } return nw; }
+// 試合の結果を推しの戦績に足す。同じ相手との勝敗は1回だけ（何度戦わせても結果は同じなので、連打で戦績を稼げないように）
+function oshiNote(c,res){ const o=oshiGet(), t=o.cur, x=t&&o.R[t]; if(!x||!c||!c.an||!c.an.r) return null;
+  const me=[c.ai,c.bi].find(i=>F[i]&&F[i][1]===t); if(me===undefined) return null; const op=me===c.ai?c.bi:c.ai, ot=F[op][1], w=c.an.r.w;
+  if(!x.nn) x.nn=oshiNick(me); const out={x,me,op,dup:!!x.o[ot],nw:[]}; if(out.dup){ oshiPut(o); return out; }
+  const k=w===null?'d':w===me?'w':'l'; x.o[ot]=k; out.k=k;
+  if(k==='w'){ x.w++; x.run=(x.run||0)+1; x.br=Math.max(x.br||0,x.run); if(c.an.r.kind==='KO') x.ko=(x.ko||0)+1; if(c.an.upset) x.up=(x.up||0)+1;
+    const g=gkOf(me,op); if(g){ x.gk=(x.gk||0)+1; x.gm=Math.max(x.gm||0,g); }
+    const s=pvOf(op)/Math.max(1,pvOf(me))*(c.an.upset?2:1);   /* 名勝負：相手が自分より何倍読まれているか（番狂わせは2倍に見る）の大きい勝ち、上位3つ */
+    x.b=[...(x.b||[]),{o:ot,od:F[op][0],s,u:c.an.upset?1:0,day:jstDay()}].sort((a,b)=>b.s-a.s).slice(0,3); }
+  else { x.run=0; if(k==='l') x.l++; else x.dr++; }
+  if(res&&res.result==='win'&&res.challenger&&res.challenger.title===t) x.ch=1;
+  out.nw=oshiTitles(x); oshiPut(o); return out; }
+function oshiSet(i){ const o=oshiGet(), t=F[i][1], x=o.R[t]||{d:F[i][0],since:jstDay(),o:{},w:0,l:0,dr:0,t:{},b:[]}; if(!x.nn) x.nn=oshiNick(i); delete o.R[t]; o.R[t]=x; o.cur=t;
+  const ks=Object.keys(o.R); for(const k of ks.slice(0,Math.max(0,ks.length-20))) delete o.R[k];   /* 前の推しの記録は、最近の20記事まで残す（戻せば続きから） */
+  oshiPut(o); const c=current; if(c&&c.an&&(c.ai===i||c.bi===i)&&!(c.mode&&c.mode.replay)) oshiNote(c,c.mode&&c.mode.res); oshiDraw(); oshiCeremony(x); }
+// 次の目標：まだ取っていない称号のうち、近いものから1つ（推しで何をすればいいかを、カードの上で分かるように）
+const OSHI_G=[['w1','1勝する',x=>[x.w,1]],['gk','10倍以上読まれている記事に勝つ',x=>[x.gk||0,1]],['r3','3連勝する',x=>[x.run||0,3]],['w10','10勝する',x=>[x.w,10]],
+  ['up','番狂わせで勝つ',x=>[x.up||0,1]],['dh','今週のダークホースに載る',null],['ko','KO勝ちを5回する',x=>[x.ko||0,5]],['r5','5連勝する',x=>[x.run||0,5]],
+  ['gk100','100倍以上読まれている記事に勝つ',null],['ch','王座戦で王座を取る',null],['w30','30勝する',x=>[x.w,30]]];
+function oshiNext(x){ for(const [id,txt,f] of OSHI_G){ if(x.t&&x.t[id]) continue; const T=OSHI_T.find(a=>a[0]===id); const pr=f?f(x):null; return {nm:T?T[1]:'',txt,pr}; } return null; }
+function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
+  const got=OSHI_T.filter(a=>x.t&&x.t[a[0]]), n=Object.keys(x.o).length, nx=oshiNext(x); el.hidden=false;
+  el.innerHTML=`<div class="sechead"><h2>推し選手</h2><span>看板の記事に、戦績がたまっていく</span></div>
+  ${x.nn?`<div class="oshi-nn">「${esc(x.nn)}」</div>`:''}<div class="oshi-nm">${esc(x.d)}</div>
+  <div class="oshi-rec"><b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>
+  ${nx?`<div class="oshi-goal"><div class="og-h">次の目標</div><div class="og-t">${esc(nx.txt)}<small>称号「${esc(nx.nm)}」</small></div>${nx.pr?`<div class="og-bar" aria-label="${nx.pr[0]}／${nx.pr[1]}"><i style="width:${Math.min(100,nx.pr[0]/nx.pr[1]*100).toFixed(0)}%"></i><span>${Math.min(nx.pr[0],nx.pr[1])}／${nx.pr[1]}</span></div>`:''}</div>`:''}
+  <div class="oshi-acts"><button type="button" class="btn big" id="oshigo">大物に挑ませる</button>
+  <div class="go"><button type="button" class="btn" id="oshipick">相手を選ぶ</button><button type="button" class="btn" id="oshith">王座に挑ませる</button></div></div>
+  <div class="oshi-msg fsub" aria-live="polite"></div>
+  ${x.b&&x.b.length?`<div><div class="oshi-fh">名勝負</div>${x.b.map((b,k)=>`<div class="oshi-b"><span>vs <b>${esc(b.od)}</b>${b.u?'<small>番狂わせ</small>':''}</span><button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div>`:''}
+  <details class="oshi-all"><summary>称号 ${got.length}／${OSHI_T.length}</summary><ul>${OSHI_T.map(a=>`<li class="${x.t&&x.t[a[0]]?'got':''}"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></li>`).join('')}</ul></details>
+  <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(o.cur)}" target="_blank" rel="noopener">${esc(x.d)} ↗</a></div>`;
+  $('#oshigo').onclick=()=>oshiGo(false); $('#oshipick').onclick=()=>oshiGo(true); $('#oshith').onclick=()=>oshiThrone();
+  el.querySelectorAll('[data-ob]').forEach(b=>b.onclick=async()=>{ const m=x.b[+b.dataset.ob]; if(m) pairGo(o.cur,m.o,el.querySelector('.oshi-msg')); }); }
+// 王座に挑ませる：王座戦の欄を開き、挑戦する記事に推しを入れる（名前を入れて「挑戦する」は自分で押す）
+function oshiThrone(){ const o=oshiGet(), note=$('#oshi .oshi-msg'); if(!o.cur) return; if(THRONE&&THRONE.champ&&THRONE.champ.title===o.cur){ if(note) note.textContent='推しは、いまの王者です'; return; } if(note) note.textContent=''; goThrone(o.cur); }
+// 2つの記事を読み込んで、自由対戦の枠に入れて戦わせる（名勝負・ダークホースの観戦）
+async function pairGo(a,b,note){ const say=t=>{ if(note) note.textContent=t; }; say('読み込んでいます…');
+  let i=-1, j=-1; try{ [i,j]=await Promise.all([loadTitle(a),loadTitle(b)]); }catch(_){}
+  if(i<0||j<0||BLOCK.has(i)||BLOCK.has(j)) return say('読み込めませんでした'); if(isChamp(i)||isChamp(j)) return say('いまの王者が出る試合なので、自由対戦では観られません');
+  say(''); sel[0]=i; sel[1]=j; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); startBattle(); }
+async function oshiGo(pick){ const o=oshiGet(), x=o.R[o.cur], note=$('#oshi .oshi-msg'), say=t=>{ if(note) note.textContent=t; }; if(!x) return;
+  let me=-1; try{ me=await loadTitle(o.cur); }catch(_){} if(me<0||BLOCK.has(me)) return say('推しの記事を読み込めませんでした'); if(isChamp(me)) return say('いまの王者なので、自由対戦には出られません');
+  if(pick){ say(''); sel[0]=me; sel[1]=null; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>{ const e=$('#in1'); if(e) e.focus({preventScroll:true}); },450); return; }
+  say('相手を探しています…'); let op=-1;   /* 相手：よく読まれている記事から、まだ戦っていないものを選ぶ（大物食いの機会） */
+  for(let k=0;k<12&&op<0;k++){ const t=POPULAR[Math.floor(Math.random()*POPULAR.length)]; if(!t||t===o.cur||x.o[t]||NORAND.has(t)) continue; try{ const i=await loadTitle(t); if(i>=0&&i!==me&&!BLOCK.has(i)&&!isChamp(i)) op=i; }catch(_){} }
+  if(op<0){ try{ op=await rnd([me]); }catch(_){} } if(op<0) return say('相手を読み込めませんでした');
+  say(''); sel[0]=me; sel[1]=op; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); startBattle(); }
+// 試合が終わったとき：大物食いならダークホースに送り、推しが出ていれば戦績に足す
+function dhOshiAfter(c,M){ const D={}; if(!c||!c.an||!c.an.r||(M&&M.replay)) return D; const w=c.an.r.w;
+  if(w!==null){ const l=w===c.ai?c.bi:c.ai, g=gkOf(w,l); if(g){ D.gk=g; D.w=w; D.l=l;
+    dhSend(w,l).then(j=>{ const s=$('#dhst'); if(!s||current!==c||!j||!j.ok) return; s.innerHTML='<a href="#dh" class="dh-go">'+(j.rank?'今週のダークホース '+j.rank+'位':'今週のダークホースへ')+'</a>'; DHJ=null; }); } }
+  try{ D.oshi=oshiNote(c,M&&M.res); }catch(_){} if(D.oshi) setTimeout(oshiDraw,0); return D; }
+function dhLines(D){ let h=''; if(!D) return h;
+  if(D.gk) h+=`<div class="sub dh-hit">🐎 大物食い！ 年間${jn(pvOf(D.w))}回読まれる${esc(F[D.w][0])}が、${jn(pvOf(D.l))}回の${esc(F[D.l][0])}を倒した <span id="dhst"></span></div>`;
+  const X=D.oshi; if(X){ const x=X.x, k=X.dup?'':X.k, ML={w:['勝った！','推しが勝つと、なぜか自分が誇らしい','勝利。看板に恥じない戦いでした'],l:['敗れた。','それでも、看板は下ろさない','負けた。推しは、負けても推し'],d:['引き分け。','推しは、倒れていない']}[k];
+    const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]+'<small>'+esc(ML[1+hash('or/'+F[X.op][1])%(ML.length-1)])+'</small>';
+    h+=`<div class="oshi-res${k==='w'?' win':k==='l'?' lose':''}"><div class="or-h"><span class="or-rib">★推し</span>${esc(F[X.me][0])}${x.nn?`<small>「${esc(x.nn)}」</small>`:''}</div><div class="or-m">${msg}</div><div class="or-rec">通算 <b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}</div>${X.nw.length?`<div class="or-t">${X.nw.map(n=>`<span>🏆 ${esc(n)}</span>`).join('')}</div>`:''}${(()=>{ const nx=oshiNext(x); return nx?`<div class="or-nx">次の目標：${esc(nx.txt)}${nx.pr?`（${Math.min(nx.pr[0],nx.pr[1])}／${nx.pr[1]}）`:''}</div>`:''; })()}</div>`; }
+  return h; }
+// 推しにする：記事へのリンクと見分けられるよう、記事名は上に出し、その下に「★ 推しにする」のボタン（青・赤の2つ）
+function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;
+  const one=(i,c)=>`<div class="oo ${c}"><span class="oo-n">${esc(F[i][0])}</span>${F[i][1]===cur?'<span class="oo-cur">★ 推し</span>':BLOCK.has(i)?'':`<button type="button" class="btn small" data-oshi="${i}">★ 推しにする</button>`}</div>`;
+  return `<div class="oshiops">${one(ai,'A')}${one(bi,'B')}</div>`; }
+let DHJ=null;
+async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=null;
+  try{ j=await fetch(API+'/api/dh'+(fresh||!DHJ?'?t='+Date.now():'')).then(r=>r.ok?r.json():null); }catch(_){}
+  if(!j||!j.rows){ if(!el.dataset.ok) el.innerHTML='<div class="fsub">読み込めませんでした</div>'; return; } DHJ=j; el.dataset.ok=1;
+  let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
+  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small>年間${jn(r.pv)}回</small></div><div class="dh-g"><b>${jn(Math.round(r.g))}倍</b>の相手、${esc(r.bd)}（年間${jn(r.bpv)}回）に勝った</div><div class="dh-s">倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
+  const P=j.prev&&j.prev.rows||[];
+  el.innerHTML=`<div class="sechead"><h2>今週のダークホース</h2><span>あまり読まれていない記事の大物食い</span></div>
+  <div class="dh-wk">${esc(mdS(j.week))}〜${esc(mdS(j.end))}　自分より何倍も読まれている相手に勝った、格差の大きい順</div>
+  <div>${j.rows.length?j.rows.map(row).join(''):'<p class="fsub">今週はまだいません。あまり読まれていない記事で、よく読まれている記事に勝つと載ります。</p>'}</div>
+  ${P.length?`<div class="dh-prev"><div class="dh-fh">先週のダークホース</div>${P.map((r,k)=>`<div>${k+1}位 <b>${esc(r.d)}</b>　${jn(Math.round(r.g))}倍の${esc(r.bd)}に勝った　見つけた人：${esc(r.who)}</div>`).join('')}</div>`:''}
+  <div class="oshi-msg fsub" aria-live="polite"></div>
+  <label class="dh-name">見つけた人として載る名前<input id="dhN" maxlength="16" placeholder="名無し" value="${esc(nm)}" autocomplete="off"></label>`;
+  el.querySelectorAll('[data-dh]').forEach(b=>b.onclick=()=>{ const r=j.rows[+b.dataset.dh]; if(r) pairGo(r.t,r.bt,el.querySelector('.oshi-msg')); });
+  $('#dhN').onchange=e=>{ const v=e.target.value.trim(); try{ if(v) localStorage.setItem('hk-name',v); else localStorage.removeItem('hk-name'); }catch(_){} };
+  const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(x&&!x.dh&&j.rows.some(r=>r.t===o.cur)){ x.dh=1; oshiTitles(x); oshiPut(o); oshiDraw(); } }
+{ const d=$('#dhx'); if(d) d.addEventListener('toggle',()=>{ if(d.open) dhDraw(); }); }
+document.addEventListener('click',e=>{ const t=e.target; if(!t||!t.closest) return;
+  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r&&current) r.outerHTML=oshiOps(current.ai,current.bi,current.mode); return; }
+  const g=t.closest('.dh-go'); if(g){ e.preventDefault(); const d=$('#dh'); if(d){ d.scrollIntoView({behavior:'smooth',block:'start'}); dhDraw(true); } } });
+oshiDraw();
+
+renderRec();
+(async()=>{ try{""")
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
@@ -3587,7 +3792,7 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
   const rec=pickRec(TXT[k],t); return rec?register(rec):-1; }
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
 function verdict(ai,bi){ const an=analyze(ai,bi,true); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
-function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i)}; }
+function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i), pv:(META[i]&&META[i].pv)||0}; }   // pv：1年間の閲覧数（今週のダークホースの確かめに使う。勝敗の計算には使わない）
 // 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
 function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
   for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }
