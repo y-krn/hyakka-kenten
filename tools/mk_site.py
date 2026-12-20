@@ -4022,11 +4022,12 @@ function sendVisit(){""")
 #   2つのボタンは実況の見出しの横にあり、実況が伸びてスクロールすると、上に貼りつく帯（閉じる）と点数板の裏に隠れて押せなくなっていた
 #   ・2つを上の帯（「閉じる」の左）へ移し、どこまでスクロールしても見えるようにする。実況の見出しは「実況」だけにする
 #   ・結果が出たら、2つとも帯から消す（「閉じる」だけを残す）
+#   ・「結果に移動」で結果の頭が上の帯に隠れないよう、帯の高さぶん余白をとって止める
 rep('<div class="ringbar"><button type="button" class="btn small ringx">閉じる</button></div>',
     '<div class="ringbar"><div class="ringctl"><button type="button" class="btn small" id="spd" aria-label="実況の速さを切り替える">速さ：${SPD_LB[spdGet()]}</button><button type="button" class="btn small" id="skip">結果に移動</button></div><button type="button" class="btn small ringx">閉じる</button></div>')
 rep('<div class="logbar"><h3>実況</h3><div style="display:flex;gap:6px"><button type="button" class="btn small" id="spd" aria-label="実況の速さを切り替える">速さ：${SPD_LB[spdGet()]}</button><button type="button" class="btn small" id="skip">結果に移動</button></div></div>',
     '<div class="logbar"><h3>実況</h3></div>')
-repall("#ring .scoreboard{top:", "#ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}\n#ring .scoreboard{top:")
+repall("#ring .scoreboard{top:", "#ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}#ring #res{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}\n#ring .scoreboard{top:")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
