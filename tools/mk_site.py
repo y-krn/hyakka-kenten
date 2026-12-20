@@ -3913,17 +3913,18 @@ rep("function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return
 #   大物食い（自分が年間1万回未満で、相手が10倍以上）は、年間1万回以上読まれる推し（例：Mr.Children）では条件に入らず、
 #   推しのカードの「次の目標」「大物に挑ませる」と、大物食い・ジャイアントキリング・ダークホースの称号が目標にならなかった
 #   人気の推し（年間の閲覧数が DH_MAXPV 以上）は、その3つの称号を挑戦を受けて立つ側の称号に替える（称号の数は12のまま。ダークホースの条件は変えない）
-#     横綱相撲：自分の10分の1以下しか読まれていない記事（格下）に10勝／土つかず：格下に負けも引き分けもなく10連勝／防衛：王者として王座を守った
-#   主ボタンは「挑戦者を迎え撃つ」（格下の記事から、まだ戦っていない相手を選ぶ）。格下に負けたら結果の推しの欄は「金星を献上…」
+#     横綱相撲：閲覧数が自分の10分の1以下の挑戦者を迎え撃って10勝／土つかず：その挑戦者に負けも引き分けもなく10連勝／防衛：王者として王座を守った
+#   主ボタンは「挑戦者を迎え撃つ」（閲覧数が10分の1以下の記事から、まだ戦っていない相手を選ぶ）。挑戦者に負けたら結果の推しの欄は「挑戦者の金星」
+#   相手の記事には敬意を払う：「しか読まれていない」「格下」のような、相手を下に見る言い方はしない（2026-12-20 ユーザーの指摘）
 #   推しの閲覧数は推しにしたとき・試合のときに記録する（x.pv）。前から推しにしている記事は、カードを描くときに読み込んで記録する
 rep("""['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];""",
     """['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];
 // 人気の推し（大物食いに入れない閲覧数）は、大物食い・ジャイアントキリング・ダークホースの代わりに、挑戦を受けて立つ側の称号
-const OSHI_YK=DH_RATIO;   // 自分の10分の1以下しか読まれていない記事を「格下」とみる（大物食いの裏返し）
+const OSHI_YK=DH_RATIO;   // 閲覧数が自分の10分の1以下の記事を「挑戦者」とみる（大物食いの裏返し）
 const oshiBig=x=>(x.pv||0)>=DH_MAXPV;
 const ykOf=(me,op)=>{ const a=pvOf(me), b=pvOf(op); return a>=DH_MAXPV&&b>0&&b*OSHI_YK<=a; };
-const OSHI_TB=OSHI_T.map(a=>a[0]==='gk'?['yk','横綱相撲','10分の1以下しか読まれていない記事の挑戦を、10回はね返した',x=>(x.yk||0)>=10]
-  :a[0]==='gk100'?['ykr','土つかず','10分の1以下しか読まれていない記事に、負けも引き分けもなく10連勝した',x=>(x.ykb||0)>=10]
+const OSHI_TB=OSHI_T.map(a=>a[0]==='gk'?['yk','横綱相撲','閲覧数が10分の1以下の挑戦者を迎え撃ち、10勝した',x=>(x.yk||0)>=10]
+  :a[0]==='gk100'?['ykr','土つかず','閲覧数が10分の1以下の挑戦者に、負けも引き分けもなく10連勝した',x=>(x.ykb||0)>=10]
   :a[0]==='dh'?['df','防衛','王者として王座を守った',x=>!!x.df]:a);
 const oshiTL=x=>oshiBig(x)?OSHI_TB:OSHI_T;""")
 rep("function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of OSHI_T)", "function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of oshiTL(x))")
@@ -3933,8 +3934,8 @@ rep("const g=gkOf(me,op); if(g){ x.gk=(x.gk||0)+1; x.gm=Math.max(x.gm||0,g); }",
 rep("else { x.run=0; if(k==='l') x.l++; else x.dr++; }", "else { x.run=0; if(ykOf(me,op)){ x.ykrun=0; if(k==='l') out.kin=1; } if(k==='l') x.l++; else x.dr++; }")
 rep("if(!x.nn) x.nn=oshiNick(i); delete o.R[t];", "if(!x.nn) x.nn=oshiNick(i); if(pvOf(i)) x.pv=pvOf(i); delete o.R[t];")
 rep("function oshiNext(x){ for(const [id,txt,f] of OSHI_G){ if(x.t&&x.t[id]) continue; const T=OSHI_T.find(",
-    """const OSHI_GB=[['w1','1勝する',x=>[x.w,1]],['yk','10分の1以下しか読まれていない記事に10勝する',x=>[x.yk||0,10]],['r3','3連勝する',x=>[x.run||0,3]],['w10','10勝する',x=>[x.w,10]],
-  ['up','番狂わせで勝つ',x=>[x.up||0,1]],['ko','KO勝ちを5回する',x=>[x.ko||0,5]],['r5','5連勝する',x=>[x.run||0,5]],['ykr','格下に負けずに10連勝する',x=>[x.ykrun||0,10]],
+    """const OSHI_GB=[['w1','1勝する',x=>[x.w,1]],['yk','挑戦者を迎え撃って10勝する',x=>[x.yk||0,10]],['r3','3連勝する',x=>[x.run||0,3]],['w10','10勝する',x=>[x.w,10]],
+  ['up','番狂わせで勝つ',x=>[x.up||0,1]],['ko','KO勝ちを5回する',x=>[x.ko||0,5]],['r5','5連勝する',x=>[x.run||0,5]],['ykr','挑戦者に負けずに10連勝する',x=>[x.ykrun||0,10]],
   ['ch','王座戦で王座を取る',null],['df','王者として王座を守る',null],['w30','30勝する',x=>[x.w,30]]];
 function oshiNext(x){ for(const [id,txt,f] of (oshiBig(x)?OSHI_GB:OSHI_G)){ if(x.t&&x.t[id]) continue; const T=oshiTL(x).find(""")
 rep("""function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
@@ -3945,14 +3946,51 @@ function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o
   if(THRONE&&THRONE.champ&&THRONE.champ.title===o.cur&&THRONE.champ.defenses>=1&&!x.df){ x.df=1; oshiTitles(x); oshiPut(o); }
   const TL=oshiTL(x), got=TL.filter(a=>x.t&&x.t[a[0]]),""")
 rep("""<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>""",
-    """<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>${oshiBig(x)?`<div class="fsub">年間${jn(x.pv)}回読まれる人気記事。大物食いではなく、小さな記事の挑戦を受けて立つ側</div>`:''}""")
+    """<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>${oshiBig(x)?`<div class="fsub">年間${jn(x.pv)}回読まれる人気記事。閲覧数が10分の1以下の記事を挑戦者として迎え、受けて立つ側</div>`:''}""")
 rep("""<button type="button" class="btn big" id="oshigo">大物に挑ませる</button>""", """<button type="button" class="btn big" id="oshigo">${oshiBig(x)?'挑戦者を迎え撃つ':'大物に挑ませる'}</button>""")
 rep("""<summary>称号 ${got.length}／${OSHI_T.length}</summary><ul>${OSHI_T.map(""", """<summary>称号 ${got.length}／${TL.length}</summary><ul>${TL.map(""")
 rep("""  for(let k=0;k<12&&op<0;k++){ const t=POPULAR[""",
-    """  if(oshiBig(x)){ for(let k=0;k<20&&op<0;k++){ let i=-1; try{ i=await rnd([me]); }catch(_){} if(i>=0&&i!==me&&!x.o[F[i][1]]&&!BLOCK.has(i)&&!isChamp(i)&&ykOf(me,i)) op=i; } }   /* 人気の推し：格下の記事から、まだ戦っていない挑戦者を選ぶ */
+    """  if(oshiBig(x)){ for(let k=0;k<20&&op<0;k++){ let i=-1; try{ i=await rnd([me]); }catch(_){} if(i>=0&&i!==me&&!x.o[F[i][1]]&&!BLOCK.has(i)&&!isChamp(i)&&ykOf(me,i)) op=i; } }   /* 人気の推し：閲覧数が10分の1以下の記事から、まだ戦っていない挑戦者を選ぶ */
   else for(let k=0;k<12&&op<0;k++){ const t=POPULAR[""")
-rep("const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]", "const msg=X.dup?'この相手との勝敗は記録ずみ':X.kin?'金星を献上…<small>格下の記事に土をつけられた。横綱にも負ける日はある</small>':ML[0]")
+rep("const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]", "const msg=X.dup?'この相手との勝敗は記録ずみ':X.kin?'挑戦者の金星<small>見事な挑戦でした。横綱にも負ける日はある</small>':ML[0]")
 rep("THRONE=d; const c=d.champ; el.hidden=false;", "THRONE=d; const c=d.champ; el.hidden=false; try{ const o=oshiGet(), x=o.R[o.cur]; if(x&&!x.df&&c&&c.title===o.cur&&c.defenses>=1) setTimeout(oshiDraw,0); }catch(_){}")
+
+# ---- 204. 試合の相手・記事に敬意を払う言い方にする（2026-12-20）
+#   ユーザーの指摘：「試合は相手にも最大限敬意を表するべき」。閲覧数の少なさや弱さを笑う実況・解説、記事を見下す異名をやめる
+#   笑いは、数字の大きさや場の様子、勝った側の大きさに向け、負けた側・読まれていない側には向けない。技の自慢（〜マウント）は攻める側の台詞なので残す
+for a, b in [
+    ("{L}、名乗りを上げる。客席の反応は控えめだった。", "{L}、名乗りを上げる。記事を書いた編集者たちが、客席で拳を握った。"),
+    ("{L}、深く一礼して入場する。拍手は、まばらだった。", "{L}、深く一礼して入場する。数は少なくとも、熱い拍手が起きた。"),
+    ("{L}、入場。会場の何人かが、記事名を検索し始めた。", "{L}、入場。この一戦で{L}を知る人もいるだろう。"),
+    ("{L}、渾身の一撃を放つ。{W}は気づかなかった。", "{L}、渾身の一撃を放つ。{W}は、それを真正面から受け止めた。"),
+    ("{L}は反撃の機会をうかがっていた。うかがっているうちに終わった。", "{L}は反撃の機会をうかがっていた。あと一歩、届かなかった。"),
+    ("{L}、まだ自分の技を一つも説明していない。", "{L}には、まだ見せていない技があった。"),
+    ("{L}陣営、タオルを投げる準備すら間に合わなかった。", "{L}陣営、最後まで声援を送り続けた。"),
+    ("{W}、特に何もしていない。{L}の方が勝手に倒れた。", "{W}、構えを崩さない。{L}は最後まで前に出続けた。"),
+    ("{W}がそこにいるだけで、{L}は吹き飛んだ。", "{W}の大きさに、{L}は逃げずにぶつかっていった。"),
+    ("早い。{L}は自己紹介の途中でした", "早い。{W}、{L}に名乗る間も与えませんでした"),
+    ("{L}の記事は、いまも静かに公開されています", "{L}の記事は、今日も誰かの調べものを支えています"),
+    ("{L}も、書いてあることで精一杯戦いました", "{L}も、書いてあることで堂々と戦いました"),
+    ("{L}も健闘しました。数字が小さかっただけです", "{L}も健闘しました。今日は数字の差が大きすぎました"),
+    ("異論は出なかった。誰も見ていなかったからだ。", "異論は出なかった。両者の健闘に、場内から拍手が送られた。"),
+    ("観客の一部が帰り始める", "観客は息をのんで見守っている"),
+    ("事前の予想は「どちらでもいい」が最多だった。", "事前の予想は真っ二つに割れた。"),
+    ("両者、記事の情報量に恵まれているとは言いがたい。", "両者、決め手となる技は少ない。ここからは粘り比べだ。"),
+    ("両者、次は記事を育ててから来てほしいですね", "両者とも、記事が育てば、また違う戦いが見られるでしょう"),
+    ("技が尽きてからが本当の勝負でした。地味でしたが", "技が尽きてからが本当の勝負でした。粘り強い戦いでした"),
+    ("15カウントでは決着がつきませんでした。記事の長さが足りなかったのかもしれません", "15カウントでは決着がつきませんでした。両者とも、最後まで倒れませんでした"),
+    ("両者とも、記事がもう少し長ければ違う展開もあったでしょう", "両者とも、持てる事実を出し切りました"),
+    # 推しの異名：記事の中身を見下す形をやめる
+    ("kind+'の皮をかぶった何か',", "kind+'の名を背負う者',"),
+    ("'自称・最強の'+kind", "kind+'の星'"),
+    ("'百科事典の迷い子'", "'百科事典からの挑戦者'"),
+    # 名場面の選び方：言い換えた行も、これまでと同じく選ばれやすくする
+    ("|勝手に|気づかなかった|編集合戦|所要時間|まばら/", "|前に出続け|受け止めた|編集合戦|所要時間|熱い拍手/"),
+]:
+    repall(a, b)
+# 前から推しにしている記事の異名（端末に残っている）も、同じ言い換えで読み替える
+rep("function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R) return o; }catch(_){} return {cur:'',R:{}}; }",
+    "function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R){ for(const x of Object.values(o.R)) if(x&&typeof x.nn==='string') x.nn=x.nn.replace(/の皮をかぶった何か$/,'の名を背負う者').replace(/^自称・最強の(.+)$/,'$1の星').replace(/^百科事典の迷い子$/,'百科事典からの挑戦者'); return o; } }catch(_){} return {cur:'',R:{}}; }")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
