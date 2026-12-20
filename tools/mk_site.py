@@ -3920,6 +3920,51 @@ rep("let RINGPUSH=false, RINGQ='', RINGIGN=false;", "let RINGPUSH=false, RINGQ='
 #   一覧は欄を開いたときにしか描き直さないため、開いたまま今日の一戦を見ると「伏せています」のまま観戦ボタンが出なかった
 rep("function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return;", "function todayDone(cur){ if(!TD||!cur.today||cur.today.day!==TD.day) return; setTimeout(()=>{ try{ const e=$('#dh'); if(e&&e.dataset.ok) dhDraw(); }catch(_){} },0);")
 
+# ---- 203. 人気の推しには、横綱らしい目標を出す（2026-12-20 試作）
+#   大物食い（自分が年間1万回未満で、相手が10倍以上）は、年間1万回以上読まれる推し（例：Mr.Children）では条件に入らず、
+#   推しのカードの「次の目標」「大物に挑ませる」と、大物食い・ジャイアントキリング・ダークホースの称号が目標にならなかった
+#   人気の推し（年間の閲覧数が DH_MAXPV 以上）は、その3つの称号を挑戦を受けて立つ側の称号に替える（称号の数は12のまま。ダークホースの条件は変えない）
+#     横綱相撲：自分の10分の1以下しか読まれていない記事（格下）に10勝／土つかず：格下に負けも引き分けもなく10連勝／防衛：王者として王座を守った
+#   主ボタンは「挑戦者を迎え撃つ」（格下の記事から、まだ戦っていない相手を選ぶ）。格下に負けたら結果の推しの欄は「金星を献上…」
+#   推しの閲覧数は推しにしたとき・試合のときに記録する（x.pv）。前から推しにしている記事は、カードを描くときに読み込んで記録する
+rep("""['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];""",
+    """['dh','ダークホース','今週のダークホースに載った',x=>!!x.dh],['ch','王者','王座戦で王座を取った',x=>!!x.ch]];
+// 人気の推し（大物食いに入れない閲覧数）は、大物食い・ジャイアントキリング・ダークホースの代わりに、挑戦を受けて立つ側の称号
+const OSHI_YK=DH_RATIO;   // 自分の10分の1以下しか読まれていない記事を「格下」とみる（大物食いの裏返し）
+const oshiBig=x=>(x.pv||0)>=DH_MAXPV;
+const ykOf=(me,op)=>{ const a=pvOf(me), b=pvOf(op); return a>=DH_MAXPV&&b>0&&b*OSHI_YK<=a; };
+const OSHI_TB=OSHI_T.map(a=>a[0]==='gk'?['yk','横綱相撲','10分の1以下しか読まれていない記事の挑戦を、10回はね返した',x=>(x.yk||0)>=10]
+  :a[0]==='gk100'?['ykr','土つかず','10分の1以下しか読まれていない記事に、負けも引き分けもなく10連勝した',x=>(x.ykb||0)>=10]
+  :a[0]==='dh'?['df','防衛','王者として王座を守った',x=>!!x.df]:a);
+const oshiTL=x=>oshiBig(x)?OSHI_TB:OSHI_T;""")
+rep("function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of OSHI_T)", "function oshiTitles(x){ const nw=[]; x.t=x.t||{}; for(const [id,nm,,f] of oshiTL(x))")
+rep("if(!x.nn) x.nn=oshiNick(me); const out=", "if(!x.nn) x.nn=oshiNick(me); if(pvOf(me)) x.pv=pvOf(me); const out=")
+rep("const g=gkOf(me,op); if(g){ x.gk=(x.gk||0)+1; x.gm=Math.max(x.gm||0,g); }",
+    "const g=gkOf(me,op); if(g){ x.gk=(x.gk||0)+1; x.gm=Math.max(x.gm||0,g); } if(ykOf(me,op)){ x.yk=(x.yk||0)+1; x.ykrun=(x.ykrun||0)+1; x.ykb=Math.max(x.ykb||0,x.ykrun); }")
+rep("else { x.run=0; if(k==='l') x.l++; else x.dr++; }", "else { x.run=0; if(ykOf(me,op)){ x.ykrun=0; if(k==='l') out.kin=1; } if(k==='l') x.l++; else x.dr++; }")
+rep("if(!x.nn) x.nn=oshiNick(i); delete o.R[t];", "if(!x.nn) x.nn=oshiNick(i); if(pvOf(i)) x.pv=pvOf(i); delete o.R[t];")
+rep("function oshiNext(x){ for(const [id,txt,f] of OSHI_G){ if(x.t&&x.t[id]) continue; const T=OSHI_T.find(",
+    """const OSHI_GB=[['w1','1勝する',x=>[x.w,1]],['yk','10分の1以下しか読まれていない記事に10勝する',x=>[x.yk||0,10]],['r3','3連勝する',x=>[x.run||0,3]],['w10','10勝する',x=>[x.w,10]],
+  ['up','番狂わせで勝つ',x=>[x.up||0,1]],['ko','KO勝ちを5回する',x=>[x.ko||0,5]],['r5','5連勝する',x=>[x.run||0,5]],['ykr','格下に負けずに10連勝する',x=>[x.ykrun||0,10]],
+  ['ch','王座戦で王座を取る',null],['df','王者として王座を守る',null],['w30','30勝する',x=>[x.w,30]]];
+function oshiNext(x){ for(const [id,txt,f] of (oshiBig(x)?OSHI_GB:OSHI_G)){ if(x.t&&x.t[id]) continue; const T=oshiTL(x).find(""")
+rep("""function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
+  const got=OSHI_T.filter(a=>x.t&&x.t[a[0]]),""",
+    """const OSHI_PVQ=new Set();   // 閲覧数を読み込み中の推し
+function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
+  if(x.pv===undefined&&!OSHI_PVQ.has(o.cur)){ const t=o.cur; OSHI_PVQ.add(t); loadTitle(t).then(i=>{ const o2=oshiGet(), y=o2.R[t]; if(!y) return; y.pv=i>=0?pvOf(i):0; oshiTitles(y); oshiPut(o2); if(o2.cur===t) oshiDraw(); }).catch(()=>{}); }
+  if(THRONE&&THRONE.champ&&THRONE.champ.title===o.cur&&THRONE.champ.defenses>=1&&!x.df){ x.df=1; oshiTitles(x); oshiPut(o); }
+  const TL=oshiTL(x), got=TL.filter(a=>x.t&&x.t[a[0]]),""")
+rep("""<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>""",
+    """<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>${oshiBig(x)?`<div class="fsub">年間${jn(x.pv)}回読まれる人気記事。大物食いではなく、小さな記事の挑戦を受けて立つ側</div>`:''}""")
+rep("""<button type="button" class="btn big" id="oshigo">大物に挑ませる</button>""", """<button type="button" class="btn big" id="oshigo">${oshiBig(x)?'挑戦者を迎え撃つ':'大物に挑ませる'}</button>""")
+rep("""<summary>称号 ${got.length}／${OSHI_T.length}</summary><ul>${OSHI_T.map(""", """<summary>称号 ${got.length}／${TL.length}</summary><ul>${TL.map(""")
+rep("""  for(let k=0;k<12&&op<0;k++){ const t=POPULAR[""",
+    """  if(oshiBig(x)){ for(let k=0;k<20&&op<0;k++){ let i=-1; try{ i=await rnd([me]); }catch(_){} if(i>=0&&i!==me&&!x.o[F[i][1]]&&!BLOCK.has(i)&&!isChamp(i)&&ykOf(me,i)) op=i; } }   /* 人気の推し：格下の記事から、まだ戦っていない挑戦者を選ぶ */
+  else for(let k=0;k<12&&op<0;k++){ const t=POPULAR[""")
+rep("const msg=X.dup?'この相手との勝敗は記録ずみ':ML[0]", "const msg=X.dup?'この相手との勝敗は記録ずみ':X.kin?'金星を献上…<small>格下の記事に土をつけられた。横綱にも負ける日はある</small>':ML[0]")
+rep("THRONE=d; const c=d.champ; el.hidden=false;", "THRONE=d; const c=d.champ; el.hidden=false; try{ const o=oshiGet(), x=o.R[o.cur]; if(x&&!x.df&&c&&c.title===o.cur&&c.defenses>=1) setTimeout(oshiDraw,0); }catch(_){}")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
