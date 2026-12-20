@@ -3764,7 +3764,7 @@ async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=nul
   const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(x&&!x.dh&&j.rows.some(r=>r.t===o.cur)){ x.dh=1; oshiTitles(x); oshiPut(o); oshiDraw(); } }
 { const d=$('#dhx'); if(d) d.addEventListener('toggle',()=>{ if(d.open) dhDraw(); }); }
 document.addEventListener('click',e=>{ const t=e.target; if(!t||!t.closest) return;
-  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r) r.querySelectorAll('.oo').forEach(d=>{ const b=d.querySelector('[data-oshi]'), mine=b?b===a:!!d.querySelector('.oo-cur'); if(mine) d.querySelector('[data-oshi],.oo-cur').outerHTML='<span class="oo-cur">★ 推し</span>'; else if(!b&&d.querySelector('.oo-cur')){ const k=d===r.firstElementChild?current.ai:current.bi; d.querySelector('.oo-cur').outerHTML=`<button type="button" class="btn small" data-oshi="${k}">★ 推しにする</button>`; } }); return; }
+  const a=t.closest('[data-oshi]'); if(a){ e.preventDefault(); const i=+a.dataset.oshi; if(!F[i]) return; oshiSet(i); const r=a.closest('.oshiops'); if(r&&current) r.outerHTML=oshiOps(current.ai,current.bi,current.mode); return; }
   const g=t.closest('.dh-go'); if(g){ e.preventDefault(); const d=$('#dh'); if(d){ d.scrollIntoView({behavior:'smooth',block:'start'}); dhDraw(true); } } });
 oshiDraw();
 
