@@ -290,6 +290,13 @@ html:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden
 .cols{display:grid;gap:6px;margin-top:16px;max-width:420px}.cols .you{justify-self:start;margin-bottom:2px}
 .colb{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;background-image:linear-gradient(var(--hl),var(--hl));background-repeat:no-repeat;background-size:var(--p,0%) 3px;background-position:0 100%}.colb .dexp{font-size:12px;color:var(--muted);font-weight:400}
 .rechal{display:block;margin-top:8px}
+.fnote>summary{cursor:pointer;width:max-content;text-decoration:underline;text-underline-offset:3px;padding:4px 0}.fnote>span{display:block;margin-top:4px}
+#ring[hidden]{display:none!important}
+#ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
+#ring>.ringbar{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;align-items:center;min-height:48px;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+#ring .scoreboard{top:calc(48px + env(safe-area-inset-top,0px))}
+#ring .ringend{display:flex;justify-content:center}#ring:not(:has(.result)) .ringend{display:none}
+:root:has(#ring:not([hidden])),:root:has(#ring:not([hidden])) body{overflow:hidden}
 .fsns{margin-top:4px}.fsns a{color:inherit;font-weight:700}
 .morebox{margin-top:8px}.morebox .moreh{font-family:var(--f-display);font-weight:400;font-size:20px;margin:0 0 6px}
 details.more{border-top:1px solid var(--line)}details.more:last-child{border-bottom:1px solid var(--line)}
@@ -672,20 +679,13 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 
   <section id="oshi" class="card" hidden aria-live="polite"></section>
 
-  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
-  <nav class="toc" aria-label="遊びの目次"><div class="toch">目次</div><ol>
-    <li><a href="#today" onclick="event.preventDefault();document.getElementById('today').scrollIntoView()">今日の一戦</a><small>毎日入れ替わる、みんな同じ対戦</small></li>
-    <li><a href="#setup" onclick="event.preventDefault();document.getElementById('setup').scrollIntoView()">自由対戦</a><small>好きな2記事を戦わせる</small></li>
-    <li><a href="#pref" onclick="event.preventDefault();document.getElementById('pref').scrollIntoView()">都道府県を応援</a><small>ゆかりのある県の記事で戦う</small></li>
-    <li><a href="#throne" onclick="event.preventDefault();document.getElementById('throne').scrollIntoView()">王座戦</a><small>王者に挑んで王座を奪う</small></li>
-    <li><a href="#dh" onclick="event.preventDefault();document.getElementById('dh').scrollIntoView()">今週のダークホース</a><small>あまり読まれていない記事の大物食い</small></li>
-    <li><a href="#dg" onclick="event.preventDefault();document.getElementById('dg').scrollIntoView()">百科ダンジョン</a><small>リンクをたどって目的地へ</small></li>
-    <li><a href="#find" onclick="event.preventDefault();document.getElementById('find').scrollIntoView()">見つける</a><small>意外な仲間や一門を探す</small></li>
-  </ol></nav>
 
   <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
   <details class="more"><summary><b>王座戦</b><small>いまの王者に挑み、勝てば王座を奪う</small></summary>
   <section id="throne" class="card" hidden aria-live="polite"></section>
+  </details>
+  <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>
+  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   </details>
   <details class="more" id="dhx"><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
   <section id="dh" class="card"><div class="fsub">読み込んでいます…</div></section>
@@ -705,13 +705,13 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 
   <footer>
     <div class="record" id="record"></div>
-    <span>データ：2026年11月19日時点のWikidataと日本語版Wikipedia。災害・事件など扱わない題材は収録していません。件数はWikidataに記録されている数で、実際の総数とは限りません。Wikidataの数値に誤りが見つかったものは、日本語版の記事などで確かめて直しています。今日の一戦の記事のひとこと説明は、日本語版Wikipediaの記事の冒頭などから引いています（CC BY-SA 4.0、説明を押すと元の記事が開きます）。</span>
+    <details class="fnote"><summary>データについて</summary><span>データ：2026年11月19日時点のWikidataと日本語版Wikipedia。災害・事件など扱わない題材は収録していません。件数はWikidataに記録されている数で、実際の総数とは限りません。Wikidataの数値に誤りが見つかったものは、日本語版の記事などで確かめて直しています。今日の一戦の記事のひとこと説明は、日本語版Wikipediaの記事の冒頭などから引いています（CC BY-SA 4.0、説明を押すと元の記事が開きます）。</span></details>
     <span>百科拳典は個人が作った非公式のゲームです。Wikipedia・WikidataおよびWikimedia Foundationとは関係がなく、提携や承認も受けていません。WikipediaはWikimedia Foundationの登録商標です。</span>
     <span class="fsns">公式X：<a href="https://x.com/hyakkakenten" target="_blank" rel="noopener">@hyakkakenten</a>　<a href="privacy.html">データの扱い</a></span>
   </footer>
 </div>
 
-<script src="game.js?v=acfa1b56b0"></script>
+<script src="game.js?v=4e5e59a35f"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

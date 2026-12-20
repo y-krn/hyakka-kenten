@@ -3773,6 +3773,68 @@ oshiDraw();
 
 renderRec();
 (async()=>{ try{""")
+# ---- 198. トップを短くする（2026-12-20）
+#   機能が増えてトップが長くなったため、正面は「今日の一戦」と「自由対戦」だけにする（𝕏から来た人の多くが1試合目まで進んでいない）
+#   ・都道府県を応援（県ダービー・応援試合・県対抗の表）は「ほかの遊び方」へたたむ（王座戦の下）。たたんだ欄へ移るボタンは、開いてから移る（110 の仕組み）
+#   ・目次はやめる（「ほかの遊び方」と同じ並びを2回出していた。推し・県の欄が間に入り、1試合目の前から出ていた）
+#   ・推し選手の名勝負は、称号と同じく押すと開く形に
+#   ・足もとのデータの注記は「データについて」を押すと開く形に（非公式であることの断りは、そのまま出す）
+_pf = '  <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>\n'
+rep('\n' + _pf, '\n')
+rep_span('  <nav class="toc"', '</ol></nav>\n', '')
+rep('  <details class="more" id="dhx">', '  <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>\n' + _pf + '  </details>\n  <details class="more" id="dhx">')
+rep("""${x.b&&x.b.length?`<div><div class="oshi-fh">名勝負</div>${x.b.map(""", """${x.b&&x.b.length?`<details class="oshi-all"><summary>名勝負 ${x.b.length}</summary><div>${x.b.map(""")
+rep("""<button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div>`:''}""", """<button type="button" class="btn small" data-ob="${k}">観戦</button></div>`).join('')}</div></details>`:''}""")
+rep('    <span>データ：', '    <details class="fnote"><summary>データについて</summary><span>データ：')
+_k = s.index('<details class="fnote">'); _e = s.index('</span>\n', _k) + len('</span>')
+s = s[:_e] + '</details>' + s[_e:]
+repall(".fsns{margin-top:4px}", ".fnote>summary{cursor:pointer;width:max-content;text-decoration:underline;text-underline-offset:3px;padding:4px 0}.fnote>span{display:block;margin-top:4px}\n.fsns{margin-top:4px}")
+
+# ---- 199. 試合は画面いっぱいの別レイヤーで見せる（2026-12-20 試作）
+#   試合の経過と結果がトップページの途中に積み重なり、ページが長く分かりにくくなっていた。トップは「選ぶ場所」、試合は「見る場所」に分ける
+#   ・#ring を画面いっぱいの覆い（position:fixed）にし、うしろのページは動かさない。上に「閉じる」、結果の下に「トップに戻る」
+#   ・開くときに履歴を1つ積み、ブラウザの戻る（iPhoneの左端からのスワイプ）で閉じる。共有リンクから来たときは、下にトップの履歴を差し込んでから積む
+#   ・結果のボタンでトップの欄（自由対戦・推しのカード・王座戦・県の応援・ダンジョンなど）へ移るときは、先に覆いを閉じる（scrollIntoView で判定するので、ボタンごとの直しはいらない）
+#   ・置き場所は欄の後ろではなく body の最後（たたんだ欄の中に入って見えなくならないように）
+#   ・.ring{display:flex} が hidden より強いので、#ring[hidden] を明示して隠す（覆いが空のまま画面を覆わないように）
+rep("(current.mode?$('#throne'):current.today?$('#today'):$('#setup')).after(ring);", "if(ring.parentNode!==document.body) document.body.append(ring);")
+rep("  ring.innerHTML=`\n  ${ringHead(current.mode,current)}", "  ring.innerHTML=`<div class=\"ringbar\"><button type=\"button\" class=\"btn small ringx\">閉じる</button></div>\n  ${ringHead(current.mode,current)}")
+rep('<div id="res"></div>', '<div id="res"></div><div class="ringend"><button type="button" class="btn ringx">トップに戻る</button></div>')
+_tt = re.search(r"<title>(.*?)</title>", s).group(1)
+rep("oshiDraw();\n\nrenderRec();\n", r"""oshiDraw();
+
+/* ---------- 試合のレイヤー：開く・閉じる・戻る操作 ---------- */
+let RINGPUSH=false, RINGQ='', RINGIGN=false;
+const RINGT0=/ ― 百科拳典$/.test(document.title)?__TOPTITLE__:document.title;   // 閉じたときのページの題名（共有リンクから来たときは、試合の題名になっているので戻す）
+try{ history.scrollRestoration='manual'; }catch(_){}
+const ringEl=()=>document.getElementById('ring');
+const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
+const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
+// pop：戻る操作で閉じたとき（履歴はもう戻っている）
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
+  if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
+{ const sb=startBattle; startBattle=function(...a){ let pushed=false;
+    if(!RINGPUSH){ try{ const here=location.pathname+location.search, base=ringBase(); if(here!==base) history.replaceState(null,'',base); history.pushState({hk:'ring'},'',here); RINGPUSH=pushed=true; }catch(_){} }
+    const out=sb.apply(this,a); RINGQ=location.search;
+    if(pushed&&!ringOn()){ RINGPUSH=false; RINGIGN=true; history.back(); }   // 試合が始まらなかったときは、積んだ履歴を戻す
+    return out; }; }
+addEventListener('popstate',()=>{ if(RINGIGN){ RINGIGN=false; return; } if(RINGPUSH&&ringOn()&&location.search!==RINGQ){ RINGPUSH=false; ringClose(true); } });
+document.addEventListener('click',e=>{ const b=e.target&&e.target.closest&&e.target.closest('.ringx'); if(b){ e.preventDefault(); ringClose(); } });
+// トップの欄へ移るときは、先に覆いを閉じる。覆いそのものへ移るときは、覆いのいちばん上へ
+{ const siv=Element.prototype.scrollIntoView; Element.prototype.scrollIntoView=function(...a){ const r=ringEl();
+    if(r&&!r.hidden){ if(this===r){ r.scrollTo({top:0}); return; } if(!r.contains(this)) ringClose(); }
+    return siv.apply(this,a); }; }
+
+renderRec();
+""".replace('__TOPTITLE__', json.dumps(_tt, ensure_ascii=False)))
+repall(".fsns{margin-top:4px}", r"""#ring[hidden]{display:none!important}
+#ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
+#ring>.ringbar{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;align-items:center;min-height:48px;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+#ring .scoreboard{top:calc(48px + env(safe-area-inset-top,0px))}
+#ring .ringend{display:flex;justify-content:center}#ring:not(:has(.result)) .ringend{display:none}
+:root:has(#ring:not([hidden])),:root:has(#ring:not([hidden])) body{overflow:hidden}
+.fsns{margin-top:4px}""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
