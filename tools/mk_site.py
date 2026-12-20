@@ -3992,6 +3992,21 @@ for a, b in [
 rep("function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R) return o; }catch(_){} return {cur:'',R:{}}; }",
     "function oshiGet(){ try{ const o=JSON.parse(localStorage.getItem(OSHI_KEY)||'null'); if(o&&typeof o==='object'&&o.R){ for(const x of Object.values(o.R)) if(x&&typeof x.nn==='string') x.nn=x.nn.replace(/の皮をかぶった何か$/,'の名を背負う者').replace(/^自称・最強の(.+)$/,'$1の星').replace(/^百科事典の迷い子$/,'百科事典からの挑戦者'); return o; } }catch(_){} return {cur:'',R:{}}; }")
 
+# ---- 205. YouTube から来た人を「YouTube」として数える（2026-12-20）
+#   YouTube のアプリから開くと来た元（document.referrer）が空になりやすく、「直接」に混ざる。リンクに ?via=yt を付けて貼り、来た元をはっきりさせる
+#   置き場所を分けたいときは ?via=yt-ch（チャンネルのリンク）のように yt- の後ろに書く。来た元のサイト（ref）として via-yt-ch の形で届き、種類はどれも yt
+#   via が無くても、youtube.com・youtu.be・Android の YouTube アプリから来た人は yt にする
+#   読み取ったら、アドレスから via を消す（ブックマークや貼り直しで、あとから来た人の来た元が YouTube に化けないように）
+rep(r"""/* 来た元の種類（このタブで最初に開いたときの来た元。対戦数を送るときに使う。タブを閉じると消える） */""",
+    r"""/* 来た元の印（?via=yt など。英小文字・数字・ハイフンで20字まで）。読み込んだときに一度だけ読み、アドレスからは消す */
+const VIA=(()=>{ try{ const v=(new URLSearchParams(location.search).get('via')||'').toLowerCase(); return /^[a-z0-9-]{1,20}$/.test(v)?v:''; }catch(_){ return ''; } })();
+/* 来た元の種類（このタブで最初に開いたときの来た元。対戦数を送るときに使う。タブを閉じると消える） */""")
+rep(r"""?'waiwai':!h?'direct':""", r"""?'waiwai':/^yt(-|$)/.test(VIA)||/(^|\.)(youtube\.com|youtu\.be)$|^com\.google\.android\.youtube$/.test(h)?'yt':!h?'direct':""")
+rep(r"""if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();""", r"""if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase(); if(VIA) ref='via-'+VIA;""")
+rep(r"""filter(k=>!['nostat','v'].includes(k))""", r"""filter(k=>!['nostat','v','via'].includes(k))""")
+rep(r"""function sendVisit(){""", r"""if(VIA){ try{ const u=new URL(location.href); u.searchParams.delete('via'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); }catch(_){} }
+function sendVisit(){""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
