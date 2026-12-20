@@ -191,9 +191,9 @@ async function challenge(env, req, ctx) {
 }
 
 // ---------- 今週のダークホース（2026-12-19 試作） ----------
-//   あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝ったら「大物食い」。週（日本時間の月曜始まり）ごとに、記事ごとの倒した相手の数で並べる
+//   あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝ったら「大物食い」。週（日本時間の月曜始まり）ごとに、記事ごとのいちばん大きな格差（相手の閲覧数÷自分の閲覧数）で並べる（たくさん戦わせた記事が上に来やすくならないように）
 //   同じ組み合わせは週に1回だけ数える（勝敗は記事のデータで決まり、何度送っても同じ）。勝敗と閲覧数は、届いたときにサーバーで計算し直して確かめる
-//   持つのは記事と、最初に届けた人が名乗った名前（王座戦と同じ扱い。非表示は /api/admin/hide の dh）だけ。IPアドレス・ブラウザの番号は持たない。2週より前の分は1時間ごとの片付けで消す
+//   持つのは記事と、その組み合わせを最初に届けた人が名乗った名前（見つけた人は、いちばん大きな格差の勝ちを届けた人）（王座戦と同じ扱い。非表示は /api/admin/hide の dh）だけ。IPアドレス・ブラウザの番号は持たない。2週より前の分は1時間ごとの片付けで消す
 const DH_RATIO = 10, DH_MAXPV = 10000;   // ページ側（mk_site.py 197）と同じ値
 let DHOK = false;
 async function dhTables(env) {   // 表がなければ作る（プレビュー用のデータベースにも、本番にも、そのまま使える）
@@ -205,12 +205,12 @@ async function dhTables(env) {   // 表がなければ作る（プレビュー�
 }
 const dhWeek = (t = Date.now()) => { const d = new Date(t + 9 * 3600e3); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
 const dhPlus = (w, n) => new Date(Date.parse(w + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-async function dhRank(env, week, lim) {   // 倒した相手の多い順。同じ数なら、いちばんの大物との閲覧数の差が大きいほう、先に届いたほう
-  const r = await env.DB.prepare(`SELECT w AS t, MAX(wd) AS d, MAX(wpv) AS pv, COUNT(*) AS n, MAX(lpv) AS bpv,
-      (SELECT x.l FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bt,
-      (SELECT x.ld FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC LIMIT 1) AS bd,
-      (SELECT x.name FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.at, x.rowid LIMIT 1) AS who
-    FROM dh_win g WHERE g.week = ? GROUP BY g.w ORDER BY n DESC, MAX(lpv) * 1.0 / MAX(MAX(wpv), 1) DESC, MIN(at) LIMIT ?`).bind(week, lim).all();
+async function dhRank(env, week, lim) {   // いちばん大きな格差（倒した相手の閲覧数 ÷ 自分の閲覧数）の大きい順。同じなら先に届いたほう。倒した数は添えるだけ
+  const r = await env.DB.prepare(`SELECT w AS t, MAX(wd) AS d, MAX(wpv) AS pv, COUNT(*) AS n, MAX(lpv) * 1.0 / MAX(MAX(wpv), 1) AS g, MAX(lpv) AS bpv,
+      (SELECT x.l FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC, x.at LIMIT 1) AS bt,
+      (SELECT x.ld FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC, x.at LIMIT 1) AS bd,
+      (SELECT x.name FROM dh_win x WHERE x.week = g.week AND x.w = g.w ORDER BY x.lpv DESC, x.at LIMIT 1) AS who
+    FROM dh_win g WHERE g.week = ? GROUP BY g.w ORDER BY g DESC, MIN(at) LIMIT ?`).bind(week, lim).all();
   return r.results || [];
 }
 async function dhGet(env, req) {

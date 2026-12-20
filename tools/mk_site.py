@@ -3567,7 +3567,7 @@ rep(r""".ring{position:relative}""", r""".ring{position:relative}
 repall("fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>[])", "norandGet()")
 rep("let HOLDS=null; function holdsGet(){", "let NRP=null; function norandGet(){ return NRP||(NRP=fetch('data/norand.json?v='+VER).then(r=>r.ok?r.json():[]).catch(()=>{ NRP=null; return []; })); }\nlet HOLDS=null; function holdsGet(){")
 # ---- 197. 今週のダークホース・推し選手（2026-12-19 試作）
-#   今週のダークホース：あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝つと「大物食い」。週ごとに、記事ごとの倒した相手の数で並べる（サーバーの /api/dh。勝敗と閲覧数はサーバーで確かめる）
+#   今週のダークホース：あまり読まれていない記事（年間の閲覧数1万回未満）が、10倍以上読まれている記事に勝つと「大物食い」。週ごとに、記事ごとのいちばん大きな格差（相手の閲覧数÷自分の閲覧数）で並べる（サーバーの /api/dh。勝敗と閲覧数はサーバーで確かめる）
 #     見つけた人：その週にその記事で最初に大物食いを送った人の名前（王座戦と同じ名前 hk-name）。名前のほかは送らない
 #   推し選手：記事を1つ看板にして、戦績・称号・名勝負をためる。この端末だけに保存（hk-oshi）。選手は強くならない。同じ相手との勝敗は1回だけ数える
 #     推しの演出：推しにした瞬間の「専属契約」の場面、記事の事実から作る異名（固定）、入場・得点板の★推し、客席の声援1行、推しの勝ち負けの判定札と紙テープ、結果の推しの欄
@@ -3603,6 +3603,7 @@ rep("\n</style>\n</head>", r"""
 .dh-rk{font-family:var(--f-display);font-size:20px;min-width:1.4em;text-align:center}
 .dh-b small{margin-left:6px;font-size:12px;color:var(--muted)}
 .dh-b .dh-s{font-size:12px;color:var(--muted)}
+.dh-g{font-size:13px;margin:2px 0}.dh-g b{font-family:var(--f-display);font-size:18px;color:var(--hl-ink);background:var(--hl);padding:0 6px;border-radius:3px;margin-right:2px}
 .dh-prev{font-size:13px;display:flex;flex-direction:column;gap:2px}
 .dh-name{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .dh-name input{max-width:16em;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line);border-radius:8px}   /* 百科ダンジョンの記事名の欄（#dgpin）と同じ見た目 */
@@ -3751,12 +3752,12 @@ async function dhDraw(fresh){ const el=$('#dh'); if(!el||!API) return; let j=nul
   try{ j=await fetch(API+'/api/dh'+(fresh||!DHJ?'?t='+Date.now():'')).then(r=>r.ok?r.json():null); }catch(_){}
   if(!j||!j.rows){ if(!el.dataset.ok) el.innerHTML='<div class="fsub">読み込めませんでした</div>'; return; } DHJ=j; el.dataset.ok=1;
   let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){}
-  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small>年間${jn(r.pv)}回</small></div><div class="dh-s">倒した大物 <b>${r.n}</b>　いちばんの大物：${esc(r.bd)}（年間${jn(r.bpv)}回）</div><div class="dh-s">見つけた人：${esc(r.who)}</div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
+  const row=(r,k)=>`<div class="dh-row"><span class="dh-rk">${k+1}</span><div class="dh-b"><div><b>${esc(r.d)}</b><small>年間${jn(r.pv)}回</small></div><div class="dh-g"><b>${jn(Math.round(r.g))}倍</b>の相手、${esc(r.bd)}（年間${jn(r.bpv)}回）に勝った</div><div class="dh-s">倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div></div><button type="button" class="btn small" data-dh="${k}">観戦</button></div>`;
   const P=j.prev&&j.prev.rows||[];
   el.innerHTML=`<div class="sechead"><h2>今週のダークホース</h2><span>あまり読まれていない記事の大物食い</span></div>
-  <div class="dh-wk">${esc(mdS(j.week))}〜${esc(mdS(j.end))}　年間の閲覧数が10倍以上ちがう相手に勝った数</div>
+  <div class="dh-wk">${esc(mdS(j.week))}〜${esc(mdS(j.end))}　自分より何倍も読まれている相手に勝った、格差の大きい順</div>
   <div>${j.rows.length?j.rows.map(row).join(''):'<p class="fsub">今週はまだいません。あまり読まれていない記事で、よく読まれている記事に勝つと載ります。</p>'}</div>
-  ${P.length?`<div class="dh-prev"><div class="dh-fh">先週のダークホース</div>${P.map((r,k)=>`<div>${k+1}位 <b>${esc(r.d)}</b>　倒した大物 ${r.n}　見つけた人：${esc(r.who)}</div>`).join('')}</div>`:''}
+  ${P.length?`<div class="dh-prev"><div class="dh-fh">先週のダークホース</div>${P.map((r,k)=>`<div>${k+1}位 <b>${esc(r.d)}</b>　${jn(Math.round(r.g))}倍の${esc(r.bd)}に勝った　見つけた人：${esc(r.who)}</div>`).join('')}</div>`:''}
   <div class="oshi-msg fsub" aria-live="polite"></div>
   <label class="dh-name">見つけた人として載る名前<input id="dhN" maxlength="16" placeholder="名無し" value="${esc(nm)}" autocomplete="off"></label>`;
   el.querySelectorAll('[data-dh]').forEach(b=>b.onclick=()=>{ const r=j.rows[+b.dataset.dh]; if(r) pairGo(r.t,r.bt,el.querySelector('.oshi-msg')); });
