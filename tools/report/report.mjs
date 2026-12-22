@@ -79,10 +79,12 @@ L.push('', '## 遊ばれ方（ゲームの記録）');
 L.push(`- 対戦（王座戦以外）  ${n(pw.n)}戦 ${diff(pw.n, pp.n)}、遊んだブラウザ（日ごとの延べ） ${n(pw.u)} ${diff(pw.u, pp.u)}`);
 // 遊び方ごとの内訳（日ごとの合計から）
 try {
-  const KQ = "SELECT " + ['t', 'm', 'f', 'd'].map(x => `COALESCE(SUM(CASE WHEN k = '${x}' THEN n END), 0) AS ${x}`).join(', ') + " FROM daily_stats WHERE ev = 'play' AND day >= ? AND day < ?";
+  const KQ = "SELECT " + ['t', 'm', 'f', 'd', 'p', 'y', 'h'].map(x => `COALESCE(SUM(CASE WHEN k = '${x}' THEN n END), 0) AS ${x}`).join(', ') + " FROM daily_stats WHERE ev = 'play' AND day >= ? AND day < ?";
   const [kw, kp] = await Promise.all([one(KQ, DW), one(KQ, DP)]);
+  const fr = (a, k) => a.n - ['t', 'm', 'f', 'd', 'p', 'y', 'h'].reduce((z, x) => z + k[x], 0);   // 残りが自由対戦（特集の試合・推しの試合もここ）
   L.push(`  - 今日の一戦 ${n(kw.t)}戦 ${diff(kw.t, kp.t)}`, `  - あなたの代表戦 ${n(kw.m)}戦 ${diff(kw.m, kp.m)}`, `  - 仲間さがしから ${n(kw.f)}戦 ${diff(kw.f, kp.f)}`, `  - 百科ダンジョン ${n(kw.d)}戦 ${diff(kw.d, kp.d)}`,
-    `  - 自由対戦 ${n(pw.n - kw.t - kw.m - kw.f - kw.d)}戦 ${diff(pw.n - kw.t - kw.m - kw.f - kw.d, pp.n - kp.t - kp.m - kp.f - kp.d)}`);
+    `  - 都道府県の応援 ${n(kw.p)}戦 ${diff(kw.p, kp.p)}`, `  - 県ダービー ${n(kw.y)}戦 ${diff(kw.y, kp.y)}`, `  - ダークホースの観戦 ${n(kw.h)}戦 ${diff(kw.h, kp.h)}`,
+    `  - 自由対戦 ${n(fr(pw, kw))}戦 ${diff(fr(pw, kw), fr(pp, kp))}`);
   globalThis.KW = kw;
 } catch (_) {}
 // ---------- 開いた人から遊んだ人まで（日ごとの合計から。同じ人が2日来れば2と数える） ----------
