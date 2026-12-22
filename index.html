@@ -295,6 +295,11 @@ html:has(dialog.dexdlg[open]),html:has(dialog.dexdlg[open]) body{overflow:hidden
 #ring{position:fixed;inset:0;z-index:40;margin:0;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding:0 max(16px,calc((100vw - 860px)/2)) calc(40px + env(safe-area-inset-bottom,0px))}
 #ring>.ringbar{position:sticky;top:0;z-index:9;display:flex;justify-content:flex-end;align-items:center;min-height:48px;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
 #ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}#ring #res{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}#ring .scoreboard:not(.done){z-index:10}
+#ring:has(>.ringnext){--rx:max(16px,calc((100vw - 860px)/2));padding-bottom:0}
+#ring>.ringnext{position:sticky;bottom:0;z-index:9;display:flex;justify-content:center;gap:8px;margin:0 calc(-1*var(--rx));padding:10px var(--rx) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+#ring>.ringnext>.btn{display:flex;align-items:center;justify-content:center}#ring>.ringnext>.btn.big{flex:1;max-width:420px}
+#ring:has(#res[hidden])>.ringnext{display:none}
+body:has(#ring:not([hidden])>.ringnext) .achtoast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 #ring .scoreboard{top:calc(48px + env(safe-area-inset-top,0px))}
 #ring .ringend{display:flex;justify-content:center}#ring:not(:has(.result)) .ringend{display:none}
 :root:has(#ring:not([hidden])),:root:has(#ring:not([hidden])) body{overflow:hidden}
@@ -719,7 +724,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=2e00a2c23a"></script>
+<script src="game.js?v=9ec9984cae"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
