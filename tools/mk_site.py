@@ -4033,7 +4033,7 @@ rep("""      <button type="button" class="btn big" id="topref">県を応援す�
 rep("  if($('#mychal')) $('#mychal').onclick=", """  if(TDY){ const nb=document.createElement('nav'); nb.className='ringnext'; nb.setAttribute('aria-label','次の試合');
     nb.innerHTML='<button type="button" class="btn big" id="tofree">自由対戦で遊ぶ</button><button type="button" class="btn" id="topref">県を応援する</button>'; $('#ring').append(nb); }
   if($('#mychal')) $('#mychal').onclick=""")
-repall("#ring .scoreboard{top:", """#ring:has(>.ringnext){--rx:max(16px,calc((100vw - 860px)/2));padding-bottom:0}
+repall("#ring .scoreboard{top:", """#ring{--rx:max(16px,calc((100vw - 860px)/2))}#ring:has(>.ringnext):not(:has(#res[hidden])){padding-bottom:0}
 #ring>.ringnext{position:sticky;bottom:0;z-index:9;display:flex;justify-content:center;gap:8px;margin:0 calc(-1*var(--rx));padding:10px var(--rx) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
 #ring>.ringnext>.btn{display:flex;align-items:center;justify-content:center}#ring>.ringnext>.btn.big{flex:1;max-width:420px}
 #ring:has(#res[hidden])>.ringnext{display:none}
