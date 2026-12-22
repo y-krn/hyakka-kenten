@@ -4020,6 +4020,26 @@ rep('<div class="logbar"><h3>実況</h3><div style="display:flex;gap:6px"><butto
     '<div class="logbar"><h3>実況</h3></div>')
 repall("#ring .scoreboard{top:", "#ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}#ring #res{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}#ring .scoreboard:not(.done){z-index:10}\n#ring .scoreboard{top:")
 
+# ---- 207. 今日の一戦の結果で、次の試合への導線を結果から分け、画面の下の帯に出す（2026-12-22 試作）
+#   今日の一戦は1日1試合なので、次の1試合をすぐ始められる自由対戦を主のボタンにする。県の応援は副のボタンとして隣に残す
+#   ・結果のいちばん下ではスクロールするまで見えず、勝敗のすぐ下では結果と混ざってごちゃごちゃした（ユーザーの指摘）。結果の中には置かず、上の帯（閉じる）と対になる下の帯に分ける
+#   ・帯は #ring の最後に足し、画面の下に貼りつける。「結果を見る」を押すまでは出さない
+#   ・称号の知らせ（画面の下に出る）は、帯のボタンに重ならないよう帯の上へずらす
+#   ・戦績表へのボタン（補助）は結果の中の今までの場所に残す。ほかの種類の試合の結果は変えない
+rep("""      <button type="button" class="btn big" id="topref">県を応援する</button>
+      <button type="button" class="btn" id="tofree">自由対戦で遊ぶ</button>
+      <div style="flex-basis:100%"><button type="button" class="btn small" id="tdback">今日の一戦の戦績表へ</button></div>`""",
+    """      <button type="button" class="btn small" id="tdback">今日の一戦の戦績表へ</button>`""")
+rep("  if($('#mychal')) $('#mychal').onclick=", """  if(TDY){ const nb=document.createElement('nav'); nb.className='ringnext'; nb.setAttribute('aria-label','次の試合');
+    nb.innerHTML='<button type="button" class="btn big" id="tofree">自由対戦で遊ぶ</button><button type="button" class="btn" id="topref">県を応援する</button>'; $('#ring').append(nb); }
+  if($('#mychal')) $('#mychal').onclick=""")
+repall("#ring .scoreboard{top:", """#ring{--rx:max(16px,calc((100vw - 860px)/2))}#ring:has(>.ringnext):not(:has(#res[hidden])){padding-bottom:0}
+#ring>.ringnext{position:sticky;bottom:0;z-index:9;display:flex;justify-content:center;gap:8px;margin:0 calc(-1*var(--rx));padding:10px var(--rx) calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+#ring>.ringnext>.btn{display:flex;align-items:center;justify-content:center}#ring>.ringnext>.btn.big{flex:1;max-width:420px}
+#ring:has(#res[hidden])>.ringnext{display:none}
+body:has(#ring:not([hidden])>.ringnext) .achtoast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+#ring .scoreboard{top:""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
