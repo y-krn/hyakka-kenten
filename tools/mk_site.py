@@ -4031,6 +4031,13 @@ rep('<div class="logbar"><h3>実況</h3><div style="display:flex;gap:6px"><butto
     '<div class="logbar"><h3>実況</h3></div>')
 repall("#ring .scoreboard{top:", "#ring .ringctl{display:flex;gap:6px;margin-right:auto}#ring:has(.result) .ringctl{display:none}#ring #res{scroll-margin-top:calc(56px + env(safe-area-inset-top,0px))}#ring .scoreboard:not(.done){z-index:10}\n#ring .scoreboard{top:")
 
+# ---- 207. 今日の一戦の結果で、自由対戦を主のボタンにする（2026-12-22 試作）
+#   今日の一戦は1日1試合なので、次の1試合をすぐ始められる自由対戦をいちばん目立つボタンにする。県の応援は副のボタンとして隣に残す
+rep("""      <button type="button" class="btn big" id="topref">県を応援する</button>
+      <button type="button" class="btn" id="tofree">自由対戦で遊ぶ</button>""",
+    """      <button type="button" class="btn big" id="tofree">自由対戦で遊ぶ</button>
+      <button type="button" class="btn" id="topref">県を応援する</button>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
