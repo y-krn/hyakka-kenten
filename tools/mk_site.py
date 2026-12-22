@@ -4051,6 +4051,21 @@ repall("#ring .scoreboard{top:", """#ring{--rx:max(16px,calc((100vw - 860px)/2))
 body:has(#ring:not([hidden])>.ringnext) .achtoast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 #ring .scoreboard{top:""")
 
+# ---- 208. 王座戦・都道府県の応援・県ダービー・ダークホースの試合を、自由対戦と分けて数える（2026-12-23）
+#   どの遊びが続ける理由になっているかを比べるため。画面と試合は何も変えない
+#   ・対戦の内訳（/api/plays の k）に p 都道府県の応援・y 県ダービー・h ダークホースの観戦を足す。今までは残り（自由対戦）に入っていた
+#   ・王座戦は対戦の数（plays）には入れていないので、今までどおり入れない。挑戦を送るときに端末の種類と来た元の種類を添え、サーバーで別の合計（ev＝throne）に足す。計測なしの端末では添えない
+rep("k=c.today?'t':c.orig&&c.orig.k==='mine'?'m':c.orig&&c.orig.k==='fam'?'f':'';", "O=c.orig||{}, k=c.today?'t':O.k==='pref'?(O.derby?'y':'p'):({mine:'m',fam:'f',dh:'h'})[O.k]||'';")
+rep("for(const x of ['t','m','f','d']){ const v=Math.min(left,", "for(const x of ['t','m','f','d','p','y','h']){ const v=Math.min(left,")
+rep("async function pairGo(a,b,note){", "async function pairGo(a,b,note,from){")
+rep("if(r) pairGo(r.t,r.bt,el.querySelector('.oshi-msg'));", "if(r) pairGo(r.t,r.bt,el.querySelector('.oshi-msg'),'dh');")
+PG = "  say(''); sel[0]=i; sel[1]=j; streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); startBattle(); }"
+rep(PG, PG.replace("startBattle(); }", "if(from) ORIG={k:from}; startBattle(); }"))
+rep("reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId()})", "reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId(),...statTag()})")
+rep("function flushPlays(beacon){", """/* 王座戦の挑戦に添える、端末の種類（スマホか）と来た元の種類。計測なしの端末では添えない */
+function statTag(){ if(NOSTAT) return {}; let s='other', mob=0; try{ s=sessionStorage.getItem('hk-src')||'other'; }catch(_){} try{ mob=matchMedia('(pointer: coarse)').matches?1:0; }catch(_){} return {s,mob}; }
+function flushPlays(beacon){""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
