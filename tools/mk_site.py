@@ -4122,7 +4122,7 @@ function scBeep(){ try{ const t=SCA.currentTime, o=SCA.createOscillator(), g=SCA
 function scStop(){ SCT++; if(SCS){ SCS.getTracks().forEach(t=>t.stop()); SCS=null; } }
 function scHead(){ const o=scGet(); return `<div class="sechead"><h2>スキャン</h2><span>物に書いてある言葉で、大物を倒す</span></div>
   <div class="sc-boss"><small>本日の相手</small><b>${esc(o.b.replace(/ \(.*\)$/,''))}</b><div class="sc-hp" role="img" aria-label="相手の体力"><i></i></div>${o.win.length?`<span>倒した言葉：${esc(o.win.join('、'))}</span>`:o.best?`<span>いちばん惜しかった言葉：${esc(o.best.n)}（残り${o.best.p}%）</span>`:''}</div>`; }
-function scIdle(msg,photo){ const el=$('#scan'); if(!el) return; el.innerHTML=scHead()+`<div class="sc-msg" aria-live="polite">${msg||''}</div><button type="button" class="btn big" id="scopen">カメラを開く</button>${photo?'<div><button type="button" class="btn small" id="scph">写真で読み取る</button><input type="file" id="scfile" accept="image/*" hidden></div>':'<div class="sc-msg">はじめの1回だけ、読み取りの部品を約12MB読み込みます</div>'}`;
+function scIdle(msg,photo){ const el=$('#scan'); if(!el) return; el.innerHTML=scHead()+`<div class="sc-msg" aria-live="polite">${msg||''}</div><button type="button" class="btn big" id="scopen">カメラを開く</button>${photo?'<div><button type="button" class="btn small" id="scph">写真で読み取る</button><input type="file" id="scfile" accept="image/*" hidden></div>':'<div class="sc-msg">はじめの1回だけ、読み取りの部品を約10MB読み込みます</div>'}`;
   $('#scopen').onclick=scCam; if(photo){ $('#scph').onclick=()=>{ scAudio(); $('#scfile').click(); }; $('#scfile').onchange=e=>{ const f=e.target.files[0]; if(f) scPhoto(f); }; } }
 /* カメラ：まん中の帯（横2：縦1）だけを読む。帯のまん中の赤い点が狙い */
 async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
