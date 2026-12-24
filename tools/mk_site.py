@@ -4066,86 +4066,71 @@ rep("function flushPlays(beacon){", """/* 王座戦の挑戦に添える、端�
 function statTag(){ if(NOSTAT) return {}; let s='other', mob=0; try{ s=sessionStorage.getItem('hk-src')||'other'; }catch(_){} try{ mob=matchMedia('(pointer: coarse)').matches?1:0; }catch(_){} return {s,mob}; }
 function flushPlays(beacon){""")
 
-# ---- 209. 身近な言葉をスキャンして10人抜き（2026-12-24 試作）
-#   目の前の物の名前を入れると、その記事がそのままリングに上がり、弱い順の10人と続けて戦う。負けたらそこで終わり
-#   ・最初は「戦闘力」の数字を出していたが、2個目で飽きた（いつも同じ映像で、数字は点数でしかない）。数字の上下と実際の勝敗が食い違うこともあったので、やめた
-#   ・相手は data/scan.json の64体（有名どころ32・身近な物32）を弱い順に10段に分け、段ごとに1体。物ごとに決まる（同じ物なら、仇のほかは同じ相手）
-#   ・1試合1行：いつもの試合の実況から、勝った側の技の一文を引く。勝敗の計算は何も変えない
-#   ・仇：前の選手を止めた相手は残り、次にスキャンした物が最初に戦う（人数には数えず、負けても10人抜きへ進む）。倒すと消える
-#   ・人物は出さない（自由対戦へ案内する）
-#   ・記録はこの端末だけ（hk-scan2）
-#   ・data/scan.json は記事の記録そのものを持つので、配布データを作り直したら一緒に作り直す（node tools/scan_build.mjs <配布データの置き場所>）
-rep('  <section id="today" class="card tdload">', '  <section id="scan" class="card" hidden></section>\n\n  <section id="today" class="card tdload">')
+# ---- 209. バーコードを読み取ると、中に潜んでいた記事が出てくる（2026-12-24 試作）
+#   言葉を打つ「スキャン」（戦闘力の数字、10人抜き）は2つとも面白くなかった。答えを自分で入れているので、読み取る瞬間の驚きがない
+#   試すのは「カメラ → ピッ → 記事が出る」の瞬間だけ。対戦も記録も付けない
+#   ・番号から計算で1つに決まる（同じバーコードなら、誰がいつ読んでも同じ記事）。商品の情報は調べない。記事データを作り直すと変わりうる
+#   ・当たる記事：年間3,000回以上読まれている約20万記事。1割は、その束（data/a/ の1ファイル）でいちばん読まれている5記事から
+#   ・出さない記事：人物・人の集まり・企業・宗教・民族・政党、病気・薬・毒・事件・事故・戦争・性など（商品と関係があるように読めると困るもの）
+#   ・読み取りの部品は lib/zxing/（zxing-wasm 3.1.9、MIT）。カメラを開くときに初めて読む。映像と番号はどこにも送らない
+rep('  <section id="today" class="card tdload">', '  <section id="scan" class="card"></section>\n\n  <section id="today" class="card tdload">')
 rep("\n</style>\n</head>", r"""
-#scan{padding:16px;display:flex;flex-direction:column;gap:12px}#scan[hidden]{display:none}
-#scan>.btn{width:100%;box-sizing:border-box}
-#scan .sgw input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
-.sc-msg{font-size:13px;color:var(--muted)}.sc-msg:empty{display:none}
-.sc-foe{font-size:15px;line-height:1.5;padding:10px 12px;border-radius:8px;border:2px solid var(--hl);background:rgba(255,214,0,.12);overflow-wrap:anywhere}
-.sc-card{padding:14px 12px 4px;border:2px solid var(--ink);border-radius:8px}
-.sc-n{font-family:var(--f-display);font-size:26px;line-height:1.3;text-align:center;overflow-wrap:anywhere;padding-bottom:12px}.sc-n small{display:block;font-family:var(--f-body);font-size:12px;color:var(--muted)}
-.sc-l{list-style:none;margin:0;padding:0}
-.sc-l li{padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.6;overflow-wrap:anywhere;animation:scin .22s ease-out both}
-.sc-t{display:flex;align-items:baseline;gap:8px}.sc-t small{flex:none;font-size:12px;color:var(--muted)}.sc-t b{flex:1;min-width:0;font-size:15px}
-.sc-t em{flex:none;font-style:normal;font-size:12px;font-weight:700;padding:1px 8px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}.sc-t em.ng{background:var(--ink);color:var(--bg)}
-.sc-t em.wt{background:none;color:var(--muted)}
-.sc-e{text-align:center;padding:14px 0 12px;border-top:2px solid var(--ink)}.sc-e b{display:block;font-family:var(--f-display);font-weight:400;font-size:40px;line-height:1.2}.sc-e span{display:block;font-size:15px;margin-top:4px;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}
-@keyframes scin{from{opacity:0;transform:translateY(8px)}}
-.sc-own>summary{cursor:pointer;font-size:14px;padding:4px 0}
-.sc-r{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.sc-r span{flex:1;min-width:0;overflow-wrap:anywhere}.sc-r small{display:block;font-size:12px;color:var(--muted)}
-@media (prefers-reduced-motion: reduce){.sc-l li{animation:none}}
+#scan{padding:16px;display:flex;flex-direction:column;gap:12px}
+#scan>.btn.big{width:100%;box-sizing:border-box}
+.sc-msg{font-size:13px;line-height:1.6;color:var(--muted)}.sc-msg:empty{display:none}
+.sc-cam{position:relative;overflow:hidden;border-radius:8px;background:#000;aspect-ratio:4/3}
+.sc-cam video{width:100%;height:100%;object-fit:cover;display:block}
+.sc-cam::after{content:'';position:absolute;left:8%;right:8%;top:50%;height:3px;margin-top:-1px;background:#e53935;box-shadow:0 0 14px 4px rgba(229,57,53,.6)}
+.sc-out{text-align:center;padding:26px 12px;border:2px solid var(--ink);border-radius:8px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.sc-bar{font-variant-numeric:tabular-nums;letter-spacing:.16em;font-size:14px;color:var(--muted)}
+.sc-nm{font-family:var(--f-display);font-size:32px;line-height:1.35;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance;animation:scpop .4s cubic-bezier(.2,1.6,.4,1) both}
+.sc-ds{font-size:14px;line-height:1.6}.sc-ds a{color:inherit}.sc-ds:empty{display:none}
+@keyframes scpop{from{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion: reduce){.sc-nm{animation:none}}
 </style>
 </head>""")
-rep("""c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='dg'""", """c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='scan'?'10人抜きの最後の一戦':c&&c.orig&&c.orig.k==='dg'""")
-rep("""current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':''""", """current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':current.orig&&current.orig.k==='scan'?'<button type="button" class="btn" id="toorig">スキャンに戻る</button>':''""")
-rep("""o.k==='fam'?openFam(o.key):""", """o.k==='scan'?$('#scan').scrollIntoView({block:'start'}):o.k==='fam'?openFam(o.key):""")
 rep("  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();", r"""  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
-/* ---------- 身近な言葉をスキャンして10人抜き（2026-12-24 試作） ---------- */
-const SC_KEY='hk-scan2', SC_N=10;   // SC_N：何人抜きまで
-let SCP=null, SCD=null, SCR=null, SCBUSY=false, SCSKIP=false;   // 相手の64体・いま札に出している挑戦・読み取り中・早送り
-const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} o=o&&typeof o==='object'?o:{}; o.own=o.own||{}; return o; };
-const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
-const scLoad=()=>SCP||(SCP=(async()=>{ await fixLoad(); const j=await fetch('data/scan.json?v='+VER).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }); SCD=j.list.map(([t,g,p])=>({t,p,i:TIX[t]!==undefined?TIX[t]:register(j.rec[t])})).sort((a,b)=>a.p-b.p); return SCD; })().catch(e=>{ SCP=null; throw e; }));
-// 10人の相手：弱い順の64体を10段に分け、段ごとに1体
-function scFoes(x){ const o=[]; for(let k=0;k<SC_N;k++){ const g=SCD.slice(Math.floor(k*SCD.length/SC_N),Math.floor((k+1)*SCD.length/SC_N)).filter(y=>y.i!==x); o.push(g[hash('scan/'+F[x][1]+'/'+k)%g.length].i); } return o; }
-// 1試合1行：勝った側の技の一文。その記事らしい事実の技を先に、同じ技はなるべく2度出さない
-const SC_META=['名前で殴る','多言語詠唱','長文で殴る','リンク網','リンク乱打','外部リンク渡り','画像攻撃','見出し連打','注目の視線','カテゴリ包囲'];
-function scLine(an,s,used){ let b=null; for(const l of an.r.log){ const m=(String(l.s||'').match(/【(.+?)】/)||[])[1]; if(!m||l.side!==s) continue; const v=(l.d||0)-(used.has(m)?200:0)-(SC_META.includes(m)||/マウント$/.test(m)?40:0)+(m==='本来の用途'?15:0); if(!b||v>b.v) b={v,m,s:l.s}; } if(!b){ const l=an.r.log.filter(l=>l.side===s&&l.s).pop(); return l?'【比べ合い】'+l.s.replace(/^\d+本目、/,'').replace(/（\d+対\d+）$/,''):''; } used.add(b.m); return b.s.replace(/^（[^）]*）/,''); }
-const scBout=(x,f,used)=>{ const an=analyze(x,f), w=an.r.w; return {f,res:w===null?0:w===x?1:-1,s:w===null?'互いに一歩も引かず、同時に倒れた。':scLine(an,w===x?0:1,used)||F[w][0]+'が殴り勝った。'}; };
-function scPlay(x,ven){ const used=new Set(), v=ven!==null&&ven!==x?scBout(x,ven,used):null, L=[]; for(const f of scFoes(x).filter(f=>f!==ven)){ const b=scBout(x,f,used); L.push(b); if(b.res!==1) break; } const n=L.filter(b=>b.res===1).length; return {x,v,L,n,all:n===L.length,stop:n===L.length?null:L[L.length-1].f}; }
-const scRow=(b,lab,wait)=>`<div class="sc-t"><small>${lab}</small><b>${esc(F[b.f][0])}</b><em class="${wait?'wt':b.res===1?'':'ng'}">${wait?'…':b.res===1?'撃破':b.res===0?'相打ち':'敗れる'}</em></div>${wait?'':mark(b.s)}`;
-const scEnd=R=>`<div class="sc-e"><b>${R.all?'全員抜き！':R.n+'人抜き'}</b><span>${R.all?'もう止める相手がいない':'止めたのは「'+esc(F[R.stop][0])+'」'}</span></div>`;
-function scDraw(){ const el=$('#scan'); if(!el||!SCD) return; const o=scGet(), own=Object.entries(o.own).sort((a,b)=>b[1].k-a[1].k), R=SCR, v=o.ven&&TIX[o.ven.t]!==undefined?F[TIX[o.ven.t]][0]:null;
-  el.hidden=false; el.innerHTML=`<div class="sechead"><h2>スキャン</h2><span>目の前の物は、何人抜きできるか</span></div>
-  ${R?`<div class="sc-card"><div class="sc-n">${esc(F[R.x][0])}</div><ol class="sc-l">${(R.v?[scRow(R.v,'仇討ち')]:[]).concat(R.L.map((b,k)=>scRow(b,(k+1)+'人目'))).map(h=>'<li style="animation:none">'+h+'</li>').join('')}</ol>${scEnd(R)}</div>`:''}
-  ${v?`<div class="sc-foe">「${esc(o.ven.by)}」を止めた<b>「${esc(v)}」</b>が待っている。勝てる物は、近くにないか</div>`:''}
-  <span class="sgw"><input id="scin" placeholder="例：マグカップ、傘、机の上の物" aria-label="スキャンする物の名前" autocomplete="off" enterkeyhint="go"><ul class="sg" role="listbox" hidden></ul></span>
-  <div class="sc-msg" aria-live="polite"></div>
-  <button type="button" class="btn big" id="scdo">スキャン</button>
-  ${R&&!R.all?'<button type="button" class="btn" id="scgo">最後の一戦を見る</button>':''}
-  ${own.length?`<details class="sc-own"><summary>スキャンした物 ${own.length}</summary>${own.map(([,x])=>`<div class="sc-r"><span>${esc(x.n)}<small>${x.w?'止めたのは「'+esc(x.w)+'」':'全員抜き'}</small></span><b>${x.k}人抜き</b></div>`).join('')}</details>`:''}`;
-  const inp=$('#scin'), msg=el.querySelector('.sc-msg'), ul=el.querySelector('.sg'); let tm=null, seq=0; inp.addEventListener('focus',()=>liftInput(inp));
-  inp.addEventListener('input',()=>{ clearTimeout(tm); const q=inp.value.trim(), my=++seq; if(!q){ showSugg(inp,ul,[]); return; } tm=setTimeout(async()=>{ try{ const L=await suggest(q); if(my===seq&&!SCBUSY) showSugg(inp,ul,L); }catch(_){} },250); });
-  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing&&!(ul._on>=0&&!ul.hidden)){ e.preventDefault(); $('#scdo').click(); } });
-  $('#scdo').onclick=()=>{ seq++; clearTimeout(tm); scScan(inp.value.trim(),msg); };
-  if($('#scgo')) $('#scgo').onclick=()=>{ MODE=null; ORIG={k:'scan'}; startBattle([R.x,R.stop]); }; }
-// 相手の名前が出て、一拍おいて勝敗と技が出る。勝ち進むほど間を長くする。札を押すと早送り
-async function scShow(R){ const el=$('#scan'), wait=ms=>new Promise(r=>{ const t0=performance.now(), f=()=>SCSKIP||performance.now()-t0>=ms?r():setTimeout(f,40); f(); }); SCSKIP=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.innerHTML=`<div class="sechead"><h2>スキャン</h2><span>押すと早送り</span></div><div class="sc-card"><div class="sc-n">${esc(F[R.x][0])}<small>入場</small></div><ol class="sc-l"></ol></div>`;
-  const c=el.querySelector('.sc-card'), ol=c.querySelector('ol'); c.onclick=()=>{ SCSKIP=true; }; el.scrollIntoView({behavior:SCSKIP?'auto':'smooth',block:'start'}); await wait(700);
-  const rows=(R.v?[[R.v,'仇討ち']]:[]).concat(R.L.map((b,k)=>[b,(k+1)+'人目']));
-  const see=e=>{ const d=e.getBoundingClientRect().bottom-innerHeight+24; if(d>0) window.scrollBy({top:d,behavior:SCSKIP?'auto':'smooth'}); };
-  for(let k=0;k<rows.length;k++){ const [b,lab]=rows[k], li=document.createElement('li'); li.innerHTML=scRow(b,lab,true); ol.append(li); see(li); await wait(450+Math.min(k,8)*90); li.innerHTML=scRow(b,lab); see(li); await wait(1300); }
-  c.insertAdjacentHTML('beforeend',scEnd(R)); see(c.lastElementChild); await wait(900); }
-async function scScan(v,msg){ if(SCBUSY) return; if(!v){ msg.textContent='目の前にある物の名前を入れてください'; return; } SCBUSY=true; msg.textContent='探しています…';
-  try{ const x=await loadTitle(v); if(x<0||BLOCK.has(x)){ msg.textContent=x<0?`「${v}」の記事は見つかりません。候補から選ぶか、別の呼び方で試してください`:`「${v}」は確認中のため使えません`; return; }
-    if(F[x][5]==='配慮'||(CL[x]&&CL[x][1]==='ヒト')){ msg.textContent='人はスキャンできません。下の自由対戦で戦えます'; return; }   // 物の遊びなので、人は出さない（「掃除機が清掃を発揮して襲いかかる」のような一文が、人を貶めて読めるため）
-    const o=scGet(), ven=o.ven&&TIX[o.ven.t]!==undefined?TIX[o.ven.t]:null, R=scPlay(x,ven); if(document.activeElement) document.activeElement.blur();
-    o.own[F[x][1]]={n:F[x][0],k:R.n,w:R.stop===null?'':F[R.stop][0]};
-    if(R.v&&R.v.res===1) delete o.ven; if(R.stop!==null&&!(R.v&&R.v.res!==1)) o.ven={t:F[R.stop][1],by:F[x][0]};   // 仇を倒せなかったときは、同じ仇が残る
-    scSet(o); SCR=R; await scShow(R); const y=scrollY; scDraw(); window.scrollTo(0,y); const e=$('#scan .sc-e'); if(e) e.scrollIntoView({block:'center'}); }
-  catch(_){ msg.textContent='読み込めませんでした。通信状態を確かめて、もう一度試してください'; } finally{ SCBUSY=false; } }
-scLoad().then(()=>scDraw()).catch(()=>{});""")
+/* ---------- バーコードを読み取ると、中に潜んでいた記事が出てくる（2026-12-24 試作） ---------- */
+let SCS=null, SCZ=null, SCA=null, SCT=0, SCL='';   // カメラの映像・読み取りの部品・音・読み取りの回（閉じたら進めて、前の回を止める）・前に読んだ番号
+const SC_FMT={formats:['EAN13','EAN8','UPCA'],tryHarder:true,tryRotate:true,maxNumberOfSymbols:1};
+const scLib=()=>SCZ||(SCZ=new Promise((ok,ng)=>{ const s=document.createElement('script'); s.src='lib/zxing/index.js?v=3.1.9'; s.onload=ok; s.onerror=ng; document.head.append(s); }).then(async()=>{ await ZXingWASM.prepareZXingModule({overrides:{locateFile:p=>'lib/zxing/'+p+'?v=3.1.9'},fireImmediately:true}); return ZXingWASM; }).catch(e=>{ SCZ=null; throw e; }));
+async function scRead(img){ const z=await scLib(), r=(await z.readBarcodes(img,SC_FMT)).find(x=>x.isValid&&/^\d{8}$|^\d{12,13}$/.test(x.text)); return r?(r.text.length===12?'0'+r.text:r.text):null; }
+// 読み取りの「ピッ」。音はボタンを押したときに用意しておく（あとからでは鳴らせない端末がある）
+function scAudio(){ try{ SCA=SCA||new (window.AudioContext||window.webkitAudioContext)(); if(SCA.state==='suspended') SCA.resume(); }catch(_){} }
+function scBeep(){ try{ const t=SCA.currentTime, o=SCA.createOscillator(), g=SCA.createGain(); o.type='square'; o.frequency.value=2000; g.gain.setValueAtTime(.12,t); g.gain.setValueAtTime(.12,t+.09); g.gain.linearRampToValueAtTime(0,t+.11); o.connect(g).connect(SCA.destination); o.start(t); o.stop(t+.12); }catch(_){} try{ navigator.vibrate&&navigator.vibrate(60); }catch(_){} }
+// 出さない記事
+const SC_NG=/グループ|バンド|ユニット|コンビ|デュオ|トリオ|企業|会社|メーカー|宗教|教派|宗派|民族|政党|政治|選挙|第\d+区|神|病|症|疾患|障害|感染|ウイルス|細菌|医薬|薬物|薬$|毒|事件|事故|災害|テロ|虐|殺|死|葬|犯罪|戦争|紛争|兵器|差別|性的|性風俗|ヤクザ|暴力団|寄生|害虫|化学的実体/;
+const scOk=(t,r)=>{ if(r.p||r.hold||r.f[5]==='配慮'||EXCL.has(t)) return false; const g=r.gen||{}; return !SC_NG.test([t,g.c||'',...(g.cc||[])].join('/')); };
+const scPv=r=>{ const m=(r.ext||[]).find(e=>e[0]==='_m'); return m&&m[5]||0; };
+// 番号 → 記事：番号で束（1ファイル）を選び、その中から1つ選ぶ。候補がなければ次の束へ
+async function scPick(code){ const nr=new Set(await norandGet()); for(let k=0;k<8;k++){ const b=await bucket(fnv('scan/'+code+'/'+k)%NB);
+    const L=Object.entries(b).filter(([t,r])=>scPv(r)>=3000&&!nr.has(t)&&scOk(t,r)).map(([t,r])=>({t,p:scPv(r)})).sort((a,b)=>b.p-a.p||(a.t<b.t?-1:1)); if(!L.length) continue;
+    const h=hash('scan/'+code+'/pick'), top=h%10===0?L.slice(0,5):L; return loadTitle(top[Math.floor(h/10)%top.length].t); } return -1; }
+function scStop(){ SCT++; if(SCS){ SCS.getTracks().forEach(t=>t.stop()); SCS=null; } }
+const scHead='<div class="sechead"><h2>スキャン</h2><span>バーコードの中に、何が潜んでいるか</span></div>';
+function scIdle(msg,photo){ const el=$('#scan'); el.innerHTML=scHead+`<div class="sc-msg" aria-live="polite">${msg||''}</div><button type="button" class="btn big" id="scopen">カメラを開く</button>${photo?'<div><button type="button" class="btn small" id="scph">写真で読み取る</button><input type="file" id="scfile" accept="image/*" capture="environment" hidden></div>':''}`;
+  $('#scopen').onclick=scCam; if(photo){ $('#scph').onclick=()=>{ scAudio(); $('#scfile').click(); }; $('#scfile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const m=$('#scan .sc-msg'); m.textContent='読み取っています…'; try{ const c=await scRead(f); if(c) scHit(c); else m.textContent='バーコードが見つかりません。大きく写して、もう一度試してください'; }catch(_){ m.textContent='読み取れませんでした。もう一度試してください'; } e.target.value=''; }; } }
+async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
+  el.innerHTML=scHead+'<div class="sc-cam"><video playsinline muted autoplay></video></div><div class="sc-msg" aria-live="polite">カメラを準備しています…</div><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), m=el.querySelector('.sc-msg');
+  try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none'); const lib=scLib();
+    if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
+    try{ await SCS.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(_){}
+    v.srcObject=SCS; await v.play().catch(()=>{}); await lib; }
+  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真で読み取ってください':'このブラウザではカメラが使えません。写真で読み取るか、SafariやChromeで開いてください',true); return; }
+  if(my!==SCT) return; m.textContent='商品のバーコードを、赤い線に合わせてください'; const cv=document.createElement('canvas'), cx=cv.getContext('2d',{willReadFrequently:true}); let last=null; const t0=performance.now();
+  while(my===SCT&&v.isConnected){ if(v.videoWidth){ cv.width=v.videoWidth; cv.height=v.videoHeight; cx.drawImage(v,0,0); let c=null; try{ c=await scRead(cx.getImageData(0,0,cv.width,cv.height)); }catch(_){} if(my!==SCT) return;
+      if(c&&(c.length===13||c===last)&&(c!==SCL||performance.now()-t0>3000)){ scHit(c); return; } last=c; }   // 8けたは読み違えやすいので、2回続けて同じときだけ。前に読んだ番号は、写ったままかもしれないので3秒待つ
+    if(performance.now()-t0>12000) m.textContent='読み取りにくいときは、少し離して、明るい所で平らにしてください'; await new Promise(r=>setTimeout(r,60)); } }
+// ピッ → 番号 → 記事の名前。カメラはすぐ次を読めるように開けたまま、1分使わないか画面を離れたら止める
+async function scHit(code){ SCL=code; scBeep(); const el=$('#scan'), my=++SCT, t0=performance.now(); el.innerHTML=scHead+`<div class="sc-out" aria-live="polite"><div class="sc-bar">${code}</div></div>`; const out=el.querySelector('.sc-out'); el.scrollIntoView({block:'nearest'});
+  let i=-1; try{ i=await scPick(code); }catch(_){} if(my!==SCT) return; if(i<0){ scStop(); scIdle('読み込めませんでした。通信状態を確かめて、もう一度試してください'); return; }
+  await new Promise(r=>setTimeout(r,Math.max(0,700-(performance.now()-t0)))); if(my!==SCT) return;
+  out.insertAdjacentHTML('beforeend',`<div class="sc-nm">${esc(F[i][0])}</div><div class="sc-ds" id="scds"></div>`); tdHint(i,'#scds');
+  el.insertAdjacentHTML('beforeend','<button type="button" class="btn big" id="scopen">次を読み取る</button><div class="sc-msg">番号から計算で決まります。商品とは関係ありません</div>'); $('#scopen').onclick=()=>SCS||(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)?scCam():scIdle('',true);
+  setTimeout(()=>{ if(my===SCT) scStop(); },60000); }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&SCS){ const on=!!$('#scan video'); scStop(); if(on) scIdle(); } });
+scIdle();""")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
