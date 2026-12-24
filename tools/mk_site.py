@@ -4099,6 +4099,8 @@ rep("\n</style>\n</head>", r"""
 </head>""")
 rep("""c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='dg'""", """c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='scan'?'今日の強敵に挑戦':c&&c.orig&&c.orig.k==='dg'""")
 rep("""current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':''""", """current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id="toorig">特集に戻る</button>':current.orig&&current.orig.k==='scan'?'<button type="button" class="btn" id="toorig">スキャンに戻る</button>':''""")
+# 番狂わせ：スキャンの試合では、画面に出している戦闘力が低いほうが勝ったときだけそう呼ぶ（いつもの判定は技なしの試合と比べるので、数字と食い違うことがある）。両方の数字があるときだけ合わせる
+rep("const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG};", "const an=analyze(ai,bi); if(ORIG&&ORIG.k==='scan') scUpset(ai,bi,an); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG};")
 rep("""o.k==='fam'?openFam(o.key):""", """o.k==='scan'?$('#scan').scrollIntoView({block:'start'}):o.k==='fam'?openFam(o.key):""")
 rep("  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();", r"""  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
 /* ---------- 身近な言葉をスキャンする（2026-12-24 試作） ---------- */
@@ -4147,6 +4149,9 @@ function scDraw(run){ const el=$('#scan'); if(!el||!SCD) return; const o=scGet()
 function scRun(el,p){ const c=el.querySelector('.sc-card'), n=c.querySelector('.sc-p'), end=()=>{ if(p) n.textContent=scNum(p); else n.textContent='測定不能'; c.classList.remove('run'); c.classList.add('hit'); };
   c.scrollIntoView({behavior:'smooth',block:'center'}); if(matchMedia('(prefers-reduced-motion: reduce)').matches){ end(); return; }
   const t0=performance.now(), iv=setInterval(()=>{ if(!c.isConnected){ clearInterval(iv); return; } if(performance.now()-t0>1600){ clearInterval(iv); end(); return; } n.textContent=p?scNum(100+Math.floor(Math.random()*9900)):'・・・'; },60); }
+// 番狂わせの判定を戦闘力に合わせ、締めの解説も食い違わないようにする
+function scUpset(ai,bi,an){ const w=an.r.w; if(w===null) return; const pw=i=>scHide(i)?0:scPower(i), a=pw(ai), b=pw(bi); if(!a||!b) return; const was=an.upset; an.upset=(w===ai?a<b:b<a);
+  if(was&&!an.upset) an.r.log=an.r.log.map(l=>/下馬評|番狂わせ|どの一行に負けた/.test(l.s||'')?{...l,s:l.s.replace(/「[^「」]*(下馬評|番狂わせ|どの一行に負けた)[^「」]*」/,'「事実どうしの、真っ向勝負でした」')}:l); }
 let SCBUSY=false;
 async function scScan(v,msg){ if(SCBUSY) return; if(!v){ msg.textContent='目の前にある物の名前を入れてください'; return; } SCBUSY=true; msg.textContent='読み取っています…';
   try{ const i=await loadTitle(v); if(i<0||BLOCK.has(i)){ msg.textContent=i<0?`「${v}」の記事は見つかりません。候補から選ぶか、別の呼び方で試してください`:`「${v}」は確認中のため使えません`; return; }

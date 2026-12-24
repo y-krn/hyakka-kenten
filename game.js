@@ -892,7 +892,7 @@ function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.data
 function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
-  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
+  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); if(ORIG&&ORIG.k==='scan') scUpset(ai,bi,an); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
   const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
@@ -2168,6 +2168,9 @@ function scDraw(run){ const el=$('#scan'); if(!el||!SCD) return; const o=scGet()
 function scRun(el,p){ const c=el.querySelector('.sc-card'), n=c.querySelector('.sc-p'), end=()=>{ if(p) n.textContent=scNum(p); else n.textContent='測定不能'; c.classList.remove('run'); c.classList.add('hit'); };
   c.scrollIntoView({behavior:'smooth',block:'center'}); if(matchMedia('(prefers-reduced-motion: reduce)').matches){ end(); return; }
   const t0=performance.now(), iv=setInterval(()=>{ if(!c.isConnected){ clearInterval(iv); return; } if(performance.now()-t0>1600){ clearInterval(iv); end(); return; } n.textContent=p?scNum(100+Math.floor(Math.random()*9900)):'・・・'; },60); }
+// 番狂わせの判定を戦闘力に合わせ、締めの解説も食い違わないようにする
+function scUpset(ai,bi,an){ const w=an.r.w; if(w===null) return; const pw=i=>scHide(i)?0:scPower(i), a=pw(ai), b=pw(bi); if(!a||!b) return; const was=an.upset; an.upset=(w===ai?a<b:b<a);
+  if(was&&!an.upset) an.r.log=an.r.log.map(l=>/下馬評|番狂わせ|どの一行に負けた/.test(l.s||'')?{...l,s:l.s.replace(/「[^「」]*(下馬評|番狂わせ|どの一行に負けた)[^「」]*」/,'「事実どうしの、真っ向勝負でした」')}:l); }
 let SCBUSY=false;
 async function scScan(v,msg){ if(SCBUSY) return; if(!v){ msg.textContent='目の前にある物の名前を入れてください'; return; } SCBUSY=true; msg.textContent='読み取っています…';
   try{ const i=await loadTitle(v); if(i<0||BLOCK.has(i)){ msg.textContent=i<0?`「${v}」の記事は見つかりません。候補から選ぶか、別の呼び方で試してください`:`「${v}」は確認中のため使えません`; return; }
