@@ -1,7 +1,7 @@
 # 静的ファイルに付けるヘッダー（Cloudflare Workers の静的ファイル。Worker を通るページ・API には効かない）
-# game.js は ?v= に中身の印が付くので、長く覚えておいてよい。文字コードも明記する（別のサイトの文書から読まれても日本語が化けないように）
+# game.js を控える時間は10分。公開直後は新旧の版が混ざり、新しい目印（?v=）で古い中身を受け取ることがあるので、長く控えさせない。文字コードも明記する（別のサイトの文書から読まれても日本語が化けないように）
 /game.js
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600
   Content-Type: text/javascript; charset=utf-8
 # 記事のデータは、よそのサイト（PLiCy に載せた版）からも読めるようにする（中身は公開のデータ）
 /data/*
