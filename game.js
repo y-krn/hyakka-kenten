@@ -2123,7 +2123,7 @@ renderRec();
 }catch(e){ $('#pickA').innerHTML='<div class="empty">記事データを読み込めませんでした。ページを再読み込みしてください。</div>'; return; }
   renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
 /* ---------- 身近な言葉をスキャンして10人抜き（2026-12-24 試作） ---------- */
-const SC_KEY='hk-scan2', SC_N=10;
+const SC_KEY='hk-scan2', SC_N=10;   // SC_N：何人抜きまで
 let SCP=null, SCD=null, SCR=null, SCBUSY=false, SCSKIP=false;   // 相手の64体・いま札に出している挑戦・読み取り中・早送り
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} o=o&&typeof o==='object'?o:{}; o.own=o.own||{}; return o; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
