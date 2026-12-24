@@ -1,6 +1,6 @@
-// 「スキャン」の戦闘力のものさし（data/scan.json）を作る：決まった64体の記事の記録と、それぞれの戦闘力
+// 「スキャン」の10人抜きの相手（data/scan.json）を作る：64体の記事の記録と、弱い順に並べるための強さ
 //   使い方: node tools/scan_build.mjs <配布データの置き場所>（配布データを作り直したら、これも作り直す）
-//   戦闘力の式は、画面の scPower（tools/mk_site.py の 209）と同じにする
+//   強さは、64体どうしの試合の勝ち（3/4）と残った体力の差（1/4）の平均。画面には出さない
 //   訂正表（fix.json・fixa）に載っている記事は選ばない（ここでは記録を直さずに入れるため）
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import zlib from 'node:zlib'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'), R=path.join(ROOT,'data')+'/', D=path.resolve(process.argv[2]||R)+'/';

@@ -885,14 +885,14 @@ prefDraw();
 
 /* ---------- 対戦 ---------- */
 let timer=null, current=null, MODE=null;   // MODE：王座戦の挑戦なら {res, no}
-function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='scan'?'今日の強敵に挑戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):'自由対戦')+'</div>';
+function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&c.orig.k==='scan'?'10人抜きの最後の一戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):'自由対戦')+'</div>';
   return `<div class="ringhead th">${m.replay?'王座戦の記録（'+esc(dt(m.res.at))+'）':'王座戦'} ／ 第${m.no}代王者 ${esc(m.res.champ.display)} に ${esc(m.res.challenger.display)} が挑む</div>`; }
 /* 入場の演出を消す。アニメを止めて中身を空にし、0.8秒は透明の覆いとして残して連打を受け止めてから取り除く */
 function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.dataset.gone) return; o.dataset.gone='1'; [o,...o.querySelectorAll('*')].forEach(x=>{ x.style.animation='none'; }); o.innerHTML=''; o.style.opacity='0'; o.style.background='transparent'; setTimeout(()=>o.remove(),800); }); }
 function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
-  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); if(ORIG&&ORIG.k==='scan') scUpset(ai,bi,an); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
+  if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
   const {r}=an; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */
   // 脚注：技の元になった事実ごとに番号を振る（同じ記事の同じ事実は同じ番号）
   // 脚注の注釈：本文に書いていない一つを添える（呼ばれた記事の説明、身近なものとの比べ、記事が作られた年月）
@@ -2122,61 +2122,52 @@ renderRec();
   sel[0]=NORAND.has(F[x][1])?await rnd([y],1):x; sel[1]=(y===sel[0]||NORAND.has(F[y][1]))?await rnd([sel[0]],1):y;
 }catch(e){ $('#pickA').innerHTML='<div class="empty">記事データを読み込めませんでした。ページを再読み込みしてください。</div>'; return; }
   renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
-/* ---------- 身近な言葉をスキャンする（2026-12-24 試作） ---------- */
-const SC_KEY='hk-scan', SC_MAX=3;
-let SCP=null, SCD=null, SCON=null;   // ものさし（64体）・いま札に出している記事
-const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} o=o&&typeof o==='object'?o:{}; o.own=o.own||{}; o.win=o.win||{}; const d=jstDay(); if(o.d!==d){ o.d=d; o.n=0; } return o; };
+/* ---------- 身近な言葉をスキャンして10人抜き（2026-12-24 試作） ---------- */
+const SC_KEY='hk-scan2', SC_N=10;
+let SCP=null, SCD=null, SCR=null, SCBUSY=false, SCSKIP=false;   // 相手の64体・いま札に出している挑戦・読み取り中・早送り
+const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} o=o&&typeof o==='object'?o:{}; o.own=o.own||{}; return o; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
-const scLeft=()=>Math.max(0,SC_MAX-(scGet().n||0));
-const scLoad=()=>SCP||(SCP=(async()=>{ await fixLoad(); const j=await fetch(HKD+'data/scan.json?v='+VER).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }); SCD=j.list.map(([t,g,p])=>({t,g,p,i:TIX[t]!==undefined?TIX[t]:register(j.rec[t])})); return SCD; })().catch(e=>{ SCP=null; throw e; }));
-// 数字を出さない記事：人物（存命・没年不明など文面を控えるものを含む）・人の集まり・宗教・民族・政党
-const scHide=i=>F[i][5]==='配慮'||!!(CL[i]&&(CL[i][1]==='ヒト'||/グループ|バンド|ユニット|コンビ|デュオ|トリオ|音楽家|宗教|教派|宗派|民族|政党|神/.test(CL[i].join('/'))));
-// 戦闘力：64体との試合の勝ち（3/4）と残った体力の差（1/4）を平均し、100〜10,000 の数字に広げる
-function scPower(x){ let s=0,n=0; for(const p of SCD){ if(p.i===x) continue; const r=analyze(x,p.i,true).r, w=r.w===null?.5:r.w===x?1:0, k=r.hp[0]/r.max[0]-r.hp[1]/r.max[1]; s+=w*.75+(.5+Math.max(-1,Math.min(1,k))/2)*.25; n++; } return Math.round(10**(2+2*s/n)); }
-const scClass=p=>p>=2500?'ヘビー級':p>=1500?'クルーザー級':p>=900?'ミドル級':p>=500?'ライト級':p>=250?'バンタム級':'フライ級';
-const scNum=p=>p.toLocaleString('ja-JP');
-// 今日の強敵：戦闘力1,000〜2,600の有名どころから、日付で1体（全員同じ）。身近な物を3つスキャンすれば、5〜8割は1体が勝てる強さ（2026-12-24 に確かめた）。自分と同じ記事のときは次の1体
-function scFoe(me){ const L=SCD.filter(x=>x.g==='f'&&x.p>=1000&&x.p<=2600).sort((a,b)=>hash('scan/'+a.t)-hash('scan/'+b.t)); const d=Math.floor(Date.parse(jstDay())/864e5); let k=d%L.length; if(me!==undefined&&L[k].i===me) k=(k+1)%L.length; return L[k]; }
-// 何と比べてどれくらいか：有名どころの下から数えて、超えたうちのいちばん上。どれも超えていなければ、いちばん近い相手
-function scCmp(i,p){ const L=SCD.filter(x=>x.i!==i), u=L.filter(x=>x.g==='f'&&x.p<p).sort((a,b)=>b.p-a.p)[0]; if(u) return `「${esc(u.t)}」（${scNum(u.p)}）<wbr>より上`; const c=[...L].sort((a,b)=>Math.abs(a.p-p)-Math.abs(b.p-p))[0]; return `「${esc(c.t)}」（${scNum(c.p)}）<wbr>とほぼ互角`; }
-// 強さの根拠：記事の事実の技を先に、記事の長さなどの技は後に
-const SC_META=['分身の術','正体開示','名前で殴る','多言語詠唱','年功序列','長文で殴る','リンク網','リンク乱打','外部リンク渡り','画像攻撃','見出し連打','注目の視線','カテゴリ包囲'];
-const scMoves=i=>[...(POOL[i]||[])].filter(m=>m[3]).sort((a,b)=>SC_META.includes(a[1])-SC_META.includes(b[1])||b[4]-a[4]).slice(0,3);
-function scDraw(run){ const el=$('#scan'); if(!el||!SCD) return; const o=scGet(), left=scLeft(), own=Object.entries(o.own).sort((a,b)=>(b[1].p||0)-(a[1].p||0)), i=SCON, foe=scFoe(i===null?undefined:i), won=o.win[o.d];
-  const p=i!==null&&!scHide(i)?(o.own[F[i][1]]||{}).p||0:0;
-  el.hidden=false; el.innerHTML=`<div class="sechead"><h2>スキャン</h2><span>目の前の物の名前を入れると、戦闘力が分かる</span></div>
-  ${i===null?'':`<div class="sc-card${run?' run':''}"><div class="sc-n">${esc(F[i][0])}</div><div class="sc-l">戦闘力</div>${p?`<div class="sc-p">${scNum(p)}</div>`:'<div class="sc-p no">測定不能</div>'}
-    <div class="sc-h">${p?`<span class="sc-k">${scClass(p)}</span><div class="sc-c">${scCmp(i,p)}</div>`:'<div class="sc-c">この選手は数字では測りません</div>'}
-    <ul class="sc-m">${scMoves(i).map(m=>`<li><b>${esc(m[8]||m[1])}</b>${esc(m[3])}</li>`).join('')}</ul></div></div>`}
-  <div class="sc-foe">今日の強敵　<b>${esc(F[foe.i][0])}</b>（${scNum(foe.p)}）${won?'<br>撃破：'+esc(won):''}</div>
-  ${i===null?'':'<button type="button" class="btn big" id="scgo">強敵に挑む</button>'}
-  ${left?`<span class="sgw"><input id="scin" placeholder="例：味噌汁、爪切り、机の上の物" aria-label="スキャンする言葉" autocomplete="off" enterkeyhint="search"><ul class="sg" role="listbox" hidden></ul></span>`:''}
-  <div class="sc-msg">${left?'':'今日のスキャンは終わりました。手持ちの選手で挑めます'}</div>
-  ${left?`<button type="button" class="btn${i===null?' big':''}" id="scdo">スキャン（残り${left}回）</button>`:''}
-  ${own.length?`<details class="sc-own"><summary>手持ちの選手 ${own.length}</summary>${own.map(([t,x])=>`<div class="sc-r"><span>${esc(x.n||t)}</span><b>${x.p?scNum(x.p):'―'}</b><button type="button" class="btn small" data-sc="${esc(t)}">選ぶ</button></div>`).join('')}</details>`:''}
-  <div class="sc-msg">試作用　<button type="button" class="btn small" id="scrst">回数を戻す</button></div>`;
-  const inp=$('#scin'), msg=el.querySelector('.sc-msg');
-  if(inp){ const ul=el.querySelector('.sg'); let tm=null, seq=0; inp.addEventListener('focus',()=>liftInput(inp));
-    inp.addEventListener('input',()=>{ clearTimeout(tm); const v=inp.value.trim(), my=++seq; if(!v){ showSugg(inp,ul,[]); return; } tm=setTimeout(async()=>{ try{ const L=await suggest(v); if(my===seq) showSugg(inp,ul,L); }catch(_){} },250); });
-    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing&&!(ul._on>=0&&!ul.hidden)){ e.preventDefault(); $('#scdo').click(); } }); }
-  if($('#scdo')) $('#scdo').onclick=()=>scScan(inp.value.trim(),msg);
-  if($('#scgo')) $('#scgo').onclick=()=>{ const f=scFoe(i); MODE=null; ORIG={k:'scan'}; startBattle([i,f.i]); if(current&&current.an.r.w===i){ const q=scGet(); q.win[q.d]=F[i][0]; scSet(q); } };
-  $('#scrst').onclick=()=>{ const q=scGet(); q.n=0; scSet(q); scDraw(); };
-  el.querySelectorAll('[data-sc]').forEach(b=>b.onclick=async()=>{ try{ const k=await loadTitle(b.dataset.sc); if(k<0||BLOCK.has(k)) return; SCON=k; scDraw(); el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_){ msg.textContent='読み込めませんでした。通信状態を確かめてください'; } });
-  if(run) scRun(el,p); }
-// 読み取りの演出：赤い線が往復し、数字が跳ねたあと、本当の戦闘力で止まる
-function scRun(el,p){ const c=el.querySelector('.sc-card'), n=c.querySelector('.sc-p'), end=()=>{ if(p) n.textContent=scNum(p); else n.textContent='測定不能'; c.classList.remove('run'); c.classList.add('hit'); };
-  c.scrollIntoView({behavior:'smooth',block:'center'}); if(matchMedia('(prefers-reduced-motion: reduce)').matches){ end(); return; }
-  const t0=performance.now(), iv=setInterval(()=>{ if(!c.isConnected){ clearInterval(iv); return; } if(performance.now()-t0>1600){ clearInterval(iv); end(); return; } n.textContent=p?scNum(100+Math.floor(Math.random()*9900)):'・・・'; },60); }
-// 番狂わせの判定を戦闘力に合わせ、締めの解説も食い違わないようにする
-function scUpset(ai,bi,an){ const w=an.r.w; if(w===null) return; const pw=i=>scHide(i)?0:scPower(i), a=pw(ai), b=pw(bi); if(!a||!b) return; const was=an.upset; an.upset=(w===ai?a<b:b<a);
-  if(was&&!an.upset) an.r.log=an.r.log.map(l=>/下馬評|番狂わせ|どの一行に負けた/.test(l.s||'')?{...l,s:l.s.replace(/「[^「」]*(下馬評|番狂わせ|どの一行に負けた)[^「」]*」/,'「事実どうしの、真っ向勝負でした」')}:l); }
-let SCBUSY=false;
-async function scScan(v,msg){ if(SCBUSY) return; if(!v){ msg.textContent='目の前にある物の名前を入れてください'; return; } SCBUSY=true; msg.textContent='読み取っています…';
-  try{ const i=await loadTitle(v); if(i<0||BLOCK.has(i)){ msg.textContent=i<0?`「${v}」の記事は見つかりません。候補から選ぶか、別の呼び方で試してください`:`「${v}」は確認中のため使えません`; return; }
-    const o=scGet(), t=F[i][1]; if(!o.own[t]){ if((o.n||0)>=SC_MAX) return; o.n=(o.n||0)+1; const x={n:F[i][0],d:o.d}; if(!scHide(i)) x.p=scPower(i); o.own[t]=x; scSet(o); }
-    SCON=i; scDraw(true); }catch(_){ msg.textContent='読み込めませんでした。通信状態を確かめて、もう一度試してください'; } finally{ SCBUSY=false; } }
-scLoad().then(()=>{ scDraw(); const r=$('#ring'); if(r) new MutationObserver(()=>{ if(r.hidden&&!SCBUSY&&!($('#scin')&&$('#scin').value)) scDraw(); }).observe(r,{attributes:true,attributeFilter:['hidden']}); }).catch(()=>{});
+const scLoad=()=>SCP||(SCP=(async()=>{ await fixLoad(); const j=await fetch(HKD+'data/scan.json?v='+VER).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }); SCD=j.list.map(([t,g,p])=>({t,p,i:TIX[t]!==undefined?TIX[t]:register(j.rec[t])})).sort((a,b)=>a.p-b.p); return SCD; })().catch(e=>{ SCP=null; throw e; }));
+// 10人の相手：弱い順の64体を10段に分け、段ごとに1体
+function scFoes(x){ const o=[]; for(let k=0;k<SC_N;k++){ const g=SCD.slice(Math.floor(k*SCD.length/SC_N),Math.floor((k+1)*SCD.length/SC_N)).filter(y=>y.i!==x); o.push(g[hash('scan/'+F[x][1]+'/'+k)%g.length].i); } return o; }
+// 1試合1行：勝った側の技の一文。その記事らしい事実の技を先に、同じ技はなるべく2度出さない
+const SC_META=['名前で殴る','多言語詠唱','長文で殴る','リンク網','リンク乱打','外部リンク渡り','画像攻撃','見出し連打','注目の視線','カテゴリ包囲'];
+function scLine(an,s,used){ let b=null; for(const l of an.r.log){ const m=(String(l.s||'').match(/【(.+?)】/)||[])[1]; if(!m||l.side!==s) continue; const v=(l.d||0)-(used.has(m)?200:0)-(SC_META.includes(m)||/マウント$/.test(m)?40:0)+(m==='本来の用途'?15:0); if(!b||v>b.v) b={v,m,s:l.s}; } if(!b){ const l=an.r.log.filter(l=>l.side===s&&l.s).pop(); return l?'【比べ合い】'+l.s.replace(/^\d+本目、/,'').replace(/（\d+対\d+）$/,''):''; } used.add(b.m); return b.s.replace(/^（[^）]*）/,''); }
+const scBout=(x,f,used)=>{ const an=analyze(x,f), w=an.r.w; return {f,res:w===null?0:w===x?1:-1,s:w===null?'互いに一歩も引かず、同時に倒れた。':scLine(an,w===x?0:1,used)||F[w][0]+'が殴り勝った。'}; };
+function scPlay(x,ven){ const used=new Set(), v=ven!==null&&ven!==x?scBout(x,ven,used):null, L=[]; for(const f of scFoes(x).filter(f=>f!==ven)){ const b=scBout(x,f,used); L.push(b); if(b.res!==1) break; } const n=L.filter(b=>b.res===1).length; return {x,v,L,n,all:n===L.length,stop:n===L.length?null:L[L.length-1].f}; }
+const scRow=(b,lab,wait)=>`<div class="sc-t"><small>${lab}</small><b>${esc(F[b.f][0])}</b><em class="${wait?'wt':b.res===1?'':'ng'}">${wait?'…':b.res===1?'撃破':b.res===0?'相打ち':'敗れる'}</em></div>${wait?'':mark(b.s)}`;
+const scEnd=R=>`<div class="sc-e"><b>${R.all?'全員抜き！':R.n+'人抜き'}</b><span>${R.all?'もう止める相手がいない':'止めたのは「'+esc(F[R.stop][0])+'」'}</span></div>`;
+function scDraw(){ const el=$('#scan'); if(!el||!SCD) return; const o=scGet(), own=Object.entries(o.own).sort((a,b)=>b[1].k-a[1].k), R=SCR, v=o.ven&&TIX[o.ven.t]!==undefined?F[TIX[o.ven.t]][0]:null;
+  el.hidden=false; el.innerHTML=`<div class="sechead"><h2>スキャン</h2><span>目の前の物は、何人抜きできるか</span></div>
+  ${R?`<div class="sc-card"><div class="sc-n">${esc(F[R.x][0])}</div><ol class="sc-l">${(R.v?[scRow(R.v,'仇討ち')]:[]).concat(R.L.map((b,k)=>scRow(b,(k+1)+'人目'))).map(h=>'<li style="animation:none">'+h+'</li>').join('')}</ol>${scEnd(R)}</div>`:''}
+  ${v?`<div class="sc-foe">「${esc(o.ven.by)}」を止めた<b>「${esc(v)}」</b>が待っている。勝てる物は、近くにないか</div>`:''}
+  <span class="sgw"><input id="scin" placeholder="例：マグカップ、傘、机の上の物" aria-label="スキャンする物の名前" autocomplete="off" enterkeyhint="go"><ul class="sg" role="listbox" hidden></ul></span>
+  <div class="sc-msg" aria-live="polite"></div>
+  <button type="button" class="btn big" id="scdo">スキャン</button>
+  ${R&&!R.all?'<button type="button" class="btn" id="scgo">最後の一戦を見る</button>':''}
+  ${own.length?`<details class="sc-own"><summary>スキャンした物 ${own.length}</summary>${own.map(([,x])=>`<div class="sc-r"><span>${esc(x.n)}<small>${x.w?'止めたのは「'+esc(x.w)+'」':'全員抜き'}</small></span><b>${x.k}人抜き</b></div>`).join('')}</details>`:''}`;
+  const inp=$('#scin'), msg=el.querySelector('.sc-msg'), ul=el.querySelector('.sg'); let tm=null, seq=0; inp.addEventListener('focus',()=>liftInput(inp));
+  inp.addEventListener('input',()=>{ clearTimeout(tm); const q=inp.value.trim(), my=++seq; if(!q){ showSugg(inp,ul,[]); return; } tm=setTimeout(async()=>{ try{ const L=await suggest(q); if(my===seq&&!SCBUSY) showSugg(inp,ul,L); }catch(_){} },250); });
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing&&!(ul._on>=0&&!ul.hidden)){ e.preventDefault(); $('#scdo').click(); } });
+  $('#scdo').onclick=()=>{ seq++; clearTimeout(tm); scScan(inp.value.trim(),msg); };
+  if($('#scgo')) $('#scgo').onclick=()=>{ MODE=null; ORIG={k:'scan'}; startBattle([R.x,R.stop]); }; }
+// 相手の名前が出て、一拍おいて勝敗と技が出る。勝ち進むほど間を長くする。札を押すと早送り
+async function scShow(R){ const el=$('#scan'), wait=ms=>new Promise(r=>{ const t0=performance.now(), f=()=>SCSKIP||performance.now()-t0>=ms?r():setTimeout(f,40); f(); }); SCSKIP=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.innerHTML=`<div class="sechead"><h2>スキャン</h2><span>押すと早送り</span></div><div class="sc-card"><div class="sc-n">${esc(F[R.x][0])}<small>入場</small></div><ol class="sc-l"></ol></div>`;
+  const c=el.querySelector('.sc-card'), ol=c.querySelector('ol'); c.onclick=()=>{ SCSKIP=true; }; el.scrollIntoView({behavior:SCSKIP?'auto':'smooth',block:'start'}); await wait(700);
+  const rows=(R.v?[[R.v,'仇討ち']]:[]).concat(R.L.map((b,k)=>[b,(k+1)+'人目']));
+  const see=e=>{ const d=e.getBoundingClientRect().bottom-innerHeight+24; if(d>0) window.scrollBy({top:d,behavior:SCSKIP?'auto':'smooth'}); };
+  for(let k=0;k<rows.length;k++){ const [b,lab]=rows[k], li=document.createElement('li'); li.innerHTML=scRow(b,lab,true); ol.append(li); see(li); await wait(450+Math.min(k,8)*90); li.innerHTML=scRow(b,lab); see(li); await wait(1300); }
+  c.insertAdjacentHTML('beforeend',scEnd(R)); see(c.lastElementChild); await wait(900); }
+async function scScan(v,msg){ if(SCBUSY) return; if(!v){ msg.textContent='目の前にある物の名前を入れてください'; return; } SCBUSY=true; msg.textContent='探しています…';
+  try{ const x=await loadTitle(v); if(x<0||BLOCK.has(x)){ msg.textContent=x<0?`「${v}」の記事は見つかりません。候補から選ぶか、別の呼び方で試してください`:`「${v}」は確認中のため使えません`; return; }
+    if(F[x][5]==='配慮'||(CL[x]&&CL[x][1]==='ヒト')){ msg.textContent='人はスキャンできません。下の自由対戦で戦えます'; return; }   // 物の遊びなので、人は出さない（「掃除機が清掃を発揮して襲いかかる」のような一文が、人を貶めて読めるため）
+    const o=scGet(), ven=o.ven&&TIX[o.ven.t]!==undefined?TIX[o.ven.t]:null, R=scPlay(x,ven); if(document.activeElement) document.activeElement.blur();
+    o.own[F[x][1]]={n:F[x][0],k:R.n,w:R.stop===null?'':F[R.stop][0]};
+    if(R.v&&R.v.res===1) delete o.ven; if(R.stop!==null&&!(R.v&&R.v.res!==1)) o.ven={t:F[R.stop][1],by:F[x][0]};   // 仇を倒せなかったときは、同じ仇が残る
+    scSet(o); SCR=R; await scShow(R); const y=scrollY; scDraw(); window.scrollTo(0,y); const e=$('#scan .sc-e'); if(e) e.scrollIntoView({block:'center'}); }
+  catch(_){ msg.textContent='読み込めませんでした。通信状態を確かめて、もう一度試してください'; } finally{ SCBUSY=false; } }
+scLoad().then(()=>scDraw()).catch(()=>{});
 /* 新しいタブを開けない枠の中（わいわいタウン・PLiCy など）：開けなかったときだけ、投稿文やリンクをコピーして知らせる */
 (()=>{ if(window.top===window) return;
   const say=t=>{ let d=document.getElementById('popnote'); if(!d){ d=document.createElement('div'); d.id='popnote'; d.setAttribute('role','status');
