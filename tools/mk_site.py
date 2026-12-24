@@ -4070,7 +4070,7 @@ function flushPlays(beacon){""")
 #   読み取る手段の見直し：バーコード → 物に印刷された文字
 #     ・バーコードは番号しか入っておらず、無関係な記事が出るか、よその商品データ（規約がはっきりしない）に頼るしかなかった
 #     ・文字なら、どの物にもある。Wikipediaの記事名と別名（転送ページ）がそのまま辞書になるので、書いてある言葉と記事が必ずつながる
-#   ・赤い点を文字に重ねて止めると、点の上の言葉を読み取る（2回続けて同じに読めたら決まり）。読み取りは lib/ocr/worker.mjs が、端末の中だけで行う
+#   ・赤い点を文字に重ねて止めると、点の上の言葉を読み取る（0.35秒ほど同じに読めたら決まり。動かしている途中の言葉では鳴らない）。読み取りは lib/ocr/worker.mjs が、端末の中だけで行う
 #   ・印刷された文字を切り抜いて、選手の顔にする。写真も文字も、保存も送信もしない
 #   ・相手は日替わりで全員同じ（SC_BOSS。身の回りの言葉204語と戦わせて、勝てるのが14〜33%だったもの）。勝敗の計算は何も変えない
 #   ・人物は読み取らない（名札などから、同じ名前の別の人の記事につながらないように）
@@ -4134,17 +4134,17 @@ async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
     v.srcObject=SCS; await v.play().catch(()=>{}); }
   catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真で読み取ってください':'このブラウザではカメラが使えません。写真で読み取るか、SafariやChromeで開いてください',true); return; }
   try{ await Promise.all([scLib(),loadTitle(scBoss())]); }catch(_){ if(my===SCT){ scStop(); scIdle('読み込めませんでした。通信状態を確かめて、もう一度試してください'); } return; }
-  if(my!==SCT) return; const tx=$('#sctx'), ov=$('#scov'), HINT='文字に、赤い点を重ねてください'; tx.textContent=HINT; const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let last='', n=0, pre=null, idle=0; const t0=performance.now();
+  if(my!==SCT) return; const tx=$('#sctx'), ov=$('#scov'), HINT='文字に、赤い点を重ねてください'; tx.textContent=HINT; const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let last='', n=0, pre=null, idle=0, seen=0, tk=0; tk=performance.now(); const t0=tk;
   while(my===SCT&&v.isConnected){ const vw=v.videoWidth, vh=v.videoHeight; if(!vw||document.hidden){ await scWait(80); continue; }
     const rw=vh>=vw?vw*.92:Math.min(vw*.6,vh*1.6), rh=rw/2, W=Math.min(1280,Math.round(rw/2)*2), H=W/2; if(F.width!==W){ F.width=W; F.height=H; v.style.width=(vw/rw*100)+'%'; }
     fx.drawImage(v,(vw-rw)/2,(vh-rh)/2,rw,rh,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256); const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data; let r;
     try{ r=await scAsk({type:'read',full:a,W,H,small:s,w:512,h:256,ax:.5,ay:.5},[a.buffer,s.buffer]); }catch(_){ if(my===SCT){ scStop(); scIdle('読み取りが止まりました。もう一度開いてください'); } return; } if(my!==SCT) return;
-    const w=r.pick>=0&&r.words[r.pick].p>.45&&!SCNO[r.words[r.pick].k]?r.words[r.pick]:null, k=w?w.k:''; idle=r.text?0:idle+1;
+    const w=r.pick>=0&&r.words[r.pick].p>.45&&!SCNO[r.words[r.pick].k]?r.words[r.pick]:null, k=w?w.k:''; idle=r.text?0:idle+1; if(r.text) tk=performance.now(); else if(performance.now()-tk>90000){ scStop(); scIdle('しばらく文字が写らなかったので、カメラを閉じました'); return; }
     ov.innerHTML=(r.words||[]).map(o=>{ const p=o.q.map(([x,y])=>(x/W*1000).toFixed(0)+' '+(y/H*500).toFixed(0)); return o===w?`<path class="on" d="M${p.join('L')}Z"/>`:`<path class="w" d="M${p[3]}L${p[2]}"/>`; }).join('');
     if(r.text) tx.innerHTML=scMark(r,w)+(k&&k===SCL.k?'<br><small>いま読んだ言葉です。ほかの言葉へ動かしてください</small>':''); else if(idle>4) tx.textContent=performance.now()-t0>15000?'読めないときは、文字が大きく写るまで近づけるか、明るい所で試してください':HINT;
-    if(k&&k===last) n++; else { last=k; n=1; pre=k?scAsk({type:'title',k}).catch(()=>null):null; }
-    if(k&&n>=2&&!(k===SCL.k&&performance.now()-SCL.t<3000)){ const t=await pre; if(my!==SCT) return; if(!t) last=''; else if(t.title===null) SCNO[k]=1; else { if(await scHit(w,t.title,F,my)) return; last=''; } }
-    if(k&&k===SCL.k&&k===last) SCL.t=performance.now(); await scWait(20); } }
+    if(k&&k===last) n++; else { last=k; n=1; seen=performance.now(); pre=k?scAsk({type:'title',k}).catch(()=>null):null; }
+    if(k&&n>=2&&performance.now()-seen>=350&&!(k===SCL.k&&performance.now()-SCL.t<3000)){ const t=await pre; if(my!==SCT) return; if(!t) last=''; else if(t.title===null) SCNO[k]=1; else { if(await scHit(w,t.title,F,my)) return; last=''; } }
+    if(k&&k===SCL.k&&k===last) SCL.t=performance.now(); await scWait(idle>10?150:20); } }
 const scMark=(r,w)=>{ let h='', p=0; const L=[...r.text]; for(const o of r.words){ h+=esc(L.slice(p,o.i).join(''))+`<i${o===w?' class="on"':''}>${esc(L.slice(o.i,o.j).join(''))}</i>`; p=o.j; } return h+esc(L.slice(p).join('')); };
 /* 印刷された文字を切り抜く（4すみは、読む向きの左上・右上・右下・左下）。縦書きは立てたまま */
 function scCrop(F,q){ const [a,b,,d]=q, w=Math.hypot(b[0]-a[0],b[1]-a[1]), h=Math.hypot(d[0]-a[0],d[1]-a[1]), ux=(b[0]-a[0])/w, uy=(b[1]-a[1])/w, vx=(d[0]-a[0])/h, vy=(d[1]-a[1])/h, m=h*.28, up=Math.abs(uy)>.8, z=Math.min(4,Math.max(1,110/h)), c=document.createElement('canvas'), x=c.getContext('2d');
