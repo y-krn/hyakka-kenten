@@ -658,6 +658,26 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .oshi-tape i{position:absolute;top:-30px;width:8px;height:44px;border-radius:2px;animation:tape 2.2s ease-in forwards}
 @keyframes tape{to{transform:translateY(110vh) rotate(540deg)}}
 @media (prefers-reduced-motion: reduce){.oc-in,.oshi-cer{animation:none}.oshi-tape{display:none}}
+#scan{padding:16px;display:flex;flex-direction:column;gap:12px}#scan[hidden]{display:none}
+#scan .btn.big{width:100%;box-sizing:border-box}
+#scan .sgw input{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.sc-msg{font-size:13px;color:var(--muted)}.sc-msg:empty{display:none}
+.sc-card{position:relative;overflow:hidden;text-align:center;padding:16px 12px;border:2px solid var(--ink);border-radius:8px}
+.sc-n{font-size:18px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+.sc-l{font-size:12px;color:var(--muted);margin-top:10px}
+.sc-p{font-family:var(--f-display);font-size:60px;line-height:1.1;font-variant-numeric:tabular-nums}.sc-p.no{font-size:30px;padding:10px 0}
+.sc-k{display:inline-block;font-size:13px;font-weight:700;padding:2px 12px;border-radius:3px;background:var(--hl);color:var(--hl-ink)}
+.sc-c{font-size:14px;margin-top:8px;overflow-wrap:anywhere;word-break:keep-all;text-wrap:balance}
+.sc-m{list-style:none;margin:14px 0 0;padding:0;text-align:left}
+.sc-m li{padding:8px 0;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}.sc-m b{display:block;font-size:14px}
+.sc-card .sc-h{transition:opacity .3s}.sc-card.run .sc-h{opacity:0}
+.sc-card.run::after{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:#e53935;box-shadow:0 0 14px 4px rgba(229,57,53,.6);animation:scl .7s ease-in-out infinite alternate}
+@keyframes scl{to{top:calc(100% - 4px)}}
+.sc-card.hit .sc-p{animation:sch .35s cubic-bezier(.2,1.6,.4,1)}@keyframes sch{from{transform:scale(1.6)}}
+.sc-foe{font-size:14px;text-align:center;overflow-wrap:anywhere}.sc-foe b{font-size:16px}
+.sc-own>summary{cursor:pointer;font-size:14px;padding:4px 0}
+.sc-r{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.sc-r span{flex:1;min-width:0;overflow-wrap:anywhere}.sc-r b{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion: reduce){.sc-card.run::after,.sc-card.hit .sc-p{animation:none}}
 </style>
 </head>
 <body>
@@ -670,6 +690,8 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </header>
 
   <p class="spbar" id="spbar"></p>
+  <section id="scan" class="card" hidden aria-live="polite"></section>
+
   <section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>
 
 
@@ -724,7 +746,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=5c96f56f6f"></script>
+<script src="game.js?v=42fd959a42"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
