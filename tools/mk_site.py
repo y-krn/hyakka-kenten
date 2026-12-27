@@ -4357,8 +4357,8 @@ rep("/* 印刷された文字を切り抜く", r"""/* モノを見分ける：�
 const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙の文字ではなく、モノを写してください',screen:'画面ではなく、実物を写してください',person:'人は対象外です。モノを写してください',none:'見分けられませんでした。明るい所で、大きく写してください'};
 const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
 // 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
-async function scName(c){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),20000);
-  try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } finally{ clearTimeout(tm); }
+async function scName(c,n){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),n?14000:7000);   // たまに返事が止まる（約100回に2回）ので、7秒で一度だけ頼み直す
+  try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ if(!n&&ac.signal.aborted) return scName(c,1); return {say:'つながりませんでした。もう一度撮ってください'}; } finally{ clearTimeout(tm); }
   if(st===429||d.error==='off') return {off:true,say:'今日はモノを見分けられる回数を使い切りました。「文字を読む」で続けられます'}; if(st!==200) return {say:'見分けられませんでした。もう一度撮ってください'};
   if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none};
   try{ const r=await scAsk({type:'names',names:d.names,base:new URL('./',location.href).href.replace(/[?#].*$/,'')}); return r.title===null?{say:`「${d.names[0]}」の記事が見つかりません。ほかのモノを写してください`}:r; }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } }
