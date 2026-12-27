@@ -829,6 +829,7 @@ async function see(env, req) {
   const add = (who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
   const L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
   let r; try { r = await env.DB.batch(L); } catch (_) { await seeTable(env); r = await env.DB.batch(L); }
+  if (r[0].results[0].n === SEE_RES) await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(day).run();   // その日の1回目：前の日の回数を消す
   const got = r.map(x => x.results[0].n), back = n => add('all', n).run().catch(() => {});
   if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }

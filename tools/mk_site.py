@@ -4378,6 +4378,7 @@ async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan'); el.innerHTM
   try{ const im=await createImageBitmap(f), c=scSq(im,im.width,im.height); c._ph=true; const r=await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say); if(await scPick({w:r.w,k:r.k,pic:c},r.title,c,my)) return; if(my===SCT) scIdle($('#scan .sc-msg')?esc($('#scan .sc-msg').textContent):''); }
   catch(_){ if(my===SCT) scIdle('写真を開けませんでした。別の写真を選んでください'); } }
 /* 印刷された文字を切り抜く""")
+rep("new Worker('lib/ocr/worker.mjs?v='+VER,", "new Worker('lib/ocr/worker.mjs?v='+VER+'&w=3',")   # worker.mjs を直したら w を増やす（前に来た人の端末に、古いものが残るため）
 rep("let SCS=null, SCA=null,", "let SCM='ob', SCS=null, SCA=null,")   # SCM：ob＝モノを見分ける、tx＝文字を読む
 
 open(dst, 'w', encoding='utf-8').write(s)

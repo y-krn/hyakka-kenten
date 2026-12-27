@@ -2154,7 +2154,7 @@ let SCM='ob', SCS=null, SCA=null, SCT=0, SCL={k:'',t:0}, SCW=null, SCN=0; const 
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} return o&&o.d===jstDay()&&o.b===scBoss()?o:{d:jstDay(),b:scBoss(),max:0,hp:0,used:[],best:0}; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
 const scWait=ms=>new Promise(r=>setTimeout(r,ms));
-function scAsk(m,tr){ if(!SCW){ SCW=new Worker('lib/ocr/worker.mjs?v='+VER,{type:'module'});
+function scAsk(m,tr){ if(!SCW){ SCW=new Worker('lib/ocr/worker.mjs?v='+VER+'&w=3',{type:'module'});
     SCW.onmessage=e=>{ const d=e.data; if(d.type==='progress'){ const p=$('#scpr'); if(p) p.textContent=d.p+'%'; return; } const q=SCQ[d.id]; delete SCQ[d.id]; if(q) d.ok?q[0](d):q[1](new Error(d.err)); };
     SCW.onerror=()=>{ for(const k in SCQ){ SCQ[k][1](new Error('worker')); delete SCQ[k]; } SCW=null; }; }
   return new Promise((ok,ng)=>{ const id=++SCN; SCQ[id]=[ok,ng]; SCW.postMessage({id,...m},tr||[]); }); }
