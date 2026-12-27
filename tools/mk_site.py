@@ -4381,6 +4381,21 @@ async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan'); el.innerHTM
 rep("new Worker('lib/ocr/worker.mjs?v='+VER,", "new Worker('lib/ocr/worker.mjs?v='+VER+'&w=3',")   # worker.mjs を直したら w を増やす（前に来た人の端末に、古いものが残るため）
 rep("let SCS=null, SCA=null,", "let SCM='ob', SCS=null, SCA=null,")   # SCM：ob＝モノを見分ける、tx＝文字を読む
 
+# ---- 212. スキャンの表示を、言葉からモノに合わせる（2026-12-27 試作）
+#   ・「拾った言葉」→「見つけたモノ」。1つの記事が1種類なので、数は「語」ではなく「種類」で数える（猫や建物も写せるので「個」にしない）
+#   ・文字を読んで出した記事も、同じ一覧に入れる。端末に残す場所（hk-words）は変えない
+rep("<h2>拾った言葉</h2><span>${n?`${n}語　選んで戦わせる`:'かざした言葉が、ここに残る'}</span>", "<h2>見つけたモノ</h2><span>${n?`${n}種類　選んで戦わせる`:'撮ったモノが、ここに残る'}</span>")
+rep("'$1/$2/$3'))} に拾った</small>", "'$1/$2/$3'))} に見つけた</small>")
+rep("dl.setAttribute('aria-label','拾った言葉')", "dl.setAttribute('aria-label','見つけたモノ')")
+rep('<div class="dexh"><h2>拾った言葉</h2>', '<div class="dexh"><h2>見つけたモノ</h2>')
+rep('<b>${L.length}</b>語</div>', '<b>${L.length}</b>種類</div>')
+rep('id="wd1">選んだ言葉を消す<', 'id="wd1">選んだモノを消す<')
+rep("${u}語で討伐${o.nw?`・新しく拾った言葉${o.nw}語`:''}", "${u}種類で討伐${o.nw?`・新しく見つけたモノ${o.nw}種類`:''}")
+rep("　${o.used.length}語</span>", "　${o.used.length}種類</span>")
+rep("を、${cnt}語で討伐</h3><small>${o.nw?`新しく拾った言葉 ${o.nw}語`:'どれも前に拾った言葉'}</small>", "を、${cnt}種類で討伐</h3><small>${o.nw?`新しく見つけたモノ ${o.nw}種類`:'どれも前に見つけたモノ'}</small>")
+rep('id="scwd">拾った言葉を見る<', 'id="scwd">見つけたモノを見る<')
+rep('aria-label="読み取った言葉の体力"', 'aria-label="味方の体力"')
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
