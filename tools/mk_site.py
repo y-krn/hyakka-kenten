@@ -4395,6 +4395,128 @@ rep("　${o.used.length}語</span>", "　${o.used.length}種類</span>")
 rep("を、${cnt}語で討伐</h3><small>${o.nw?`新しく拾った言葉 ${o.nw}語`:'どれも前に拾った言葉'}</small>", "を、${cnt}種類で討伐</h3><small>${o.nw?`新しく見つけたモノ ${o.nw}種類`:'どれも前に見つけたモノ'}</small>")
 rep('id="scwd">拾った言葉を見る<', 'id="scwd">見つけたモノを見る<')
 rep('aria-label="読み取った言葉の体力"', 'aria-label="味方の体力"')
+# ---- 213. 撮ったモノを主役に、ゲーム全体を組み直す（2026-12-27 試作。作者の依頼「スキャン前提でゲームの構成見直し案を考えてプレビューに出して」）
+#   残す：スキャン／王座戦（撮ったモノで挑む）／今日の一戦。まとめる：自由対戦・都道府県・ダークホース・記録は「ほかの遊び方」へ
+#   外す：百科ダンジョン・見つける（仲間さがし・代表戦）。画面から隠すだけで、仕組みもデータも残す（id="offs" の hidden を外せば戻る）。推しは、もう決めている人にだけ出す
+#   ・モノ図鑑：撮ったモノを、小さな写真つきで端末に残す（hk-mono = {記事名:写真}。新しい順に200枚まで）。記事と「撮った証し」は hk-words の4つ目に入れる。文字を読んで出した記事は、大物とは戦えるが図鑑には入らない
+#   ・さがしもの：身近なモノを日替わりで3つ。撮って見つけると、大物を3,000だけ余分に削る（強い言葉を弱めるのではなく、撮った人の得を増やす）
+#   ・PLiCy に載せた版はスキャンが動かないので、今までの並びと、記事名で挑む形のまま
+def cut(a, b):   # a から b の手前までを取り出して消す
+    global s
+    assert s.count(a) == 1, a
+    i = s.index(a); j = s.index(b, i); x = s[i:j]; s = s[:i] + s[j:]; return x
+cut('  <section id="words" class="card">', '  <section id="oshi"')
+cut('  <section id="oshi" class="card"', '  <section id="setup"')
+setup = cut('  <section id="setup" class="card"', '  <section id="ring"').rstrip() + '\n'
+cut('  <div class="morebox thbox">', '  <div class="morebox"><h2 class="moreh">')
+cut('  <section id="scan" class="card"></section>', '  <section id="today"')
+rep('  <section id="today" class="card tdload">', """  <section id="scan" class="card"></section>
+
+  <section id="words" class="card"><div id="wdbox"></div></section>
+
+  <section id="throne" class="card" hidden aria-live="polite"></section>
+
+  <section id="today" class="card tdload">""")
+rep('<h2 class="moreh">ほかの遊び方</h2>\n', '<h2 class="moreh">ほかの遊び方</h2>\n  <details class="more" id="setupx"><summary><b>自由対戦</b><small>好きな2記事を選んで戦わせる</small></summary>\n' + setup + '  </details>\n')
+rep("""  <details class="more"><summary><b>百科ダンジョン</b>""", """  <details class="more" id="recx"><summary><b>あなたの記録</b><small>技図鑑・選手図鑑・称号</small></summary>
+  <section class="card" style="padding:16px"><div class="record" id="record"></div></section>
+  <section id="oshi" class="card" hidden aria-live="polite"></section>
+  </details>
+  <div id="offs" hidden>
+  <details class="more"><summary><b>百科ダンジョン</b>""")
+i = s.index('id="mineopen"'); j = s.index('</details></div>', i); s = s[:j] + '</details></div></div>' + s[j + len('</details></div>'):]
+rep("\n</style>\n</head>", r"""
+.mn-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}.mn-g a{display:block;color:inherit;text-decoration:none;font-size:12px;line-height:1.35;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+.mn-g .ph{display:block;aspect-ratio:1;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--paper);margin-bottom:4px}.mn-g img,.wd-top img{display:block;width:100%;height:100%;object-fit:cover}
+.mn-g .ph i,.wd-top .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:26px}
+.mn-g a[aria-pressed=true] .ph{outline:4px solid var(--hl);outline-offset:0}.mn-g a[aria-pressed=true]{font-weight:700}
+.mn-g span.t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mn-bar{height:8px;border:2px solid var(--ink);border-radius:3px;overflow:hidden;background:var(--paper)}.mn-bar i{display:block;height:100%;background:var(--hl)}
+.wd-top{display:flex;gap:12px;align-items:center}.wd-top .ph{flex:none;width:88px;height:88px;border:2px solid var(--ink);border-radius:6px;overflow:hidden}.wd-top b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.wd-top small{font-size:12px;color:var(--muted)}
+.sc-boss .sc-sg{font-size:14px;color:inherit;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.sc-sg small{flex-basis:100%}.sc-sg em{font-style:normal;font-weight:700}.sc-sg em.on{color:var(--muted);font-weight:400}.sc-sg em.on::before{content:'✓ '}
+.sca .me .sgf{font-size:14px;font-weight:700;color:#ffe14d}
+#throne .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}#throne .mn-g a{flex:0 0 72px}#throne #chf.mn{display:flex;flex-direction:column;gap:10px;align-items:stretch}#throne #chf.mn,#chf.mn>*{min-width:0;max-width:100%}#throne #chf.mn>*{flex:none;width:auto}#throne #chp .mn-g{margin:0;padding:4px 0}#throne #chf [hidden]{display:none}
+</style>
+</head>""")
+# --- モノ図鑑
+i = s.index("const wdLinks=L=>"); j = s.index("const wdPut=o=>", i)
+s = s[:i] + r"""/* モノ図鑑：撮ったモノだけを並べる（hk-words の4つ目に、サーバーが付けた「撮った証し」がある記事）。写真は hk-mono に小さくして残す */
+const MN_KEY='hk-mono', MN_MAX=200, MN_GOAL=[10,30,50,100,200,300,500];
+const mnGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(MN_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
+const mnProof=t=>{ const x=wdGet()[t]; return Array.isArray(x)&&typeof x[3]==='string'?x[3]:''; }, mnList=()=>wdList().filter(e=>e[1][3]);
+function mnSave(o){ const W=wdGet(), at=t=>W[t]?W[t][2]||0:0, ks=Object.keys(o).filter(t=>W[t]).sort((a,b)=>at(b)-at(a)); let n=Math.min(MN_MAX,ks.length);
+  for(;;){ try{ localStorage.setItem(MN_KEY,JSON.stringify(Object.fromEntries(ks.slice(0,n).map(t=>[t,o[t]])))); return; }catch(_){ if(!n) return; n=n>>1; } } }   // 端末の空きが足りなければ、古い写真から減らす
+function mnPut(t,c){ try{ const k=document.createElement('canvas'); k.width=k.height=128; const x=k.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,128,128); mnSave({...mnGet(),[t]:k.toDataURL('image/jpeg',.7)}); }catch(_){} }
+const mnPic=(P,t,nm)=>`<span class="ph">${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(P[t]||'')?`<img src="${P[t]}" alt="">`:`<i>${esc([...nm][0]||'')}</i>`}</span>`;
+const mnGrid=(L,on)=>{ const P=mnGet(); return `<div class="mn-g">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===on}">${mnPic(P,t,x[0])}<span class="t">${esc(x[0])}</span></a>`).join('')}</div>`; };
+function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
+  el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small></div></div>
+    <div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
+    <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n?`<div><button type="button" class="btn small" id="wdall">${n>top.length?'すべて見る':'整理する'}</button></div>`:''}`;
+  wdBind(el); if($('#wdall')) $('#wdall').onclick=wdOpen; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
+  const use=async f=>{ say('読み込んでいます…'); let i=-1; try{ i=await loadTitle(t); }catch(_){ return say('読み込めませんでした。もう一度押してください'); } if(i<0||BLOCK.has(i)) return say('この記事は、いまは出せません'); say(''); f(i); };
+  $('#wdfr').onclick=()=>use(async i=>{ if(isChamp(i)) return say('いまの王者なので、自由対戦には出せません'); sel[0]=i; streak={idx:null,n:0}; if(!pickOK(1)||sel[1]===i) sel[1]=await rnd([i]); renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); });
+  $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込めていません。少し待ってから押してください'); if(champTitle()===t) return say('いまの王者です'); say(''); goThrone(t); }; }
+function wdBind(el,after){ el.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); WDSEL=after||WDSEL!==a.dataset.wd?a.dataset.wd:''; wdDraw(); if(after) after(); }); }
+function wdOpen(){ let dl=$('#wddlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='wddlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','モノ図鑑'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const L=mnList(), one=L.find(e=>e[0]===WDSEL); dl.innerHTML=`<div class="dexh"><h2>モノ図鑑</h2><button type="button" class="btn small" id="wdx">閉じる</button></div><div class="dexsum"><b>${L.length}</b>種類</div>${mnGrid(L,WDSEL)}<div class="wd-f" style="margin-top:16px">${one?`<button type="button" class="btn small" id="wd1">選んだモノを消す</button>`:''}<button type="button" class="btn small" id="wdcl">${WDCLR?'本当にすべて消す':'すべて消す'}</button></div>`;
+  wdBind(dl,()=>{ WDCLR=false; dl.close(); $('#words').scrollIntoView({block:'start'}); }); $('#wdx').onclick=()=>{ WDCLR=false; dl.close(); };
+  if($('#wd1')) $('#wd1').onclick=()=>{ const o=wdGet(); delete o[WDSEL]; WDSEL=''; wdPut(o); mnSave(mnGet()); wdDraw(); mnList().length?wdOpen():dl.close(); };
+  $('#wdcl').onclick=()=>{ if(!WDCLR){ WDCLR=true; $('#wdcl').textContent='本当にすべて消す'; return; } WDCLR=false; WDSEL=''; wdPut({}); mnSave({}); wdDraw(); dl.close(); }; if(!dl.open) dl.showModal(); }
+/* 王座戦：挑むモノを写真から選ぶ。選んだ記事名は隠した欄（#chT）に入れ、挑戦の仕組みは今までと同じものを使う */
+function thPick(){ const b=$('#chp'), f=$('#chT'); if(!b||!f) return; const L=mnList().filter(e=>e[0]!==champTitle()).slice(0,60), box=b.firstElementChild, x=box?box.scrollLeft:0; for(const e of L) CHOPT.add(e[0]); if(!L.some(e=>e[0]===f.value)) f.value='';
+  const go=$('#chgo'), n=$('#chN'), k=$('#chf button[type=submit]'); go.hidden=!!L.length; n.hidden=k.hidden=!L.length; k.disabled=!f.value;
+  b.innerHTML=L.length?mnGrid(L,f.value):''; if(b.firstElementChild) b.firstElementChild.scrollLeft=x;
+  b.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); f.value=a.dataset.wd; thPick(); }); }
+/* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。見つけると SG_UP だけ余分に削る（大物の体力は1.4万前後なので、3つで半分あまり）。それだけで倒せる強いモノは候補に入れない */
+const SG_UP=3000, SG_L=['箸','やかん','フライパン','茶碗','包丁','マグカップ','皿','電子レンジ','冷蔵庫','炊飯器','歯ブラシ','タオル','靴下','スリッパ','帽子','手袋','傘','財布','鍵','腕時計','眼鏡','枕','はさみ','鉛筆','ボールペン','消しゴム','時計','電球','乾電池','ハンガー','ペットボトル','段ボール','ティッシュペーパー','ぬいぐるみ','鏡','蛇口','バナナ'];
+const sgDay=()=>{ const d=jstDay(); return [...SG_L].sort((a,b)=>hash('sg/'+d+'/'+a)-hash('sg/'+d+'/'+b)).slice(0,3); }, sgGot=()=>{ const g=scGet().sg; return Array.isArray(g)?g:[]; };
+const sgHtml=()=>{ const g=sgGot(), L=sgDay(), all=L.every(t=>g.includes(t)); return `<span class="sc-sg"><small>${all?'きょうのさがしもの、3つとも発見！':'きょうのさがしもの　撮ると追い打ち'}</small>${L.map(t=>`<em${g.includes(t)?' class="on"':''}>${esc(t)}</em>`).join('')}</span>`; };
+""" + s[j:]
+rep("function wdAdd(t,nm){ const o=wdGet(), nw=!Object.prototype.hasOwnProperty.call(o,t); o[t]=[nm,nw?jstDay():o[t][1],Date.now()];",
+    "function wdAdd(t,nm,pf){ const o=wdGet(), h=Object.prototype.hasOwnProperty.call(o,t)&&Array.isArray(o[t])&&o[t][3]?o[t]:null, nw=!h; o[t]=[nm,nw?jstDay():h[1],Date.now(),pf];")
+rep("f=$('footer'), p=$('.sub'), o=$('#oshi'), r=$('#setup'); if(w&&f) f.before(w); if(o&&r) r.after(o); if(p)",
+    "f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p)")
+# --- スキャン：さがしものと、撮った証し
+rep("${o.used.length>5?' ほか':''}</span>`:''}</div>`; }", "${o.used.length>5?' ほか':''}</span>`:''}${sgHtml()}</div>`; }")
+rep("・新しく見つけたモノ${o.nw}種類`:''}", "・図鑑に${o.nw}種類追加`:''}")
+rep("写真は画像AIへ送って見分けます（保存なし）", "写真は画像AIに送って見分けます")
+i = s.index("  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO"); j = s.index("async function scSee()", i)
+s = s[:i] + r"""  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none}; const H=Array.isArray(d.hits)?d.hits:[], g=sgGot(), L=sgDay(), sg=H.find(h=>L.includes(h.title)&&!g.includes(h.title)), h=sg||H[0];
+  return h?{...h,k:h.title,sg:!!sg||L.includes(h.title)}:{say:`「${d.names[0]}」の記事が見つかりません。ほかのモノを写してください`}; }
+""" + s[j:]
+rep("scPick({w:r.w,k:r.k,pic:c},r.title,c,my)", "scPick({...r,pic:c},r.title,c,my)", 2)
+rep("+'&w=3',", "+'&w=4',")
+rep("const dead=await scFight(A,t,i,b,!!F._ph,my);", "const dead=await scFight(A,t,i,b,!!F._ph,my,w);")
+rep("async function scFight(A,t,i,b,ph,my){", "async function scFight(A,t,i,b,ph,my,w){")
+rep("Math.min(1,1-r.hp[1]/r.max[1]))))),", "Math.min(1,1-r.hp[1]/r.max[1])))))+(w.sg?SG_UP:0),")
+rep("const isNew=wdAdd(t,name); if(isNew) o.nw=(o.nw||0)+1;", "if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&wdAdd(t,name,w.proof); if(isNew) o.nw=(o.nw||0)+1; if(w.proof){ mnPut(t,w.pic); wdDraw(); }")
+rep("q('.me .nm').textContent=name; meHp.style.opacity=1;", "q('.me .nm').textContent=name; if(w.sg) q('.me .nm').insertAdjacentHTML('afterend',`<div class=\"sgf\">さがしもの発見　追い打ち ${scNum(SG_UP)}</div>`); meHp.style.opacity=1;")
+rep("<small>${o.nw?`新しく見つけたモノ ${o.nw}種類`:'どれも前に見つけたモノ'}</small>", "<small>${o.nw?`モノ図鑑に、新しく${o.nw}種類`:''}</small>")
+rep('id="scwd">見つけたモノを見る<', 'id="scwd">モノ図鑑を見る<')
+# --- 王座戦：撮ったモノで挑む
+rep("""  <details class="thx" id="thx"${THOPEN||msg?' open':''}><summary>この王者に挑む・王座戦の記録</summary>
+  
+  <form id="chf"><span class="sgw">""", """  ${window.HK_ORIGIN?'<form id="chf">':`<form id="chf" class="mn"><b>挑むモノを選ぶ</b><div id="chp"></div><input type="hidden" id="chT"><button type="button" class="btn" id="chgo" hidden>モノを撮る</button>`}${window.HK_ORIGIN?`<span class="sgw">""")
+rep("""<ul class="sg" id="sgT" role="listbox" hidden></ul></span>
+    <input id="chN\"""", """<ul class="sg" id="sgT" role="listbox" hidden></ul></span>`:''}
+    <input id="chN\"""")
+rep("勝てば、あなたの記事が次の王者。同じ組み合わせで挑めるのは1回だけです。</div>", "${window.HK_ORIGIN?'勝てば、あなたの記事が次の王者。同じ組み合わせで挑めるのは1回だけです。':'挑めるのは撮ったモノだけ。同じ相手には1回'}</div>")
+rep("<details><summary>最近の挑戦</summary><ol>", "<details class=\"thx\" id=\"thx\"${THOPEN?' open':''}><summary>最近の挑戦</summary><ol>")
+rep("""<li>まだ挑戦はありません</li>'}</ol></details>
+</details>`;""", """<li>まだ挑戦はありません</li>'}</ol></details>`;""")
+rep("  const inp=$('#chT'), dl=$('#sgT'); inp.addEventListener", "  if(!window.HK_ORIGIN){ $('#chT').addEventListener('change',thPick); $('#chgo').onclick=()=>{ $('#scan').scrollIntoView({block:'start'}); if($('#scopen')) $('#scopen').click(); }; $('#chf').onsubmit=e=>{ e.preventDefault(); doChallenge(); }; el.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); replayChallenge(+a.dataset.c); }); thPick(); return; }\n  const inp=$('#chT'), dl=$('#sgT'); inp.addEventListener")
+rep("function goThrone(t){ THOPEN=true; try{", "function goThrone(t){ try{")
+rep("th.scrollIntoView({behavior:'smooth',block:'start'}); const x=$('#thx'); if(x) x.open=true;", "th.scrollIntoView({behavior:'smooth',block:'start'});")
+rep("CHOPT=new Set([t]); inp.dispatchEvent(new Event('change')); }\n  setTimeout", "CHOPT=new Set([t]); inp.dispatchEvent(new Event('change')); }\n  if(!window.HK_ORIGIN){ const a=$('#chp [aria-pressed=true]'), p=a&&a.parentNode; if(p) p.scrollLeft=a.offsetLeft-p.offsetLeft-8; return; }\n  setTimeout")
+rep("k.onclick=()=>{ const x=$('#thx'); if(x) x.open=true; const t=$('#chT'); if(t){ t.scrollIntoView({block:'center'}); t.focus({preventScroll:true}); } };", "k.onclick=()=>{ const t=$('#chf'); if(t) t.scrollIntoView({block:'center'}); };")
+rep("$('#thr').onclick=()=>{ THOPEN=true; if($('#thx')) $('#thx').open=true; $('#throne')", "$('#thr').onclick=()=>{ $('#throne')")
+rep("'新王者に挑む':'別の記事で挑む'}", "'新王者に挑む':window.HK_ORIGIN?'別の記事で挑む':'別のモノで挑む'}")
+rep("reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId(),", "reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId(),proof:mnProof(t),")
+rep("m.textContent='挑戦する記事名を入れてください'", "m.textContent=window.HK_ORIGIN?'挑戦する記事名を入れてください':'挑むモノを選んでください'")
+rep("${!TDY&&!M&&w!==null&&THRONE&&!isChamp(w)&&", "${!TDY&&!M&&w!==null&&THRONE&&!isChamp(w)&&(window.HK_ORIGIN||mnProof(F[w][1]))&&")
+# --- 推し：新しく選ぶボタンは出さない（もう決めている人には、今までどおり出す）
+rep("function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;", "function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur; if(!cur&&!window.HK_ORIGIN) return '';")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]

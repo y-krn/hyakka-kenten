@@ -707,6 +707,16 @@ html.sca-on,html.sca-on body{overflow:hidden}
 .sc-cam.ob.on::before{display:block;top:0;height:3px;background:#ffe14d;box-shadow:0 0 14px 4px #ffe14d;animation:scan 1.1s ease-in-out infinite alternate}@keyframes scan{to{top:calc(100% - 3px)}}
 #scan .btn.big:disabled{opacity:.45}
 @media (prefers-reduced-motion: reduce){.sc-cam.ob.on::before{animation:none}}
+.mn-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}.mn-g a{display:block;color:inherit;text-decoration:none;font-size:12px;line-height:1.35;text-align:center;overflow-wrap:anywhere;cursor:pointer}
+.mn-g .ph{display:block;aspect-ratio:1;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:var(--paper);margin-bottom:4px}.mn-g img,.wd-top img{display:block;width:100%;height:100%;object-fit:cover}
+.mn-g .ph i,.wd-top .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:26px}
+.mn-g a[aria-pressed=true] .ph{outline:4px solid var(--hl);outline-offset:0}.mn-g a[aria-pressed=true]{font-weight:700}
+.mn-g span.t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mn-bar{height:8px;border:2px solid var(--ink);border-radius:3px;overflow:hidden;background:var(--paper)}.mn-bar i{display:block;height:100%;background:var(--hl)}
+.wd-top{display:flex;gap:12px;align-items:center}.wd-top .ph{flex:none;width:88px;height:88px;border:2px solid var(--ink);border-radius:6px;overflow:hidden}.wd-top b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.wd-top small{font-size:12px;color:var(--muted)}
+.sc-boss .sc-sg{font-size:14px;color:inherit;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.sc-sg small{flex-basis:100%}.sc-sg em{font-style:normal;font-weight:700}.sc-sg em.on{color:var(--muted);font-weight:400}.sc-sg em.on::before{content:'✓ '}
+.sca .me .sgf{font-size:14px;font-weight:700;color:#ffe14d}
+#throne .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}#throne .mn-g a{flex:0 0 72px}#throne #chf.mn{display:flex;flex-direction:column;gap:10px;align-items:stretch}#throne #chf.mn,#chf.mn>*{min-width:0;max-width:100%}#throne #chf.mn>*{flex:none;width:auto}#throne #chp .mn-g{margin:0;padding:4px 0}#throne #chf [hidden]{display:none}
 </style>
 </head>
 <body>
@@ -721,14 +731,20 @@ html.sca-on,html.sca-on body{overflow:hidden}
   <p class="spbar" id="spbar"></p>
   <section id="scan" class="card"></section>
 
+  <section id="words" class="card"><div id="wdbox"></div></section>
+
+  <section id="throne" class="card" hidden aria-live="polite"></section>
+
   <section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>
 
 
 
-  <section id="words" class="card"><div id="wdbox"></div><div class="record" id="record"></div></section>
+  <section id="ring" class="ring" hidden></section>
 
-  <section id="oshi" class="card" hidden aria-live="polite"></section>
 
+
+  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
+  <details class="more" id="setupx"><summary><b>自由対戦</b><small>好きな2記事を選んで戦わせる</small></summary>
   <section id="setup" class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
     <div class="sechead"><h2>自由対戦</h2><span>好きな2記事を選んで戦わせる</span></div>
     <div class="setup">
@@ -742,24 +758,18 @@ html.sca-on,html.sca-on body{overflow:hidden}
       <button type="button" class="btn big" id="fight">対戦開始</button>
     </div>
   </section>
-
-  <section id="ring" class="ring" hidden></section>
-
-
-
-  <div class="morebox thbox">
-  <details class="more"><summary><b>王座戦</b><small>いまの王者に挑み、勝てば王座を奪う</small></summary>
-  <section id="throne" class="card" hidden aria-live="polite"></section>
   </details>
-  </div>
-
-  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
   <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>
   <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   </details>
   <details class="more" id="dhx"><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
   <section id="dh" class="card"><div class="fsub">読み込んでいます…</div></section>
   </details>
+  <details class="more" id="recx"><summary><b>あなたの記録</b><small>技図鑑・選手図鑑・称号</small></summary>
+  <section class="card" style="padding:16px"><div class="record" id="record"></div></section>
+  <section id="oshi" class="card" hidden aria-live="polite"></section>
+  </details>
+  <div id="offs" hidden>
   <details class="more"><summary><b>百科ダンジョン</b><small>リンクの扉をくぐって、どこまで潜れるか</small></summary>
   <section id="dg" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
     <div class="sechead"><h2>百科ダンジョン</h2><span>リンクの扉をたどって、目的地へ</span></div>
@@ -770,7 +780,7 @@ html.sca-on,html.sca-on body{overflow:hidden}
   <section id="find" class="card"><div class="sechead"><h2>見つける</h2><span>まだ知らない記事を探して、戦わせる</span></div>
     <div class="fgrid"><div id="zukan" hidden></div>
     <div id="mine"><h3>あなたの代表戦</h3><p class="fsub">誕生日や出身地から、ゆかりのある人を代表に</p><div class="trow"><button type="button" class="btn" id="mineopen">自分の代表を探す</button></div></div></div></section>
-  </details></div>
+  </details></div></div>
   <dialog id="famdlg" aria-label="仲間さがし"></dialog>
 
   <footer>
@@ -780,7 +790,7 @@ html.sca-on,html.sca-on body{overflow:hidden}
   </footer>
 </div>
 
-<script src="game.js?v=9f5353cbfe"></script>
+<script src="game.js?v=2dc2544a43"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
