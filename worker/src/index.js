@@ -900,9 +900,6 @@ export default {
       if (u.pathname === '/api/derby' && (req.method === 'GET' || req.method === 'POST')) return await derbyApi(env, req);
       if (u.pathname === '/api/visit' && req.method === 'POST') return await visit(env, req);
       if (u.pathname === '/api/report' && req.method === 'POST') return await report(env, req, ctx);
-      if (u.pathname === '/api/nt' && req.method === 'GET') {   // 試験：ntfy に通知を送らず、この送り元の残り回数だけを聞く
-        const t0 = Date.now(); try { const r = await fetch('https://ntfy.sh/v1/account', { signal: AbortSignal.timeout(9000) }), j = await r.json().catch(() => ({})); return json(env, req, { st: r.status, ms: Date.now() - t0, lim: j.limits && [j.limits.basis, j.limits.messages], stat: j.stats && [j.stats.messages, j.stats.messages_remaining], code: j.code, err: j.error }); } catch (e) { return json(env, req, { err: String(e), ms: Date.now() - t0 }); }
-      }
       if (u.pathname === '/api/see' && req.method === 'POST') return await see(env, req, ctx);
       if (u.pathname === '/api/holds' && req.method === 'GET') return await holds(env, req, ctx);
       if (u.pathname === '/api/admin/hide' && req.method === 'POST') return await hide(env, req);
