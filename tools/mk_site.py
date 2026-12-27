@@ -4266,8 +4266,7 @@ if(window.HK_ORIGIN){ const e=$('#scan'); if(e) e.hidden=true; } else scIdle(); 
 #   ・並び：スキャン → 今日の一戦 → 拾った言葉（推し・図鑑・称号もここ）→ 自由対戦・王座戦 → ほかの遊び方
 #   ・拾った言葉：かざして1戦した言葉を、この端末に残す（hk-words。新しい順に500語まで）。言葉は強くならない（同じ組み合わせなら同じ結果のまま）
 #       選ぶと、自由対戦・王座戦・推しに出せる。自由対戦の記事名の欄でも、入力の前に候補として出す
-#   ・1語で削れる量は、相手の体力の3分の1まで（SC_CAP）。強い言葉を紙に書いてかざしても、最低3語かかる
-#       身近な言葉204語×大物28体の試算：倒すまでの中央値は6語→8語（相手ごとの中央値は5〜8語→6〜10語）。1語・2語で倒せることはなくなる（前は9%）。体力の量は変えない
+#   ・1語で削れる量に上限（体力の3分の1）を付ける形も試したが、「理不尽」との作者の判断で外した（2026-12-27）
 #   ・「最少の語数」は、強い言葉を書いた人ほど有利なので目立たせない。代わりに、その挑戦で新しく拾った言葉の数を出す
 #   ・「写真で読み取る」は初めから出す（カメラを使えない画面・パソコンのため）
 #   ・よそのサイトに載せた版（PLiCy）はスキャンが動かないので、図鑑などの記録だけを、今までどおりページの下に出す
@@ -4287,9 +4286,6 @@ rep("\n</style>\n</head>", r"""
 .wd-f{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>""")
-# 1語で削れる量の上限
-rep("const dmg=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1])))))", "const dmg=Math.min(Math.ceil(max*SC_CAP),Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))))")
-rep("const SC_META=[", "const SC_CAP=1/3;   // 1語で削れるのは、相手の体力の3分の1まで\nconst SC_META=[")
 # 拾った言葉を残す
 rep("o.used.push([t,name,dmg]);", "o.used.push([t,name,dmg]); const isNew=wdAdd(t,name); if(isNew) o.nw=(o.nw||0)+1;")
 rep("scSet({...o,max:0,hp:0,used:[]})", "scSet({...o,max:0,hp:0,used:[],nw:0})")

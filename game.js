@@ -2199,7 +2199,6 @@ function scCrop(F,q){ const [a,b,,d]=q, w=Math.hypot(b[0]-a[0],b[1]-a[1]), h=Mat
   c.width=Math.round(((up?h:w)+m*2)*z); c.height=Math.round(((up?w:h)+m*2)*z); x.imageSmoothingQuality='high'; x.scale(z,z); x.translate(m,m); const [px,py,qx,qy,o]=up?[-vx,-vy,ux,uy,d]:[ux,uy,vx,vy,a];
   const D=px*qy-py*qx; x.transform(qy/D,-py/D,-qx/D,px/D,0,0); x.translate(-o[0],-o[1]); x.drawImage(F,0,0); return c; }
 /* 勝った側の技の一文。その記事らしい事実の技を先に選ぶ */
-const SC_CAP=1/3;   // 1語で削れるのは、相手の体力の3分の1まで
 const SC_META=['名前で殴る','多言語詠唱','長文で殴る','リンク網','リンク乱打','外部リンク渡り','画像攻撃','見出し連打','注目の視線','カテゴリ包囲'];
 // ピッ → 1戦 → カメラへ戻る。カメラは舞台の裏で開いたまま待つ。倒したときだけ true を返して、カメラの回を終える
 async function scPick(w,t,F,my){ const tx=$('#sctx')||$('#scan .sc-msg'), say=async x=>{ if(tx) tx.textContent=x; await scWait(1100); return false; }; SCL={k:w.k,t:performance.now()};
@@ -2232,7 +2231,7 @@ async function scCount(A,e,to,ms,lb,fr){ fr=fr||0; if(lb) e.innerHTML=lb+' <b></
 function scWords(m){ if(!m) return []; const f=String(m[3]||m[2]||'').replace(/^[^：]*：/,'').replace(/\s*(など|全\d+件).*$/,'').replace(/^記録上の(.+?)[\d,]+件$/,'$1'); let L=m[1]==='要出典'?[m[1]]:f.split(/[、・]/).map(x=>x.trim()).filter(Boolean); if(f.includes(' 対 ')) L=[f.split(' 対 ')[0]]; L=L.map(x=>[...x].length>14?[...x].slice(0,13).join('')+'…':x).slice(0,4); return L.length?L:[m[1]]; }
 /* 1戦：実際の試合をして削る量を決め、効いた技2〜3発に割り振って見せる。倒したら true */
 async function scFight(A,t,i,b,ph,my){ const o=scGet(), first=!o.max, max=o.max||scHp(b), h0=o.max?o.hp:max, p=scPw(i), an=analyze(i,b), r=an.r, win=r.w===i, name=F_name(i), meta=m=>SC_META.includes(m[1])?1:0, ftx=(x,n)=>{ x=String(x||'').replace(/^Wikidataでの/,''); return [...x].length>n?[...x].slice(0,n-1).join('')+'…':x; }, tops=(k,f)=>[...(POOL[k]||[])].filter(m=>m[3]).sort((x,y)=>meta(x)-meta(y)||(f?f(x)-f(y):0)||y[4]-x[4]);
-  const dmg=Math.min(Math.ceil(max*SC_CAP),Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1])))))), h1=Math.max(0,h0-dmg), dead=h1<=0, nB=win||dead?3:2;
+  const dmg=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))), h1=Math.max(0,h0-dmg), dead=h1<=0, nB=win||dead?3:2;
   const pick=(sd,k,n)=>{ const M=[], had=new Set(), add=(m,d)=>{ if(m&&m[3]&&!had.has(m[1])&&M.length<n){ had.add(m[1]); M.push([m,d||6]); } }; r.log.filter(l=>l.side===sd&&l.mv).sort((x,y)=>(y.d||0)-(x.d||0)).forEach(l=>add(l.mv,l.d)); tops(k).forEach(m=>add(m)); return M; };
   const mine=pick(0,i,nB).sort((x,y)=>x[1]-y[1]), foe=pick(1,b,3); if(!mine.length) mine.push([null,6]); const tot=mine.reduce((a,x)=>a+x[1]*(x===mine[mine.length-1]?1.6:1),0); let left=dmg, h=h0; const B=[]; mine.forEach((x,k)=>{ if(h<=0) return; const e=k===mine.length-1, d=e?left:Math.max(1,Math.round(dmg*x[1]/tot)); left-=d; h=Math.max(0,h-d); B.push({m:x[0],d,h,cr:e&&win}); });
   o.max=max; o.hp=h1; o.used.push([t,name,dmg]); const isNew=wdAdd(t,name); if(isNew) o.nw=(o.nw||0)+1; const cnt=o.used.length; if(dead&&(!o.best||cnt<o.best)) o.best=cnt; scSet(o);
