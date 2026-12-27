@@ -4619,6 +4619,16 @@ rep('<div class="tdq">どっちが勝つ？ 予想してから観戦しよう</d
 rep('<div class="tA"><b>${esc(nm(a))}</b><small class="tdk" id="tdka">', '<div class="tA"><b>${esc(nm(a))}</b>${pwTx(a)}<small class="tdk" id="tdka">')
 rep('<div class="tB"><b>${esc(nm(b))}</b><small class="tdk" id="tdkb">', '<div class="tB"><b>${esc(nm(b))}</b>${pwTx(b)}<small class="tdk" id="tdkb">')
 
+# ---- 215. 試合の画面で、左右の名前・戦闘力・体力・棒を同じ高さに並べる（2026-12-27 作者「戦闘力と体力の位置を揃えてほしい」）
+#   下の端でそろえ、片方だけにある写真は上に足す。決着のあとに、この欄が下へずれて技の一覧に重なっていたのも直す。大物との試合では、味方にも体力の数字を出して段の数を同じにする
+rep("\n</style>\n</head>", r"""
+.scoreboard{align-items:end}.scoreboard .tick{align-self:center}.sb .nm{line-height:22px;height:22px}.sb .pwt{line-height:20px;height:20px;white-space:nowrap}
+#ring .scoreboard.done{top:0}
+</style>
+</head>""")
+rep("</span>${pwTx(ai)}${live&&an.type==='kurabe'?", "</span>${pwTx(ai)}${live?`<span class=\"pwt\">体力 <b id=\"scM\">${scNum(live.p)}</b></span>`:''}${live&&an.type==='kurabe'?")
+rep("$('#scH').textContent=scNum(l.hp[1]);", "$('#scM').textContent=scNum(l.hp[0]); $('#scH').textContent=scNum(l.hp[1]);")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
