@@ -797,6 +797,7 @@ async function holds(env, req, ctx) {
 //   写真は画像AIに渡すだけで、保存も記録もしない。残すのは、使いすぎを防ぐための回数だけ（番号とIPは復元できない形にして、日が変わったら消す）
 const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const SEE_MAX = 9000, SEE_RES = 6;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は1回4前後。使った分がわかったら直す）
+const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
 const SEE_CL = 150, SEE_IP = 400;             // ブラウザ・回線ごとの1日の回数
 const SEE_BYTES = 400000;                     // 写真（base64）の大きさの上限
 const SEE_ASK = `写真の中央に写っている、主役のモノを1つ見分けてください。
@@ -818,7 +819,21 @@ function seeParse(x) {   // 画像AIの答え → {kind, names}。形が崩れ�
   const names = [...new Set((Array.isArray(o.names) ? o.names : []).filter(n => typeof n === 'string').flatMap(n => n.split(/[、,，/／]/)).map(n => n.normalize('NFKC').replace(/[\u0000-\u001f\u007f<>]/g, '').trim()).filter(n => n && n.length <= 40))].slice(0, 6);
   return { kind: o.kind, names: o.kind === 'thing' ? names : [] };
 }
-async function see(env, req) {
+// 80%に達したら、その日の最初の1回だけ ntfy で知らせる。数えるのは、このデータベースにつながるゲームで使った分だけ（プレビューと本番は別々。ほかで使った Workers AI は入らない）
+async function seeWarn(env, req, day, n) {
+  if (!env.NTFY_TOPIC) return;
+  const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'warn', 0)").bind(day).run(); if (!m.meta.changes) return;
+  const pre = new URL(req.url).hostname !== 'hyakkakenten.com', f = x => Math.round(x).toLocaleString('ja-JP'); let st = 0;
+  try {
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      topic: env.NTFY_TOPIC, title: '画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+      message: `今日の分は ${f(n)}／${f(SEE_FREE)}。${f(SEE_MAX)}でモノの見分けを止めます。朝9時に0へ戻ります。` }) });
+    st = r.status;
+  } catch (_) {}
+  // 届けられたら印に結果を残す。だめなら印を消し、次の1回でもう一度送る
+  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'warn'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'warn'")).bind(day).run();
+}
+async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
   if (+(req.headers.get('Content-Length') || 0) > SEE_BYTES + 1000) return json(env, req, { error: 'big' }, 413);
   let body; try { body = await req.json(); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -831,6 +846,7 @@ async function see(env, req) {
   let r; try { r = await env.DB.batch(L); } catch (_) { await seeTable(env); r = await env.DB.batch(L); }
   if (r[0].results[0].n === SEE_RES) await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(day).run();   // その日の1回目：前の日の回数を消す
   const got = r.map(x => x.results[0].n), back = n => add('all', n).run().catch(() => {});
+  if (got[0] >= SEE_WARN) ctx.waitUntil(seeWarn(env, req, day, got[0]).catch(() => {}));
   if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }
   let a; try {
@@ -883,7 +899,7 @@ export default {
       if (u.pathname === '/api/derby' && (req.method === 'GET' || req.method === 'POST')) return await derbyApi(env, req);
       if (u.pathname === '/api/visit' && req.method === 'POST') return await visit(env, req);
       if (u.pathname === '/api/report' && req.method === 'POST') return await report(env, req, ctx);
-      if (u.pathname === '/api/see' && req.method === 'POST') return await see(env, req);
+      if (u.pathname === '/api/see' && req.method === 'POST') return await see(env, req, ctx);
       if (u.pathname === '/api/holds' && req.method === 'GET') return await holds(env, req, ctx);
       if (u.pathname === '/api/admin/hide' && req.method === 'POST') return await hide(env, req);
       if (u.pathname === '/api/admin/cleanup' && req.method === 'POST') { if (!isAdmin(env, req)) return json(env, req, { error: 'forbidden' }, 403); return json(env, req, { ok: true, changes: await cleanup(env) }); }   // 片付けを手で動かす（確かめる用）
