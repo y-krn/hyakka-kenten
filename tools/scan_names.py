@@ -73,6 +73,7 @@ for i, s in reversed(order):
     a, b, c, fp = H[i]; tier = max(0, min(7, int((math.log10(pv[K[keys[i]][0]]) - 3) * 3)))
     A[s] = 0; A[s] = (tier << 13 | fp) ^ A[a] ^ A[b] ^ A[c]
 open(os.path.join(OUT, 'f.bin'), 'wb').write(struct.pack('<4I', 0x314b4853, n, S, seed) + struct.pack(f'<{3 * S}H', *A))
+json.dump({'seed': seed}, open(os.path.join(OUT, 'm.json'), 'w'))   # モノを見分けるスキャンは、文字の読み取りの部品なしで辞書だけを引く
 sh = [{} for _ in range(NS)]
 for k in keys: t = K[k][0]; sh[h12(k, seed)[0] % NS][k] = 0 if t == k else t
 tot = 0

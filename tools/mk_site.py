@@ -4325,6 +4325,61 @@ const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){
 if(window.HK_ORIGIN){ const w=$('#words'), f=$('footer'), p=$('.sub'), o=$('#oshi'), r=$('#setup'); if(w&&f) f.before(w); if(o&&r) r.after(o); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
 let SCS=null, SCA=null,""")
 
+# ---- 211. スキャンの主役を「文字」から「モノ」にする（2026-12-27 試作。作者が、Cloudflare の画像AIで見分ける形を選んだ）
+#   ・撮った写真1枚を /api/see に送り、写っているモノの名前（具体的な順に6つまで）をもらう。辞書を前から引いて、最初に当たった記事で1戦する
+#   ・ねらい：強い言葉を紙に書くより、モノを探して写すほうが得で楽しい形にする。紙に書いた文字・画面に出した写真・人は受け付けない
+#   ・文字の読み取りは「文字を読む」に残す（画像AIの無料枠を使い切った日と、写真を送りたくない人のため）
+rep('<p class="sub">身のまわりの言葉で、百科の大物に挑む。</p>', '<p class="sub">身のまわりのモノで、百科の大物に挑む。</p>')
+rep("\n</style>\n</head>", r"""
+.sc-cam.ob{aspect-ratio:1}.sc-cam.ob::before,.sc-cam.ob::after{display:none}.sc-cam.ob video{width:100%;height:100%;object-fit:cover}
+.sc-cam.ob.on::before{display:block;top:0;height:3px;background:#ffe14d;box-shadow:0 0 14px 4px #ffe14d;animation:scan 1.1s ease-in-out infinite alternate}@keyframes scan{to{top:calc(100% - 3px)}}
+#scan .btn.big:disabled{opacity:.45}
+@media (prefers-reduced-motion: reduce){.sc-cam.ob.on::before{animation:none}}
+</style>
+</head>""")
+rep("<h2>スキャン</h2><span>書いてある言葉で、大物を削り倒す</span>", "<h2>スキャン</h2><span>身のまわりのモノで、大物を削り倒す</span>")
+rep("""+(photo?'<div><button type="button" class="btn small" id="scph">写真で読み取る</button><input type="file" id="scfile" accept="image/*" hidden></div>':'')+(SCW?'':'<div class="sc-msg">はじめの1回だけ、読み取りの部品を約10MB読み込みます</div>');""",
+    """+`<div class="wd-f"><button type="button" class="btn small" id="scob">写真を選ぶ</button><input type="file" id="scobf" accept="image/*" hidden><button type="button" class="btn small" id="sctm">文字を読む</button>${photo?'<button type="button" class="btn small" id="scph">写真の文字を読む</button><input type="file" id="scfile" accept="image/*" hidden>':''}</div><div class="sc-msg">写真は画像AIへ送って見分けます（保存なし）</div>`;
+  $('#sctm').onclick=()=>{ if(scDone()) scAgain(); SCM='tx'; scCam(); }; $('#scob').onclick=()=>{ if(scDone()) scAgain(); scAudio(); $('#scobf').click(); }; $('#scobf').onchange=e=>{ const f=e.target.files[0]; if(f) scObFile(f); };""")
+rep("function scIdle(msg){ const photo=true, el=$('#scan');", "function scIdle(msg,photo){ photo=photo&&SCM==='tx'; const el=$('#scan');")
+rep("$('#scopen').onclick=()=>{ if(scDone()) scAgain(); scCam(); };", "$('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); };")
+rep("else scCam(); };\n  sh.query", "else if(SCM==='ob') scSee(); else scCam(); };\n  sh.query")
+rep("id=\"sctx\">準備しています… <span", "id=\"sctx\">準備しています（はじめの1回は約10MB）… <span")
+rep("許可するか、写真で読み取ってください", "許可するか、写真から読み取ってください")
+rep("使えません。写真で読み取るか、", "使えません。写真から読み取るか、")
+# 1戦に入る所：モノのときは、撮った写真をそのまま出す
+rep("if(t===scBoss()) return say('それは本日の相手です。ほかの言葉をかざしてください');", "const ob=!!w.pic, nx=ob?'ほかのモノを写してください':'ほかの言葉をかざしてください'; if(t===scBoss()) return say('それは本日の相手です。'+nx);")
+rep("return say(`「${w.w}」はもう使いました。ほかの言葉をかざしてください`);", "return say(`「${w.w}」はもう使いました。${nx}`);")
+rep("pic=scCrop(F,w.q); scBeep();", "pic=w.pic||scCrop(F,w.q); scBeep();")
+rep("'読み込めませんでした。もう一度かざしてください'); }", "ob?'読み込めませんでした。もう一度撮ってください':'読み込めませんでした。もう一度かざしてください'); }")
+rep("tx.textContent=cam?'次をかざしてください'", "tx.textContent=ob?'次のモノを写してください':cam?'次をかざしてください'")
+rep("/* 印刷された文字を切り抜く", r"""/* モノを見分ける：まん中の正方形を1枚撮って画像AIに送り、返ってきた名前の記事で1戦する。写真はどこにも残さない */
+const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙の文字ではなく、モノを写してください',screen:'画面ではなく、実物を写してください',person:'人は対象外です。モノを写してください',none:'見分けられませんでした。明るい所で、大きく写してください'};
+const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
+// 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
+async function scName(c){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),20000);
+  try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } finally{ clearTimeout(tm); }
+  if(st===429||d.error==='off') return {off:true,say:'今日はモノを見分けられる回数を使い切りました。「文字を読む」で続けられます'}; if(st!==200) return {say:'見分けられませんでした。もう一度撮ってください'};
+  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none};
+  try{ const r=await scAsk({type:'names',names:d.names,base:new URL('./',location.href).href.replace(/[?#].*$/,'')}); return r.title===null?{say:`「${d.names[0]}」の記事が見つかりません。ほかのモノを写してください`}:r; }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } }
+async function scSee(){ scAudio(); SCM='ob'; const el=$('#scan'), my=++SCT;
+  el.innerHTML=scHead()+'<div class="sc-cam ob"><video playsinline muted autoplay></video></div><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), cam=el.querySelector('.sc-cam'), tx=$('#sctx'), b=$('#scsh'); el.scrollIntoView({block:'start'});
+  try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
+    if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
+    v.srcObject=SCS; await v.play().catch(()=>{}); while(my===SCT&&!v.videoWidth) await scWait(50); }
+  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真を選んでください':'このブラウザではカメラが使えません。写真を選ぶか、SafariやChromeで開いてください'); return; }
+  if(my!==SCT) return; loadTitle(scBoss()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false;
+  b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; scAudio(); const c=scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); tx.textContent='見分けています…';
+    const r=await scName(c); if(my!==SCT) return; cam.classList.remove('on');
+    if(r.say){ if(r.off){ scStop(); scIdle(r.say); return; } tx.textContent=r.say; } else { tx.textContent=r.w; if(await scPick({w:r.w,k:r.k,pic:c},r.title,c,my)) return; }
+    if(my!==SCT) return; v.play().catch(()=>{}); b.disabled=false; }; }
+async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan'); el.innerHTML=scHead()+'<div class="sc-msg" aria-live="polite">見分けています…</div>';
+  try{ const im=await createImageBitmap(f), c=scSq(im,im.width,im.height); c._ph=true; const r=await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say); if(await scPick({w:r.w,k:r.k,pic:c},r.title,c,my)) return; if(my===SCT) scIdle($('#scan .sc-msg')?esc($('#scan .sc-msg').textContent):''); }
+  catch(_){ if(my===SCT) scIdle('写真を開けませんでした。別の写真を選んでください'); } }
+/* 印刷された文字を切り抜く""")
+rep("let SCS=null, SCA=null,", "let SCM='ob', SCS=null, SCA=null,")   # SCM：ob＝モノを見分ける、tx＝文字を読む
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

@@ -2150,7 +2150,7 @@ function wdOpen(){ let dl=$('#wddlg'); if(!dl){ dl=document.createElement('dialo
 const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){} };
 // PLiCy の版：スキャンが動かないので、記録だけを今までどおりページの下に出す
 if(window.HK_ORIGIN){ const w=$('#words'), f=$('footer'), p=$('.sub'), o=$('#oshi'), r=$('#setup'); if(w&&f) f.before(w); if(o&&r) r.after(o); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
-let SCS=null, SCA=null, SCT=0, SCL={k:'',t:0}, SCW=null, SCN=0; const SCQ={}, SCNO={};   // カメラの映像・音・読み取りの回（閉じたら進めて、前の回を止める）・直前に読んだ言葉・裏の働き手とその返事待ち・辞書になかった言葉
+let SCM='ob', SCS=null, SCA=null, SCT=0, SCL={k:'',t:0}, SCW=null, SCN=0; const SCQ={}, SCNO={};   // カメラの映像・音・読み取りの回（閉じたら進めて、前の回を止める）・直前に読んだ言葉・裏の働き手とその返事待ち・辞書になかった言葉
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} return o&&o.d===jstDay()&&o.b===scBoss()?o:{d:jstDay(),b:scBoss(),max:0,hp:0,used:[],best:0}; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
 const scWait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -2165,21 +2165,22 @@ function scBeep(){ try{ const t=SCA.currentTime, o=SCA.createOscillator(), g=SCA
 function scStop(){ SCT++; if(SCS){ SCS.getTracks().forEach(t=>t.stop()); SCS=null; } }
 const scNum=n=>n.toLocaleString('ja-JP'), scBn=()=>scBoss().replace(/ \(.*\)$/,'');
 const scHp=b=>Math.round((10000+scPw(b))/100)*100, scDone=()=>{ const o=scGet(); return o.max>0&&o.hp<=0; };
-function scHead(){ const o=scGet(), u=o.used.length; return `<div class="sechead"><h2>スキャン</h2><span>書いてある言葉で、大物を削り倒す</span></div>
+function scHead(){ const o=scGet(), u=o.used.length; return `<div class="sechead"><h2>スキャン</h2><span>身のまわりのモノで、大物を削り倒す</span></div>
   <div class="sc-boss"><small>本日の相手</small><b>${esc(scBn())}</b><div class="sc-hp" role="img" aria-label="相手の体力"><i style="width:${o.max?Math.max(0,o.hp/o.max*100):100}%"></i></div>${scDone()?`<span>${u}語で討伐${o.nw?`・新しく拾った言葉${o.nw}語`:''}</span>`:o.max?`<span>残り ${scNum(o.hp)}／${scNum(o.max)}　${o.used.length}語</span><span>${[...o.used].reverse().slice(0,5).map(x=>`${esc(x[1])} −${scNum(x[2])}`).join('、')}${o.used.length>5?' ほか':''}</span>`:''}</div>`; }
 const scHeadUp=()=>{ const e=$('#scan .sc-boss'); if(e){ const d=document.createElement('div'); d.innerHTML=scHead(); e.replaceWith(d.querySelector('.sc-boss')); } };
-function scIdle(msg){ const photo=true, el=$('#scan'); if(!el) return; const done=scDone(); el.innerHTML=scHead()+`<div class="sc-msg" aria-live="polite">${msg||''}</div><button type="button" class="btn big" id="scopen">${done?'もう一度挑む':'カメラを開く'}</button>`+(photo?'<div><button type="button" class="btn small" id="scph">写真で読み取る</button><input type="file" id="scfile" accept="image/*" hidden></div>':'')+(SCW?'':'<div class="sc-msg">はじめの1回だけ、読み取りの部品を約10MB読み込みます</div>');
-  $('#scopen').onclick=()=>{ if(scDone()) scAgain(); scCam(); }; if(photo){ $('#scph').onclick=()=>{ if(scDone()) scAgain(); scAudio(); $('#scfile').click(); }; $('#scfile').onchange=e=>{ const f=e.target.files[0]; if(f) scPhoto(f); }; } }
+function scIdle(msg,photo){ photo=photo&&SCM==='tx'; const el=$('#scan'); if(!el) return; const done=scDone(); el.innerHTML=scHead()+`<div class="sc-msg" aria-live="polite">${msg||''}</div><button type="button" class="btn big" id="scopen">${done?'もう一度挑む':'カメラを開く'}</button>`+`<div class="wd-f"><button type="button" class="btn small" id="scob">写真を選ぶ</button><input type="file" id="scobf" accept="image/*" hidden><button type="button" class="btn small" id="sctm">文字を読む</button>${photo?'<button type="button" class="btn small" id="scph">写真の文字を読む</button><input type="file" id="scfile" accept="image/*" hidden>':''}</div><div class="sc-msg">写真は画像AIへ送って見分けます（保存なし）</div>`;
+  $('#sctm').onclick=()=>{ if(scDone()) scAgain(); SCM='tx'; scCam(); }; $('#scob').onclick=()=>{ if(scDone()) scAgain(); scAudio(); $('#scobf').click(); }; $('#scobf').onchange=e=>{ const f=e.target.files[0]; if(f) scObFile(f); };
+  $('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); }; if(photo){ $('#scph').onclick=()=>{ if(scDone()) scAgain(); scAudio(); $('#scfile').click(); }; $('#scfile').onchange=e=>{ const f=e.target.files[0]; if(f) scPhoto(f); }; } }
 const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0}); };
 /* カメラ：まん中の帯（横2：縦1）だけを読む。帯のまん中の赤い点が狙い */
 async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
-  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><g id="scov"></g><circle class="dot" cx="500" cy="250" r="11"/></svg></div><div class="sc-txt" id="sctx">準備しています… <span id="scpr"></span></div><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><g id="scov"></g><circle class="dot" cx="500" cy="250" r="11"/></svg></div><div class="sc-txt" id="sctx">準備しています（はじめの1回は約10MB）… <span id="scpr"></span></div><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
   $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'); el.scrollIntoView({block:'start'});
   try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none'); const lib=scLib(); lib.catch(()=>{});
     if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
     try{ await SCS.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(_){}
     v.srcObject=SCS; await v.play().catch(()=>{}); }
-  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真で読み取ってください':'このブラウザではカメラが使えません。写真で読み取るか、SafariやChromeで開いてください',true); return; }
+  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真から読み取ってください':'このブラウザではカメラが使えません。写真から読み取るか、SafariやChromeで開いてください',true); return; }
   try{ await Promise.all([scLib(),loadTitle(scBoss())]); }catch(_){ if(my===SCT){ scStop(); scIdle('読み込めませんでした。通信状態を確かめて、もう一度試してください'); } return; }
   if(my!==SCT) return; const tx=$('#sctx'), ov=$('#scov'), HINT='文字に、赤い点を重ねてください'; tx.textContent=HINT; const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let last='', n=0, pre=null, idle=0, seen=0, tk=0; tk=performance.now(); const t0=tk;
   while(my===SCT&&v.isConnected){ const vw=v.videoWidth, vh=v.videoHeight; if(!vw||document.hidden){ await scWait(80); continue; }
@@ -2194,6 +2195,30 @@ async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
     if(k&&(n>=2&&performance.now()-seen>=350&&!(k===SCL.k&&performance.now()-SCL.t<3000)||n===1&&k!==SCL.k&&w.p>=.9&&performance.now()-tr>=700)){ const t=await pre; if(my!==SCT) return; if(!t) last=''; else if(t.title===null) SCNO[k]=1; else { if(await scPick(w,t.title,F,my)) return; last=''; } }
     if(k&&k===SCL.k&&k===last) SCL.t=performance.now(); await scWait(idle>10?150:20); } }
 const scMark=(r,w)=>{ let h='', p=0; const L=[...r.text]; for(const o of r.words){ h+=esc(L.slice(p,o.i).join(''))+`<i${o===w?' class="on"':''}>${esc(L.slice(o.i,o.j).join(''))}</i>`; p=o.j; } return h+esc(L.slice(p).join('')); };
+/* モノを見分ける：まん中の正方形を1枚撮って画像AIに送り、返ってきた名前の記事で1戦する。写真はどこにも残さない */
+const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙の文字ではなく、モノを写してください',screen:'画面ではなく、実物を写してください',person:'人は対象外です。モノを写してください',none:'見分けられませんでした。明るい所で、大きく写してください'};
+const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
+// 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
+async function scName(c){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),20000);
+  try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } finally{ clearTimeout(tm); }
+  if(st===429||d.error==='off') return {off:true,say:'今日はモノを見分けられる回数を使い切りました。「文字を読む」で続けられます'}; if(st!==200) return {say:'見分けられませんでした。もう一度撮ってください'};
+  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none};
+  try{ const r=await scAsk({type:'names',names:d.names,base:new URL('./',location.href).href.replace(/[?#].*$/,'')}); return r.title===null?{say:`「${d.names[0]}」の記事が見つかりません。ほかのモノを写してください`}:r; }catch(_){ return {say:'つながりませんでした。もう一度撮ってください'}; } }
+async function scSee(){ scAudio(); SCM='ob'; const el=$('#scan'), my=++SCT;
+  el.innerHTML=scHead()+'<div class="sc-cam ob"><video playsinline muted autoplay></video></div><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), cam=el.querySelector('.sc-cam'), tx=$('#sctx'), b=$('#scsh'); el.scrollIntoView({block:'start'});
+  try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
+    if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
+    v.srcObject=SCS; await v.play().catch(()=>{}); while(my===SCT&&!v.videoWidth) await scWait(50); }
+  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが使えませんでした。ブラウザの設定で許可するか、写真を選んでください':'このブラウザではカメラが使えません。写真を選ぶか、SafariやChromeで開いてください'); return; }
+  if(my!==SCT) return; loadTitle(scBoss()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false;
+  b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; scAudio(); const c=scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); tx.textContent='見分けています…';
+    const r=await scName(c); if(my!==SCT) return; cam.classList.remove('on');
+    if(r.say){ if(r.off){ scStop(); scIdle(r.say); return; } tx.textContent=r.say; } else { tx.textContent=r.w; if(await scPick({w:r.w,k:r.k,pic:c},r.title,c,my)) return; }
+    if(my!==SCT) return; v.play().catch(()=>{}); b.disabled=false; }; }
+async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan'); el.innerHTML=scHead()+'<div class="sc-msg" aria-live="polite">見分けています…</div>';
+  try{ const im=await createImageBitmap(f), c=scSq(im,im.width,im.height); c._ph=true; const r=await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say); if(await scPick({w:r.w,k:r.k,pic:c},r.title,c,my)) return; if(my===SCT) scIdle($('#scan .sc-msg')?esc($('#scan .sc-msg').textContent):''); }
+  catch(_){ if(my===SCT) scIdle('写真を開けませんでした。別の写真を選んでください'); } }
 /* 印刷された文字を切り抜く（4すみは、読む向きの左上・右上・右下・左下）。縦書きは立てたまま */
 function scCrop(F,q){ const [a,b,,d]=q, w=Math.hypot(b[0]-a[0],b[1]-a[1]), h=Math.hypot(d[0]-a[0],d[1]-a[1]), ux=(b[0]-a[0])/w, uy=(b[1]-a[1])/w, vx=(d[0]-a[0])/h, vy=(d[1]-a[1])/h, m=h*.28, up=Math.abs(uy)>.8, z=Math.min(4,Math.max(1,110/h)), c=document.createElement('canvas'), x=c.getContext('2d');
   c.width=Math.round(((up?h:w)+m*2)*z); c.height=Math.round(((up?w:h)+m*2)*z); x.imageSmoothingQuality='high'; x.scale(z,z); x.translate(m,m); const [px,py,qx,qy,o]=up?[-vx,-vy,ux,uy,d]:[ux,uy,vx,vy,a];
@@ -2202,11 +2227,11 @@ function scCrop(F,q){ const [a,b,,d]=q, w=Math.hypot(b[0]-a[0],b[1]-a[1]), h=Mat
 const SC_META=['名前で殴る','多言語詠唱','長文で殴る','リンク網','リンク乱打','外部リンク渡り','画像攻撃','見出し連打','注目の視線','カテゴリ包囲'];
 // ピッ → 1戦 → カメラへ戻る。カメラは舞台の裏で開いたまま待つ。倒したときだけ true を返して、カメラの回を終える
 async function scPick(w,t,F,my){ const tx=$('#sctx')||$('#scan .sc-msg'), say=async x=>{ if(tx) tx.textContent=x; await scWait(1100); return false; }; SCL={k:w.k,t:performance.now()};
-  if(t===scBoss()) return say('それは本日の相手です。ほかの言葉をかざしてください'); if(scGet().used.some(u=>u[0]===t)) return say(`「${w.w}」はもう使いました。ほかの言葉をかざしてください`);
-  const cam=$('#scan .sc-cam'), pic=scCrop(F,w.q); scBeep(); const A=scStage(pic,w.w,cam?cam.getBoundingClientRect():null);
+  const ob=!!w.pic, nx=ob?'ほかのモノを写してください':'ほかの言葉をかざしてください'; if(t===scBoss()) return say('それは本日の相手です。'+nx); if(scGet().used.some(u=>u[0]===t)) return say(`「${w.w}」はもう使いました。${nx}`);
+  const cam=$('#scan .sc-cam'), pic=w.pic||scCrop(F,w.q); scBeep(); const A=scStage(pic,w.w,cam?cam.getBoundingClientRect():null);
   let i=-1, b=-1; try{ [i,b]=await Promise.all([loadTitle(t),loadTitle(scBoss()),A.wait(480)]); }catch(_){}
-  if(my!==SCT){ A.close(); return true; } if(i<0||b<0||BLOCK.has(i)){ A.close(); return say(i>=0&&BLOCK.has(i)?`「${w.w}」は確認中のため使えません`:'読み込めませんでした。もう一度かざしてください'); }
-  const dead=await scFight(A,t,i,b,!!F._ph,my); SCL.t=performance.now(); if(dead||my!==SCT) return true; scHeadUp(); if(tx) tx.textContent=cam?'次をかざしてください':'次の言葉を選んでください'; return !cam?false:(await scWait(500),false); }
+  if(my!==SCT){ A.close(); return true; } if(i<0||b<0||BLOCK.has(i)){ A.close(); return say(i>=0&&BLOCK.has(i)?`「${w.w}」は確認中のため使えません`:ob?'読み込めませんでした。もう一度撮ってください':'読み込めませんでした。もう一度かざしてください'); }
+  const dead=await scFight(A,t,i,b,!!F._ph,my); SCL.t=performance.now(); if(dead||my!==SCT) return true; scHeadUp(); if(tx) tx.textContent=ob?'次のモノを写してください':cam?'次をかざしてください':'次の言葉を選んでください'; return !cam?false:(await scWait(500),false); }
 const SC_RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* 効果音：低い打撃・大きい登場・決着。音の用意ができていないときは黙る */
 function scSnd(k,p){ if(!SCA) return; try{ const t=SCA.currentTime, tone=(f0,f1,d,v,ty,at)=>{ const o=SCA.createOscillator(), g=SCA.createGain(); o.type=ty||'sine'; o.frequency.setValueAtTime(f0,t+(at||0)); o.frequency.exponentialRampToValueAtTime(f1,t+(at||0)+d); g.gain.setValueAtTime(v,t+(at||0)); g.gain.exponentialRampToValueAtTime(.001,t+(at||0)+d); o.connect(g).connect(SCA.destination); o.start(t+(at||0)); o.stop(t+(at||0)+d+.02); };
@@ -2266,7 +2291,7 @@ async function scFight(A,t,i,b,ph,my){ const o=scGet(), first=!o.max, max=o.max|
   if(!calm){ st.animate([{transform:'translate(-50%,-50%) rotate(-5deg) scale(3)',opacity:0},{transform:'translate(-50%,-50%) rotate(-5deg)',opacity:1}],{duration:200,easing:'ease-in'}); me.animate([{transform:'none'},{transform:'translateY(-16px) scale(1.1)'},{transform:'none'}],{duration:420,iterations:3}); for(let z=0;z<30;z++){ const e=document.createElement('div'); e.className='tag'; e.style.cssText='position:absolute;left:0;top:0;margin:0;padding:2px 8px;font-size:12px;white-space:nowrap;pointer-events:none;transform:translateY(-99px)'; e.textContent=o.used[z%cnt][1]; q('.stg').append(e); const x=Math.random()*innerWidth-30; e.animate([{transform:`translate(${x}px,-60px) rotate(0)`},{transform:`translate(${x+(Math.random()-.5)*160}px,${innerHeight+60}px) rotate(${(Math.random()-.5)*900}deg)`}],{duration:1700+Math.random()*1300,delay:Math.random()*700}).onfinish=()=>e.remove(); } } await wait(1300);
   scStop(); scIdle('',ph); const sh=document.createElement('div'); sh.className='sheet'; sh.innerHTML=`<h3>${esc(nameB)}を、${cnt}語で討伐</h3><small>${o.nw?`新しく拾った言葉 ${o.nw}語`:'どれも前に拾った言葉'}</small><ul class="sc-ls">${o.used.map((u,k)=>`<li><a href="#scan" data-k="${k}">${esc(u[1])}</a><span>${scNum(u[2])}</span></li>`).join('')}</ul><button type="button" class="btn big" id="scnx">もう一度挑む</button><button type="button" class="btn" id="scwd">拾った言葉を見る</button><button type="button" class="btn small" id="sccl">閉じる</button>`;
   A.el.append(sh); if(!calm) sh.animate([{transform:'translateY(100%)'},{transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1)'}); $('#scnx').focus({preventScroll:true}); $('#sccl').onclick=()=>A.close(); $('#scwd').onclick=()=>{ A.close(); $('#words').scrollIntoView({block:'start'}); };
-  $('#scnx').onclick=()=>{ A.close(); scAgain(); if(ph){ scIdle('',true); $('#scan').scrollIntoView({block:'start'}); } else scCam(); };
+  $('#scnx').onclick=()=>{ A.close(); scAgain(); if(ph){ scIdle('',true); $('#scan').scrollIntoView({block:'start'}); } else if(SCM==='ob') scSee(); else scCam(); };
   sh.querySelectorAll('[data-k]').forEach(a=>a.onclick=async ev=>{ ev.preventDefault(); const k=await loadTitle(o.used[+a.dataset.k][0]).catch(()=>-1); if(k<0) return; A.close(); MODE=null; ORIG={k:'scan'}; startBattle([k,b]); }); return true; }
 const F_name=i=>F[i][0];
 /* 写真から読む（カメラが使えないとき）：写っている言葉をならべて、選んでもらう */
