@@ -1,0 +1,25 @@
+# スキャンの画像AI（Cloudflare Workers AI）の無料枠を80%使ったことを、ntfy で管理者のスマホに知らせる
+#  - サーバー（worker/src/index.js の seeWarn）が、1日1回だけ頼む。サーバーから ntfy へ直接送ると断られるため、ここを通す
+#  - 手動で動かすと、試験の通知を送る
+#  必要な設定: Secrets の NTFY_TOPIC（王座交代の通知と同じもの）
+name: 画像AIの無料枠の知らせ
+on:
+  repository_dispatch:
+    types: [ai-quota]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          P: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          jq -n --arg t "$NTFY_TOPIC" --argjson p "${P:-null}" '
+            ($p // {}) as $q | ($q.n // 8000 | tonumber) as $n | ($q.free // 10000 | tonumber) as $f | ($q.stop // 9000 | tonumber) as $s |
+            {topic: $t, tags: ["warning"], click: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+             title: ((if $p then "" else "【試験】" end) + "画像AIの無料枠を80%使いました" + (if $q.pre == 1 then "（プレビュー）" else "" end)),
+             message: "今日の分は \($n)／\($f)。\($s)でモノの見分けを止めます。朝9時に0へ戻ります。"}' > m.json
+          curl -sS --fail-with-body --retry 3 -o /dev/null -w '通知の結果 %{http_code}\n' -H 'Content-Type: application/json' --data-binary @m.json https://ntfy.sh/

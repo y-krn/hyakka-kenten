@@ -819,19 +819,20 @@ function seeParse(x) {   // 画像AIの答え → {kind, names}。形が崩れ�
   const names = [...new Set((Array.isArray(o.names) ? o.names : []).filter(n => typeof n === 'string').flatMap(n => n.split(/[、,，/／]/)).map(n => n.normalize('NFKC').replace(/[\u0000-\u001f\u007f<>]/g, '').trim()).filter(n => n && n.length <= 40))].slice(0, 6);
   return { kind: o.kind, names: o.kind === 'thing' ? names : [] };
 }
-// 80%に達したら、その日の最初の1回だけ ntfy で知らせる。数えるのは、このデータベースにつながるゲームで使った分だけ（プレビューと本番は別々。ほかで使った Workers AI は入らない）
+// 80%に達したら、その日の最初の1回だけ管理者のスマホに知らせる。数えるのは、このデータベースにつながるゲームで使った分だけ（プレビューと本番は別々。ほかで使った Workers AI は入らない）
+//   ntfy へは GitHub Actions（ai-quota.yml）から送る。サーバーから直接送ると、ほかの利用者と送り元のアドレスを分け合っているため「1日の上限」（429）で断られた（2026-12-27に確認）
 async function seeWarn(env, req, day, n) {
-  if (!env.NTFY_TOPIC) return;
+  if (!env.GH_DISPATCH_TOKEN) return;
   const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'w80', 0)").bind(day).run(); if (!m.meta.changes) return;
-  const pre = new URL(req.url).hostname !== 'hyakkakenten.com', f = x => Math.round(x).toLocaleString('ja-JP'); let st = 0;
+  let st = 0;
   try {
-    const r = await fetch('https://ntfy.sh/', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: env.NTFY_TOPIC, title: '画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
-      message: `今日の分は ${f(n)}／${f(SEE_FREE)}。${f(SEE_MAX)}でモノの見分けを止めます。朝9時に0へ戻ります。` }) });
+    const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: 'ai-quota', client_payload: { n: Math.round(n), free: SEE_FREE, stop: SEE_MAX, pre: new URL(req.url).hostname === 'hyakkakenten.com' ? 0 : 1 } }) });
     st = r.status;
   } catch (_) {}
-  // 届けられたら印に結果を残す。だめなら印を消し、次の1回でもう一度送る
-  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
+  // 頼めたら印に結果を残す。だめなら印を消し、次の1回でもう一度頼む
+  await (st === 204 ? env.DB.prepare("UPDATE see_use SET n = 204 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
 }
 async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
