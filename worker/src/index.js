@@ -797,7 +797,7 @@ async function holds(env, req, ctx) {
 //   写真は画像AIに渡すだけで、保存も記録もしない。残すのは、使いすぎを防ぐための回数だけ（番号とIPは復元できない形にして、日が変わったら消す）
 const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const SEE_MAX = 9000, SEE_RES = 6;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は1回4前後。使った分がわかったら直す）
-const SEE_FREE = 10000, SEE_WARN = 700;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
+const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
 const SEE_CL = 150, SEE_IP = 400;             // ブラウザ・回線ごとの1日の回数
 const SEE_BYTES = 400000;                     // 写真（base64）の大きさの上限
 const SEE_ASK = `写真の中央に写っている、主役のモノを1つ見分けてください。
@@ -822,16 +822,16 @@ function seeParse(x) {   // 画像AIの答え → {kind, names}。形が崩れ�
 // 80%に達したら、その日の最初の1回だけ ntfy で知らせる。数えるのは、このデータベースにつながるゲームで使った分だけ（プレビューと本番は別々。ほかで使った Workers AI は入らない）
 async function seeWarn(env, req, day, n) {
   if (!env.NTFY_TOPIC) return;
-  const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'wt1', 0)").bind(day).run(); if (!m.meta.changes) return;
+  const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'w80', 0)").bind(day).run(); if (!m.meta.changes) return;
   const pre = new URL(req.url).hostname !== 'hyakkakenten.com', f = x => Math.round(x).toLocaleString('ja-JP'); let st = 0;
   try {
     const r = await fetch('https://ntfy.sh/', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: env.NTFY_TOPIC, title: '【試験】画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+      topic: env.NTFY_TOPIC, title: '画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
       message: `今日の分は ${f(n)}／${f(SEE_FREE)}。${f(SEE_MAX)}でモノの見分けを止めます。朝9時に0へ戻ります。` }) });
-    st = r.status; await env.DB.prepare("INSERT OR REPLACE INTO see_use (day, who, n) VALUES (?, ?, ?)").bind(day, 'zt:' + (await r.text()).slice(0, 80).replace(/"topic":"[^"]*"/, '').replace(env.NTFY_TOPIC, '*'), st).run();
-  } catch (e) { await env.DB.prepare("INSERT OR REPLACE INTO see_use (day, who, n) VALUES (?, ?, -1)").bind(day, 'zt:' + String(e).slice(0, 80).replace(env.NTFY_TOPIC, '*')).run(); }
+    st = r.status;
+  } catch (_) {}
   // 届けられたら印に結果を残す。だめなら印を消し、次の1回でもう一度送る
-  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'wt1'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'wt1'")).bind(day).run();
+  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
 }
 async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
