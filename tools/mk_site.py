@@ -4262,6 +4262,73 @@ async function scPhoto(f){ const my=++SCT, el=$('#scan'); el.innerHTML=scHead()+
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&SCS){ const on=!!$('#scan video'); scStop(); if(on) scIdle(); } });
 if(window.HK_ORIGIN){ const e=$('#scan'); if(e) e.hidden=true; } else scIdle();   // よそのサイトに載せた版（PLiCy）では、部品を読み込めないので出さない""")
 
+# ---- 210. スキャンを軸に、トップを組み直す。拾った言葉を残して、ほかの遊びにつなぐ（2026-12-27 試作。作者が「拾った言葉でつなぐ」形を選んだ）
+#   ・並び：スキャン → 今日の一戦 → 拾った言葉（推し・図鑑・称号もここ）→ 自由対戦・王座戦 → ほかの遊び方
+#   ・拾った言葉：かざして1戦した言葉を、この端末に残す（hk-words。新しい順に500語まで）。言葉は強くならない（同じ組み合わせなら同じ結果のまま）
+#       選ぶと、自由対戦・王座戦・推しに出せる。自由対戦の記事名の欄でも、入力の前に候補として出す
+#   ・1語で削れる量は、相手の体力の3分の1まで（SC_CAP）。強い言葉を紙に書いてかざしても、最低3語かかる
+#       身近な言葉204語×大物28体の試算：倒すまでの中央値は6語→8語（相手ごとの中央値は5〜8語→6〜10語）。1語・2語で倒せることはなくなる（前は9%）。体力の量は変えない
+#   ・「最少の語数」は、強い言葉を書いた人ほど有利なので目立たせない。代わりに、その挑戦で新しく拾った言葉の数を出す
+#   ・「写真で読み取る」は初めから出す（カメラを使えない画面・パソコンのため）
+#   ・よそのサイトに載せた版（PLiCy）はスキャンが動かないので、図鑑などの記録だけを、今までどおりページの下に出す
+rep('<p class="sub">Wikipediaの記事が、事実だけで殴り合う。</p>', '<p class="sub">身のまわりの言葉で、百科の大物に挑む。</p>')
+rep('  <section id="oshi" class="card" hidden aria-live="polite"></section>\n', '')
+rep('    <div class="record" id="record"></div>\n', '')
+_su = s.index('  <section id="setup" class="card"')
+s = s[:_su] + '  <section id="words" class="card"><div id="wdbox"></div><div class="record" id="record"></div></section>\n\n  <section id="oshi" class="card" hidden aria-live="polite"></section>\n\n' + s[_su:]
+_th = '  <details class="more"><summary><b>王座戦</b><small>いまの王者に挑み、勝てば王座を奪う</small></summary>\n  <section id="throne" class="card" hidden aria-live="polite"></section>\n  </details>\n'
+rep(_th, '')
+rep('  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>\n', '  <div class="morebox thbox">\n' + _th + '  </div>\n\n  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>\n')
+rep("\n</style>\n</head>", r"""
+#words{padding:16px;display:flex;flex-direction:column;gap:14px}#words #wdbox{display:flex;flex-direction:column;gap:10px}#words #wdbox:empty{display:none}#words .cols{margin-top:6px}
+.wd-ls a[aria-pressed=true]{background:var(--hl);color:var(--hl-ink);text-decoration:none;border-radius:2px;padding:0 4px}
+.wd-act{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}.wd-act>b{font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.wd-act>small{font-size:12px;color:var(--muted)}
+.wd-act .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wd-act .reads{margin:0}
+.wd-f{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>""")
+# 1語で削れる量の上限
+rep("const dmg=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1])))))", "const dmg=Math.min(Math.ceil(max*SC_CAP),Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))))")
+rep("const SC_META=[", "const SC_CAP=1/3;   // 1語で削れるのは、相手の体力の3分の1まで\nconst SC_META=[")
+# 拾った言葉を残す
+rep("o.used.push([t,name,dmg]);", "o.used.push([t,name,dmg]); const isNew=wdAdd(t,name); if(isNew) o.nw=(o.nw||0)+1;")
+rep("scSet({...o,max:0,hp:0,used:[]})", "scSet({...o,max:0,hp:0,used:[],nw:0})")
+rep("${u}語で討伐${o.best<u?`（今日の最少は${o.best}語）`:''}", "${u}語で討伐${o.nw?`・新しく拾った言葉${o.nw}語`:''}")
+rep("<small>${o.best<cnt?`今日の最少は${o.best}語`:'今日の最少記録'}</small>", "<small>${o.nw?`新しく拾った言葉 ${o.nw}語`:'どれも前に拾った言葉'}</small>")
+rep("""id="scnx">もう一度挑む</button><button type="button" class="btn small" id="sccl">閉じる</button>`;""", """id="scnx">もう一度挑む</button><button type="button" class="btn" id="scwd">拾った言葉を見る</button><button type="button" class="btn small" id="sccl">閉じる</button>`;""")
+rep("$('#sccl').onclick=()=>A.close();", "$('#sccl').onclick=()=>A.close(); $('#scwd').onclick=()=>{ A.close(); $('#words').scrollIntoView({block:'start'}); };")
+# 写真の読み取りを初めから出す
+rep("function scIdle(msg,photo){ const el=$('#scan');", "function scIdle(msg){ const photo=true, el=$('#scan');")
+rep("""accept="image/*" hidden></div>':SCW?'':'<div""", """accept="image/*" hidden></div>':'')+(SCW?'':'<div""")
+# 自由対戦の欄：入力する前に、拾った言葉を候補に出す
+rep("dl=el.querySelector('.sg'); inp.addEventListener('focus',()=>liftInput(inp));", "dl=el.querySelector('.sg'); inp.addEventListener('focus',()=>{ liftInput(inp); setTimeout(()=>{ if(inp.value.trim()||document.activeElement!==inp) return; const L=wdList().slice(0,8).map(x=>x[0]).filter(t=>t!==champTitle()&&!(sel[1-side]!==null&&F[sel[1-side]][1]===t)); if(L.length){ OPT=new Set(L); showSugg(inp,dl,L); } },0); });")
+rep("let SCS=null, SCA=null,", r"""/* ---------- 拾った言葉（この端末だけ。hk-words = {記事名:[表示名, 初めて拾った日, 最後に拾った時刻]}） ---------- */
+const WD_KEY='hk-words', WD_MAX=500; let WDSEL='', WDCLR=false;
+const wdGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(WD_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
+const wdList=()=>Object.entries(wdGet()).filter(e=>Array.isArray(e[1])).sort((a,b)=>(b[1][2]||0)-(a[1][2]||0));
+// 初めて拾った言葉なら true
+function wdAdd(t,nm){ const o=wdGet(), nw=!Object.prototype.hasOwnProperty.call(o,t); o[t]=[nm,nw?jstDay():o[t][1],Date.now()]; const ks=Object.keys(o); if(ks.length>WD_MAX){ ks.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0)); for(const k of ks.slice(0,ks.length-WD_MAX)) delete o[k]; } try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){} wdDraw(); return nw; }
+const wdLinks=L=>`<div class="sc-ws wd-ls">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===WDSEL}">${esc(x[0])}</a>`).join('')}</div>`;
+function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; const L=wdList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,12); if(one&&!top.includes(one)) top.unshift(one);
+  el.innerHTML=`<div class="sechead"><h2>拾った言葉</h2><span>${n?`${n}語　選んで戦わせる`:'かざした言葉が、ここに残る'}</span></div>${n?wdLinks(top):''}${one?`<div class="wd-act"><b>${esc(one[1][0])}</b><small>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に拾った</small>
+    <div class="two"><button type="button" class="btn" id="wdfr">自由対戦に出す</button><button type="button" class="btn" id="wdth">王座に挑む</button></div><div><button type="button" class="btn small" id="wdos">推しにする</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
+    <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n>top.length?'<div><button type="button" class="btn small" id="wdall">すべて見る</button></div>':n?'<div><button type="button" class="btn small" id="wdall">整理する</button></div>':''}`;
+  wdBind(el); if($('#wdall')) $('#wdall').onclick=wdOpen; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
+  const use=async f=>{ say('読み込んでいます…'); let i=-1; try{ i=await loadTitle(t); }catch(_){ return say('読み込めませんでした。もう一度押してください'); } if(i<0||BLOCK.has(i)) return say('この記事は、いまは出せません'); say(''); f(i); };
+  $('#wdfr').onclick=()=>use(async i=>{ if(isChamp(i)) return say('いまの王者なので、自由対戦には出せません'); sel[0]=i; streak={idx:null,n:0}; if(!pickOK(1)||sel[1]===i) sel[1]=await rnd([i]); renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); });
+  $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込めていません。少し待ってから押してください'); if(champTitle()===t) return say('いまの王者です'); say(''); goThrone(t); };
+  $('#wdos').onclick=()=>use(i=>oshiSet(i)); }
+function wdBind(el,after){ el.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); WDSEL=after||WDSEL!==a.dataset.wd?a.dataset.wd:''; wdDraw(); if(after) after(); }); }
+function wdOpen(){ let dl=$('#wddlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='wddlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','拾った言葉'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const L=wdList(), one=L.find(e=>e[0]===WDSEL); dl.innerHTML=`<div class="dexh"><h2>拾った言葉</h2><button type="button" class="btn small" id="wdx">閉じる</button></div><div class="dexsum"><b>${L.length}</b>語</div>${wdLinks(L)}<div class="wd-f" style="margin-top:16px">${one?`<button type="button" class="btn small" id="wd1">選んだ言葉を消す</button>`:''}<button type="button" class="btn small" id="wdcl">${WDCLR?'本当にすべて消す':'すべて消す'}</button></div>`;
+  wdBind(dl,()=>{ WDCLR=false; dl.close(); $('#words').scrollIntoView({block:'start'}); }); $('#wdx').onclick=()=>{ WDCLR=false; dl.close(); };
+  if($('#wd1')) $('#wd1').onclick=()=>{ const o=wdGet(); delete o[WDSEL]; WDSEL=''; wdPut(o); wdDraw(); Object.keys(o).length?wdOpen():dl.close(); };
+  $('#wdcl').onclick=()=>{ if(!WDCLR){ WDCLR=true; $('#wdcl').textContent='本当にすべて消す'; return; } WDCLR=false; WDSEL=''; wdPut({}); wdDraw(); dl.close(); }; if(!dl.open) dl.showModal(); }
+const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){} };
+// PLiCy の版：スキャンが動かないので、記録だけを今までどおりページの下に出す
+if(window.HK_ORIGIN){ const w=$('#words'), f=$('footer'), p=$('.sub'), o=$('#oshi'), r=$('#setup'); if(w&&f) f.before(w); if(o&&r) r.after(o); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
+let SCS=null, SCA=null,""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

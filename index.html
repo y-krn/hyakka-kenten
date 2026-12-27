@@ -698,6 +698,11 @@ html.sca-on,html.sca-on body{overflow:hidden}
 .sc-ls{list-style:none;margin:0;padding:0;max-height:34vh;overflow:auto;font-size:14px;line-height:1.5}.sc-ls li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}.sc-ls a{color:var(--a);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-width:0;overflow-wrap:anywhere}.sc-ls span{white-space:nowrap;font-variant-numeric:tabular-nums}
 .sc-ws{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:16px;line-height:1.9}.sc-ws a{color:var(--a);text-decoration:underline;text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
 @media (prefers-reduced-motion: reduce){.sca .ray{animation:none}}
+#words{padding:16px;display:flex;flex-direction:column;gap:14px}#words #wdbox{display:flex;flex-direction:column;gap:10px}#words #wdbox:empty{display:none}#words .cols{margin-top:6px}
+.wd-ls a[aria-pressed=true]{background:var(--hl);color:var(--hl-ink);text-decoration:none;border-radius:2px;padding:0 4px}
+.wd-act{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px}.wd-act>b{font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.wd-act>small{font-size:12px;color:var(--muted)}
+.wd-act .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wd-act .reads{margin:0}
+.wd-f{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -706,7 +711,7 @@ html.sca-on,html.sca-on body{overflow:hidden}
   <header>
     <div class="eyebrow" id="eyebrow">ひゃっかけんてん ／ 試作</div>
     <h1>百科拳典</h1>
-    <p class="sub">Wikipediaの記事が、事実だけで殴り合う。</p>
+    <p class="sub">身のまわりの言葉で、百科の大物に挑む。</p>
   </header>
 
   <p class="spbar" id="spbar"></p>
@@ -715,6 +720,10 @@ html.sca-on,html.sca-on body{overflow:hidden}
   <section id="today" class="card tdload"><div class="sechead"><h2>今日の一戦</h2><span>きょうの組み合わせを準備しています…</span></div></section>
 
 
+
+  <section id="words" class="card"><div id="wdbox"></div><div class="record" id="record"></div></section>
+
+  <section id="oshi" class="card" hidden aria-live="polite"></section>
 
   <section id="setup" class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
     <div class="sechead"><h2>自由対戦</h2><span>好きな2記事を選んで戦わせる</span></div>
@@ -732,13 +741,15 @@ html.sca-on,html.sca-on body{overflow:hidden}
 
   <section id="ring" class="ring" hidden></section>
 
-  <section id="oshi" class="card" hidden aria-live="polite"></section>
 
 
-  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
+  <div class="morebox thbox">
   <details class="more"><summary><b>王座戦</b><small>いまの王者に挑み、勝てば王座を奪う</small></summary>
   <section id="throne" class="card" hidden aria-live="polite"></section>
   </details>
+  </div>
+
+  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
   <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>
   <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   </details>
@@ -759,14 +770,13 @@ html.sca-on,html.sca-on body{overflow:hidden}
   <dialog id="famdlg" aria-label="仲間さがし"></dialog>
 
   <footer>
-    <div class="record" id="record"></div>
     <details class="fnote"><summary>データについて</summary><span>データ：2026年11月19日時点のWikidataと日本語版Wikipedia。災害・事件など扱わない題材は収録していません。件数はWikidataに記録されている数で、実際の総数とは限りません。Wikidataの数値に誤りが見つかったものは、日本語版の記事などで確かめて直しています。今日の一戦の記事のひとこと説明は、日本語版Wikipediaの記事の冒頭などから引いています（CC BY-SA 4.0、説明を押すと元の記事が開きます）。</span></details>
     <span>百科拳典は個人が作った非公式のゲームです。Wikipedia・WikidataおよびWikimedia Foundationとは関係がなく、提携や承認も受けていません。WikipediaはWikimedia Foundationの登録商標です。</span>
     <span class="fsns">公式X：<a href="https://x.com/hyakkakenten" target="_blank" rel="noopener">@hyakkakenten</a>　<a href="privacy.html">データの扱い</a></span>
   </footer>
 </div>
 
-<script src="game.js?v=dd30213ac4"></script>
+<script src="game.js?v=9149205360"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
