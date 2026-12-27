@@ -797,7 +797,7 @@ async function holds(env, req, ctx) {
 //   写真は画像AIに渡すだけで、保存も記録もしない。残すのは、使いすぎを防ぐための回数だけ（番号とIPは復元できない形にして、日が変わったら消す）
 const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const SEE_MAX = 9000, SEE_RES = 6;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は1回4前後。使った分がわかったら直す）
-const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
+const SEE_FREE = 10000, SEE_WARN = 700;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
 const SEE_CL = 150, SEE_IP = 400;             // ブラウザ・回線ごとの1日の回数
 const SEE_BYTES = 400000;                     // 写真（base64）の大きさの上限
 const SEE_ASK = `写真の中央に写っている、主役のモノを1つ見分けてください。
@@ -826,7 +826,7 @@ async function seeWarn(env, req, day, n) {
   const pre = new URL(req.url).hostname !== 'hyakkakenten.com', f = x => Math.round(x).toLocaleString('ja-JP'); let st = 0;
   try {
     const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: env.NTFY_TOPIC, title: '画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+      topic: env.NTFY_TOPIC, title: '【試験】画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
       message: `今日の分は ${f(n)}／${f(SEE_FREE)}。${f(SEE_MAX)}でモノの見分けを止めます。朝9時に0へ戻ります。` }) });
     st = r.status;
   } catch (_) {}
