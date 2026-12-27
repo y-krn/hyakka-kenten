@@ -4603,7 +4603,6 @@ rep("HALLRET=false; setTimeout(()=>openHall(),400); }", "HALLRET=false; setTimeo
 rep("'<button type=\"button\" class=\"btn big\" id=\"todg\">ダンジョンに戻る</button>':`", "'<button type=\"button\" class=\"btn big\" id=\"todg\">ダンジョンに戻る</button>':current.orig&&current.orig.k==='scan'?'<button type=\"button\" class=\"btn\" id=\"toorig\">スキャンに戻る</button>':`")
 rep(":current.orig&&current.orig.k==='scan'?'<button type=\"button\" class=\"btn\" id=\"toorig\">スキャンに戻る</button>':''}`}", ":''}`}")
 rep("  if(M) streak={idx:null,n:0};", "  if(M||current.orig&&current.orig.live) streak={idx:null,n:0};")
-rep('<div class="matchup" id="mu" aria-live="polite"></div>', '<div class="matchup" id="mu" aria-live="polite"></div>\n    <div class="fsub" style="text-align:center">戦闘力は目安、逆転もある</div>')
 # --- 戦闘力：図鑑・王座戦・今日の一戦・自由対戦
 rep("function wdAdd(t,nm,pf){", "function wdAdd(t,nm,pf,pw){"); rep("Date.now(),pf]; const ks", "Date.now(),pf,pw,VER]; const ks")
 rep("""<span class="t">${esc(x[0])}</span></a>`""", """<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`""")
@@ -4613,9 +4612,9 @@ rep("  wdBind(el); if($('#wdall')) $('#wdall').onclick=wdOpen;", "  wdBind(el); 
 rep("N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof;", "N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; wdDraw();")
 rep("rel=\"noopener\">記事 ↗</a></div>\n  <div class=\"meta\">防衛", "rel=\"noopener\">記事 ↗</a></div>\n  <div class=\"thpw\" id=\"thpw\"></div>\n  <div class=\"meta\">防衛")
 rep("$('#thx').addEventListener('toggle',e=>{ THOPEN=e.target.open; });", "$('#thx').addEventListener('toggle',e=>{ THOPEN=e.target.open; }); loadTitle(c.title).then(i=>{ const e=$('#thpw'); if(e&&THRONE&&THRONE.champ.title===c.title) e.innerHTML=pwTx(i); }).catch(()=>{});")
-rep("'挑めるのは撮ったモノだけ。同じ相手には1回'}", "'撮ったモノだけが挑める。戦闘力は目安'}")
+rep("'挑めるのは撮ったモノだけ。同じ相手には1回'}", "'撮ったモノだけが挑める'}")
 rep("  <div class=\"fams\" data-fi=\"${i}\"></div>", "  ${pwTx(i)}<div class=\"fams\" data-fi=\"${i}\"></div>")
-rep('<div class="tdq">どっちが勝つ？ 予想してから観戦しよう</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}', '<div class="tdq">どっちが勝つ？ 戦闘力は目安、逆転もある</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}')
+rep('<div class="tdq">どっちが勝つ？ 予想してから観戦しよう</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}', '<div class="tdq">どっちが勝つ？</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}')
 rep('<div class="tA"><b>${esc(nm(a))}</b><small class="tdk" id="tdka">', '<div class="tA"><b>${esc(nm(a))}</b>${pwTx(a)}<small class="tdk" id="tdka">')
 rep('<div class="tB"><b>${esc(nm(b))}</b><small class="tdk" id="tdkb">', '<div class="tB"><b>${esc(nm(b))}</b>${pwTx(b)}<small class="tdk" id="tdkb">')
 
@@ -4628,6 +4627,17 @@ rep("\n</style>\n</head>", r"""
 </head>""")
 rep("</span>${pwTx(ai)}${live&&an.type==='kurabe'?", "</span>${pwTx(ai)}${live?`<span class=\"pwt\">体力 <b id=\"scM\">${scNum(live.p)}</b></span>`:''}${live&&an.type==='kurabe'?")
 rep("$('#scH').textContent=scNum(l.hp[1]);", "$('#scM').textContent=scNum(l.hp[0]); $('#scH').textContent=scNum(l.hp[1]);")
+
+# ---- 216. 仕組みの種明かしや言い訳の文言をなくす（2026-12-27 作者「メタ的な文言は不要。ユーザーの想像力にもう少し頼ろう」）
+rep('<div class="empty">相手に合わせて4つ選び、数字で勝っている相手には比べ技も出す</div><ul class="moves">', '<ul class="moves">')
+rep("""<div class="mtype">試合の型：<b>${esc(an.tlabel||'')}</b>${an.type==='kurabe'?'（●は取った本数）':''}</div>""", """<div class="mtype"><b>${esc(an.tlabel||'')}</b></div>""")
+rep("""${an.type==='kurabe'?'<div class="sub">比べ合いは技を使わない数字勝負。</div>':''}""", "")
+rep("""'<div class="sub">どの技を1つ外しても結果は変わらない。地力の勝利。</div>'""", """w===null?'':'<div class="sub">地力の勝利。</div>'""")
+s = re.sub(r"    if\(k\.length===1&&d\.rep\)\{ const eff=.*?（使わなければ勝っていた）`\); \}", "    lines.push(`<b>自滅</b>：${esc(F[i][0])}の${mv(k)}が裏目に出た`); }", s, count=1, flags=re.S); assert '裏目に出た`' in s
+rep("    const d=k[0], op=F[i===ai?bi:ai][0];\n", "")
+rep("初撃の1.5倍がなければ、結果は違っていた", "初撃が、勝負を分けた")
+rep("勝敗が分かってしまうので、今日の一戦を見るまで伏せています", "今日の一戦を観ると開く")
+rep("いまの王者です。共有された対戦の観戦だけで、王座は動きません", "いまの王者です")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
