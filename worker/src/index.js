@@ -761,18 +761,17 @@ async function report(env, req, ctx) {
   if (n(q5) > 0) return json(env, req, { ok: true, dup: true });   // 同じ人の同じ報告は1回だけ（2回目以降は受け付けたことにして記録しない）
   if (n(q1) >= REP.perIp10m || n(q2) >= REP.perIpDay || n(q3) >= REP.perClientDay) return json(env, req, { error: '短い時間にたくさん送られたため、いまは受け付けられません。時間をおいてください' }, 429);
   if (n(q4) >= REP.allDay) return json(env, req, { error: 'きょうは報告が多いため、受け付けを止めています。明日もう一度お願いします' }, 429);
-  await env.DB.prepare('INSERT INTO reports (at, iphash, client, kind, a, b, target, text, url, reason, title, fk, fv, fix, rkey) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+  const ins = await env.DB.prepare('INSERT INTO reports (at, iphash, client, kind, a, b, target, text, url, reason, title, fk, fv, fix, rkey) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(now(), ih, cl, kind, a, bb, target, text, url, reason, title, fk, fv, fix, rkey).run();
   const people = n(q6) + 1;   // この報告を入れた人数（違う回線の数）
   const held = kind === 'bad' && title && people === REP.holdBy;
   if (held) { try { await caches.default.delete(HOLDS_KEY); } catch (_) {} }
-  if (kind === 'bad' && (people === 1 || held) && env.NTFY_TOPIC && n(q4) < REP.notifyDay) {   // 管理者のスマホに届ける：最初の1回と、一時的に外したときだけ
-    const who = target === 'text' ? '実況の文面（' + a + ' 対 ' + bb + '）' : title;
-    const page = SITE + '/?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(bb);
-    const p = fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: env.NTFY_TOPIC, title: (held ? '一時的に外しました：' : '内容の報告：') + who, tags: [held ? 'no_entry' : 'warning'], click: page,
-      message: (held ? `違う回線の${people}人から報告があったため、今日の一戦とランダムに出さないようにしました（検索では選べます）。確かめて、問題がなければ戻してください\n` : '')
-        + `理由：${REASON[reason]}\n対戦：${a} 対 ${bb}${text ? '\nひとことあり（管理画面で見る）' : ''}` }) }).catch(() => {});   // 利用者が書いた文は、外部の通知サービスに送らない
+  if (kind === 'bad' && (people === 1 || held) && env.GH_DISPATCH_TOKEN && n(q4) < REP.notifyDay) {   // 管理者のスマホに届ける：最初の1回と、一時的に外したときだけ
+    // ntfy へは GitHub Actions（bad-report.yml）から送る。サーバーから直接だと、送り元のアドレスをほかの利用者と分け合っているため断られる（2026-12-27に確認）
+    // 実行の記録は誰でも見られるので、渡すのは報告の番号だけ。中身はワークフローが D1 から読む
+    const p = fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
+      headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event_type: 'bad-report', client_payload: { id: ins.meta.last_row_id, held: held ? 1 : 0, pre: new URL(req.url).hostname === 'hyakkakenten.com' ? 0 : 1 } }) }).catch(() => {});
     if (ctx) ctx.waitUntil(p); else await p;
   }
   return json(env, req, { ok: true });
