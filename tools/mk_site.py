@@ -4129,7 +4129,7 @@ rep("""current.orig&&current.orig.k==='sp'?'<button type="button" class="btn" id
 rep("""o.k==='fam'?openFam(o.key):""", """o.k==='scan'?$('#scan').scrollIntoView({block:'start'}):o.k==='fam'?openFam(o.key):""")
 rep("  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();", r"""  renderPick(0); renderPick(1); updateFight(); loadThrone(); })();
 /* ---------- 物に書いてある言葉をかざして、本日の大物を倒す（2026-12-24 試作） ---------- */
-const SC_BOSS=['富士山','国際宇宙ステーション','太陽の塔','太平洋','アポロ計画','スペースシャトル','明石海峡大橋','バチカン宮殿','ハッブル宇宙望遠鏡','太陽','ストーンヘンジ','サターンV','東京都','ギザの大ピラミッド','木星','サハラ砂漠','コロッセオ','東京ドーム','青函トンネル','アンコール・ワット','ノイシュヴァンシュタイン城','名古屋城','桜島','万里の長城','月','ブラックホール','ナイアガラの滝','琵琶湖','タージ・マハル','鳴門海峡','摩周湖'];
+const SC_BOSS=['富士山','国際宇宙ステーション','太陽の塔','太平洋','アポロ計画','スペースシャトル','明石海峡大橋','バチカン宮殿','太陽','ストーンヘンジ','サターンV','東京都','ギザの大ピラミッド','木星','サハラ砂漠','コロッセオ','東京ドーム','青函トンネル','アンコール・ワット','ノイシュヴァンシュタイン城','名古屋城','桜島','万里の長城','月','ナイアガラの滝','琵琶湖','タージ・マハル','摩周湖'];
 const SC_KEY='hk-scan4', scBoss=()=>[...SC_BOSS].sort((a,b)=>hash('scan/'+a)-hash('scan/'+b))[Math.floor(Date.parse(jstDay())/864e5)%SC_BOSS.length];
 let SCS=null, SCA=null, SCT=0, SCL={k:'',t:0}, SCW=null, SCN=0; const SCQ={}, SCNO={};   // カメラの映像・音・読み取りの回（閉じたら進めて、前の回を止める）・直前に読んだ言葉・裏の働き手とその返事待ち・辞書になかった言葉
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} return o&&o.d===jstDay()&&o.b===scBoss()?o:{d:jstDay(),b:scBoss(),max:0,hp:0,used:[],best:0}; };
@@ -4201,7 +4201,7 @@ function scStage(pic,word,from){ const el=document.createElement('div'); el.clas
   A.shake=(p,ms)=>A.an(q('.stg'),[0,1,2,3,4,5,6,7].map(i=>({transform:i===7?'none':`translate(${(i%2?1:-1)*p*(1-i/8)}px,${(i%3-1)*p*.7*(1-i/8)}px)`})),ms||320);
   A.flash=v=>A.an(q('.fl'),[{opacity:v||.8},{opacity:0}],220);
   if(!A.fast){ const b=pic.getBoundingClientRect(), fx=from?from.left+from.width/2-(b.left+b.width/2):0, fy=(from?from.top+from.height/2:innerHeight*.4)-(b.top+b.height/2); A.flash(1); pic.animate([{transform:`translate(${fx}px,${fy}px) scale(.8) rotate(-8deg)`},{transform:`translate(${fx*.8}px,${fy*.8}px) scale(1.7) rotate(4deg)`,offset:.45},{transform:'none'}],{duration:560,easing:'cubic-bezier(.4,0,.3,1)'}); } return A; }
-/* 戦闘力：記事の基礎の力と技の強さから出す目安。重みは、身近な言葉204個×大物31体の実際の試合に合わせて決めた（2026-12-25。数字で上回って負ける試合は全体の約7%。ブラックホール・鳴門海峡・ハッブル宇宙望遠鏡の3体だけは16〜19%）。勝敗の計算には使わない */
+/* 戦闘力：記事の基礎の力と技の強さから出す目安。重みは、身近な言葉204個×大物31体の実際の試合に合わせて決めた（2026-12-25）。数字で上回って負ける試合が16〜19%と多かったブラックホール・鳴門海峡・ハッブル宇宙望遠鏡は、相手から外した（2026-12-27。残り28体では全体の約6%、いちばん多いストーンヘンジで約12%）。勝敗の計算には使わない */
 const SC_W=[0.00791,0.03413,0.01582,0.01985,0.01312,-0.01076,0.04483,-0.00419,0.04158,-0.01267,-0.01536,0.0,0.01614,-0.03224];
 function scPw(i){ const P=(POOL[i]||[]).filter(m=>m[3]), v=P.map(m=>m[4]).sort((a,b)=>b-a), k=t=>P.reduce((a,m)=>m[0]===t?Math.max(a,m[4]):a,0), x=[...F[i][3].slice(0,4),v.slice(0,5).reduce((a,b)=>a+b,0),Math.min(12,v.length),...['STRIKE','MULTI','SUMMON','GUARD','BIND','HEAL','HASTE','SLOW'].map(k)], s=x.reduce((a,b,j)=>a+b*SC_W[j],0); return Math.max(100,Math.round(10**(2.3+(s-2.2)*3.1))); }
 // 数字が桁を鳴らしながら駆け上がり、止まった所で弾む
