@@ -4645,7 +4645,7 @@ rep("\n</style>\n</head>", r"""
 .fell{position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;background:#0b0d16;color:#fff;animation:fellOut .35s 3.75s ease-in both}
 .fell>div{position:absolute;inset:0}
 .fell .fnm b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--f-display);font-weight:400;line-height:1.12;white-space:nowrap}
-.fell .fnm b.u{clip-path:polygon(0 0,100% 0,100% calc(50% - 15vw),0 calc(50% + 15vw));animation:fellU .75s .62s cubic-bezier(.3,.1,.7,1) both}
+.fell .fnm b.u{clip-path:polygon(0 0,100% 0,100% calc(50% - 15vw + 1px),0 calc(50% + 15vw + 1px));animation:fellU .75s .62s cubic-bezier(.3,.1,.7,1) both}
 .fell .fnm b.d{clip-path:polygon(0 calc(50% + 15vw),100% calc(50% - 15vw),100% 100%,0 100%);animation:fellD .75s .62s cubic-bezier(.3,.1,.7,1) both}
 .fell .fnm{animation:fellTr .09s linear 6 alternate}
 .fell .fsl{inset:auto;left:-20%;right:-20%;top:50%;height:7px;margin-top:-3px;background:#fff;box-shadow:0 0 18px 6px rgba(255,255,255,.8),0 0 60px 20px rgba(255,212,0,.5);transform:rotate(-16.7deg) translateX(-50%) scaleX(0);animation:fellSl .14s .5s ease-out forwards,fellHide .3s .75s forwards}
