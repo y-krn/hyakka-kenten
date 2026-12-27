@@ -1,0 +1,31 @@
+# 利用者からの「内容の報告」を、ntfy で管理者のスマホに届ける（tools/report/bad.mjs）
+#  - サーバー（worker/src/index.js の report）が、報告の番号だけを渡して頼む。サーバーから ntfy へ直接送ると、
+#    ほかの利用者と送り元のアドレスを分け合っているため「1日の上限」で断られる（2026-12-27に確認）
+#  - 実行の記録は誰でも見られるので、報告の中身は出さない
+#  - 手動で動かすと、試験の通知を送る
+#  必要な設定: Secrets の CLOUDFLARE_API_TOKEN・CLOUDFLARE_ACCOUNT_ID・NTFY_TOPIC、Variables の D1_DATABASE_ID
+name: 内容の報告の知らせ
+on:
+  repository_dispatch:
+    types: [bad-report]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/report
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_ID: ${{ vars.D1_DATABASE_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          P: ${{ toJSON(github.event.client_payload) }}
+        run: node tools/report/bad.mjs
