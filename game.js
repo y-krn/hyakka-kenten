@@ -978,7 +978,7 @@ function startBattle(pair){
     $('#hpA').style.width=(l.hp[0]/r.max[0]*100)+'%'; $('#hpB').style.width=(l.hp[1]/r.max[1]*100)+'%'; $('#tk').textContent=l.t; };
   const finIdx=(()=>{ let f=-1; r.log.forEach((l,i)=>{ if(l.side>=0&&!l.kai&&l.d>0) f=i; }); return f; })(); let held=false;
   const stamp=()=>{ const sb=$('#sb'); if(!sb||sb.querySelector('.kostamp')) return; const s=document.createElement('div'); const up=an.upset||/番狂わせ/.test(an.tlabel||'');
-    s.className='kostamp'+(r.w===null?' draw':up?' up':''); s.textContent=r.w===null?'引き分け':up?'番狂わせ！':'決着！'; { const oi=[ai,bi].find(oshiIs); if(oi!==undefined&&!(current.mode&&current.mode.replay)&&r.w!==null){ s.classList.add('oshi'); s.textContent=r.w===oi?'推し、勝利！':'推し、散る…'; if(r.w===oi) oshiTape(); } } if(live){ s.className='kostamp'+(live.dead?' up':''); s.textContent=live.dead?'討伐！':live.win?'会心！':'−'+scNum(live.dmg); } sb.append(s); };
+    s.className='kostamp'+(r.w===null?' draw':up?' up':''); s.textContent=r.w===null?'引き分け':up?'番狂わせ！':'決着！'; { const oi=[ai,bi].find(oshiIs); if(oi!==undefined&&!(current.mode&&current.mode.replay)&&r.w!==null){ s.classList.add('oshi'); s.textContent=r.w===oi?'推し、勝利！':'推し、散る…'; if(r.w===oi) oshiTape(); } } if(live){ if(live.dead) return; s.className='kostamp'; s.textContent=live.win?'会心！':'−'+scNum(live.dmg); } sb.append(s); };
   ring.querySelectorAll('#log li.kai .bub').forEach(b=>{ b.innerHTML=b.innerHTML.replace(/^解説「([\s\S]*)」$/,'$1'); });
   const judgeSvg=f=>{ const eye={calm:'<circle cx="19" cy="25" r="2"/><circle cx="29" cy="25" r="2"/>',shock:'<circle cx="19" cy="25" r="3.6" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="29" cy="25" r="3.6" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="19" cy="25" r="1.3"/><circle cx="29" cy="25" r="1.3"/>',smug:'<path d="M15.5 25.5q3.5-2.5 7 0M25.5 25.5q3.5-2.5 7 0" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/>',sweat:'<circle cx="19" cy="25.5" r="1.7"/><circle cx="29" cy="25.5" r="1.7"/>',hype:'<path d="M16 23l4 2.5-4 2.5M32 23l-4 2.5 4 2.5" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'}[f];
     const brow={calm:'M15 19.5h7M26 19.5h7',shock:'M15 17q3.5-2.5 7-.5M26 16.5q3.5-2 7 .5',smug:'M15 20.5l7-1.5M26 18.5l7 2',sweat:'M15 18.5l7 1.5M26 20l7-1.5',hype:'M15 18q3.5-2 7 0M26 18q3.5-2 7 0'}[f];
@@ -2085,7 +2085,7 @@ const ringEl=()=>document.getElementById('ring');
 const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
 const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
 // pop：戻る操作で閉じたとき（履歴はもう戻っている）
-function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); fellGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
   if(HALLRET){ HALLRET=false; setTimeout(()=>openHall(),400); }
   { const L=current&&current.orig&&current.orig.live; if(L&&L.done){ const f=L.done; L.done=null; setTimeout(f,0); } }   // 大物との試合を閉じたら、カメラへ戻る
   if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
@@ -2262,6 +2262,15 @@ function scView(r,L){ const m0=r.max[0], m1=r.max[1], lo=Math.min(m1,...r.log.ma
   const e=log[log.length-1]; if(H>L.h1) log.push({side:0,t:e.t,d:H-L.h1,sg:1,hp:[e.hp[0],L.h1],s:L.name+(L.up?'、さがしものの追い打ち！':'、最後の意地！')});
   return {...r,log,max:[L.p,L.max],big:[L.p,Math.max(1,L.h0-L.h1)]}; }
 /* 大物との試合の終わり：結果の代わりに、削った量と次の一手を出す */
+const fellGone=()=>document.querySelectorAll('.fell').forEach(e=>e.remove());
+/* 大きな名前の折り返し：文字の種類が変わる所のうち、まん中に近い所で2行に分ける */
+const fellNm=n=>{ if(n.length<7) return [n]; const k=c=>/[ァ-ヶー]/.test(c)?1:/[ぁ-ん]/.test(c)?2:/[・\s]/.test(c)?3:/[一-龠々]/.test(c)?4:5, m=n.length/2; let b=Math.ceil(m), g=n.length*.22; for(let i=2;i<n.length-1;i++) if(k(n[i])!==k(n[i-1])&&k(n[i])!==3&&Math.abs(i-m)<g){ g=Math.abs(i-m); b=i; } return [n.slice(0,b),n.slice(b)]; };
+function scFell(L){ fellGone(); const G=mnGet(), im=(t,x='')=>{ const p=G[t]; return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')?`<img src="${p}" alt=""${x}>`:''; };
+  const N=fellNm(scBn()), fs=`min(${Math.floor(88/Math.max(...N.map(x=>x.length)))}vw,96px)`, nm=N.map(esc).join('<br>'), al=L.o.used.slice(0,-1).map(u=>u[0]).filter((t,k,a)=>a.indexOf(t)===k&&t!==L.t&&G[t]).slice(-12);
+  const e=document.createElement('div'); e.className='fell'; e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="fnm" style="font-size:${fs}"><b class="u"><span>${nm}</span></b><b class="d"><span>${nm}</span></b></div><div class="fsl"></div><div class="fwin"></div><div class="fbox"><div class="fko">討伐</div><div class="fby">${im(L.t)}<span><small>とどめ</small>${esc(L.name)}</span></div>${al.length?`<div class="fal">${al.map((t,k)=>im(t,` style="animation-delay:${(1.8+k*.07).toFixed(2)}s"`)).join('')}</div>`:''}</div><div class="ffl"></div>`;
+  const T=[setTimeout(()=>{ if(e.isConnected) oshiTape(); },1150),setTimeout(()=>e.remove(),4100)]; e.onclick=()=>{ T.forEach(clearTimeout); e.remove(); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); };
+  document.body.append(e); try{ navigator.vibrate&&navigator.vibrate([0,500,60,40,430,140]); }catch(_){} }
 function scEnd(L){ const rs=$('#res'), fl=$('#fnl'); if(!rs) return; rs.hidden=true; if(fl) fl.hidden=true; const o=L.o, n=o.used.length, e=document.createElement('div'); e.className='reshold sc-end card';
   if(L.dead){ const A=$('#sb .sb.A'), B=$('#sb .sb.B'); if(A&&B){ A.classList.remove('lost'); A.classList.add('won'); B.classList.remove('won'); B.classList.add('lost'); } }
   e.innerHTML=L.dead?`<h3>${esc(scBn())}を、${n}種類で討伐</h3>${o.nw?`<small>モノ図鑑に、新しく${o.nw}種類</small>`:''}<ul class="sc-ls">${o.used.map((u,k)=>`<li><a href="#scan" data-k="${k}">${esc(u[1])}</a><span>${scNum(u[2])}</span></li>`).join('')}</ul><button type="button" class="btn big" id="scnx">もう一度挑む</button><button type="button" class="btn" id="scwd">モノ図鑑を見る</button>`
@@ -2270,7 +2279,7 @@ function scEnd(L){ const rs=$('#res'), fl=$('#fnl'); if(!rs) return; rs.hidden=t
   if($('#scth')) $('#scth').onclick=()=>{ ringClose(); scStop(); scIdle(); goThrone(L.t); };
   if($('#scrs')) $('#scrs').onclick=()=>{ $('#scrs').parentNode.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
   e.querySelectorAll('[data-k]').forEach(a=>a.onclick=async ev=>{ ev.preventDefault(); const k=await loadTitle(o.used[+a.dataset.k][0]).catch(()=>-1), b=await loadTitle(scBoss()).catch(()=>-1); if(k<0||b<0) return; ringClose(); setTimeout(()=>{ MODE=null; ORIG={k:'scan'}; startBattle([k,b]); },350); });
-  e.scrollIntoView({block:'center'}); }
+  e.scrollIntoView({block:'center'}); if(L.dead&&!L.fell){ L.fell=true; scFell(L); } }
 /* 戦闘力の札。どの画面でも同じ形で出す */
 const pwTx=i=>i>=0&&F[i]&&POOL[i]?`<span class="pwt">戦闘力 <b>${scNum(scPw(i))}</b></span>`:'';
 const mnImg=i=>{ const p=mnGet()[F[i][1]]; return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')?`<img class="mnp" src="${p}" alt="">`:''; };   // 自分が撮ったモノなら、その写真を添える

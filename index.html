@@ -699,6 +699,31 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .sc-end{padding:16px;margin:18px 0;display:flex;flex-direction:column;gap:10px;text-align:center}.sc-end h3{margin:0;font-family:var(--f-display);font-weight:400;font-size:25px;line-height:1.35;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}.sc-end small{font-size:13px;color:var(--muted)}.sc-end .sc-ls{text-align:left}
 .scoreboard{align-items:end}.scoreboard .tick{align-self:center}.sb .nm{line-height:22px;height:22px}.sb .pwt{line-height:20px;height:20px;white-space:nowrap}
 #ring .scoreboard.done{top:0}
+.fell{position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;background:#0b0d16;color:#fff;animation:fellOut .35s 3.75s ease-in both}
+.fell>div{position:absolute;inset:0}
+.fell .fnm b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--f-display);font-weight:400;line-height:1.12;white-space:nowrap}
+.fell .fnm b.u{clip-path:polygon(0 0,100% 0,100% calc(50% - 15vw),0 calc(50% + 15vw));animation:fellU .75s .62s cubic-bezier(.3,.1,.7,1) both}
+.fell .fnm b.d{clip-path:polygon(0 calc(50% + 15vw),100% calc(50% - 15vw),100% 100%,0 100%);animation:fellD .75s .62s cubic-bezier(.3,.1,.7,1) both}
+.fell .fnm{animation:fellTr .09s linear 6 alternate}
+.fell .fsl{inset:auto;left:-20%;right:-20%;top:50%;height:7px;margin-top:-3px;background:#fff;box-shadow:0 0 18px 6px rgba(255,255,255,.8),0 0 60px 20px rgba(255,212,0,.5);transform:rotate(-16.7deg) translateX(-50%) scaleX(0);animation:fellSl .14s .5s ease-out forwards,fellHide .3s .75s forwards}
+.fell .ffl{background:#fff;opacity:0;animation:inFlash .4s .6s ease-out forwards,inFlash .4s 1.22s ease-out forwards}
+.fell .fwin{animation:fellIn .2s 1.05s both;background:radial-gradient(circle at 50% 42%,#ffd400 0,#ff8a00 60%,#c2321a 100%)}
+.fell .fwin::before{content:'';position:absolute;left:50%;top:42%;width:164vmax;height:164vmax;margin:-82vmax 0 0 -82vmax;background:repeating-conic-gradient(rgba(255,255,255,.34) 0 6deg,transparent 6deg 18deg);animation:inSpin 14s linear infinite}
+.fell .fbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 20px;animation:inShake .4s 1.24s ease-out both}
+.fell .fko{font-family:var(--f-display);font-size:min(38vw,190px);line-height:1;color:#fff;-webkit-text-stroke:14px #111;paint-order:stroke fill;text-shadow:0 10px 0 #111;animation:fellKo .24s 1.05s cubic-bezier(.5,0,.8,.6) both}
+.fell .fby{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%;animation:fellPop .35s 1.5s cubic-bezier(.3,1.7,.5,1) both}
+.fell .fby img{width:132px;height:132px;object-fit:cover;border:5px solid #fff;border-radius:12px;box-shadow:0 0 0 4px #111,0 10px 0 4px rgba(0,0,0,.35)}
+.fell .fby span{max-width:100%;box-sizing:border-box;background:#111;color:#fff;font-weight:900;font-size:20px;line-height:1.35;padding:5px 16px;border-radius:6px;text-align:center;overflow-wrap:anywhere}.fell .fby small{color:var(--hl);font-size:14px;margin-right:8px}
+.fell .fal{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:330px}.fell .fal img{width:46px;height:46px;object-fit:cover;border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 2px #111;animation:fellPop .3s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes fellOut{to{opacity:0}}@keyframes fellHide{to{opacity:0}}@keyframes fellIn{from{opacity:0}to{opacity:1}}
+@keyframes fellTr{from{transform:translate(-2px,1px)}to{transform:translate(2px,-1px)}}
+@keyframes fellSl{to{transform:rotate(-16.7deg) translateX(0) scaleX(1)}}
+@keyframes fellU{12%{transform:translate(-10px,-5px)}100%{transform:translate(-70px,-60px) rotate(-7deg);opacity:0}}
+@keyframes fellD{12%{transform:translate(10px,5px)}100%{transform:translate(70px,130px) rotate(9deg);opacity:0}}
+@keyframes fellKo{from{transform:scale(5) rotate(-12deg);opacity:0}60%{opacity:1}to{transform:rotate(-6deg)}}
+@keyframes fellPop{from{transform:scale(0) rotate(-14deg)}to{transform:none}}
+@media (max-height:520px){.fell .fko{font-size:84px}.fell .fby img{width:84px;height:84px}.fell .fbox{gap:10px}.fell .fal{max-width:100%;gap:6px}.fell .fal img{width:34px;height:34px}}
+@media (prefers-reduced-motion:reduce){.fell *,.fell *::before{animation:none!important}.fell .fnm,.fell .fsl,.fell .ffl{display:none}.fell .fko{transform:rotate(-6deg)}}
 </style>
 </head>
 <body>
@@ -772,7 +797,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=1d01565397"></script>
+<script src="game.js?v=a80773d681"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

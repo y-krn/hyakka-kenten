@@ -4639,6 +4639,51 @@ rep("初撃の1.5倍がなければ、結果は違っていた", "初撃が、�
 rep("勝敗が分かってしまうので、今日の一戦を見るまで伏せています", "今日の一戦を観ると開く")
 rep("いまの王者です。共有された対戦の観戦だけで、王座は動きません", "いまの王者です")
 
+# ---- 217. 大物を討伐した瞬間の演出（2026-12-27 作者「討伐した瞬間の演出がさっぱりしているので、欲しいな」）
+#   大物の名前を一太刀で断ち割り、「討伐」の判と、とどめのモノ、いっしょに削ったモノたちを出す。約4秒、押せばすぐ閉じる
+rep("\n</style>\n</head>", r"""
+.fell{position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;background:#0b0d16;color:#fff;animation:fellOut .35s 3.75s ease-in both}
+.fell>div{position:absolute;inset:0}
+.fell .fnm b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--f-display);font-weight:400;line-height:1.12;white-space:nowrap}
+.fell .fnm b.u{clip-path:polygon(0 0,100% 0,100% calc(50% - 15vw),0 calc(50% + 15vw));animation:fellU .75s .62s cubic-bezier(.3,.1,.7,1) both}
+.fell .fnm b.d{clip-path:polygon(0 calc(50% + 15vw),100% calc(50% - 15vw),100% 100%,0 100%);animation:fellD .75s .62s cubic-bezier(.3,.1,.7,1) both}
+.fell .fnm{animation:fellTr .09s linear 6 alternate}
+.fell .fsl{inset:auto;left:-20%;right:-20%;top:50%;height:7px;margin-top:-3px;background:#fff;box-shadow:0 0 18px 6px rgba(255,255,255,.8),0 0 60px 20px rgba(255,212,0,.5);transform:rotate(-16.7deg) translateX(-50%) scaleX(0);animation:fellSl .14s .5s ease-out forwards,fellHide .3s .75s forwards}
+.fell .ffl{background:#fff;opacity:0;animation:inFlash .4s .6s ease-out forwards,inFlash .4s 1.22s ease-out forwards}
+.fell .fwin{animation:fellIn .2s 1.05s both;background:radial-gradient(circle at 50% 42%,#ffd400 0,#ff8a00 60%,#c2321a 100%)}
+.fell .fwin::before{content:'';position:absolute;left:50%;top:42%;width:164vmax;height:164vmax;margin:-82vmax 0 0 -82vmax;background:repeating-conic-gradient(rgba(255,255,255,.34) 0 6deg,transparent 6deg 18deg);animation:inSpin 14s linear infinite}
+.fell .fbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 20px;animation:inShake .4s 1.24s ease-out both}
+.fell .fko{font-family:var(--f-display);font-size:min(38vw,190px);line-height:1;color:#fff;-webkit-text-stroke:14px #111;paint-order:stroke fill;text-shadow:0 10px 0 #111;animation:fellKo .24s 1.05s cubic-bezier(.5,0,.8,.6) both}
+.fell .fby{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:100%;animation:fellPop .35s 1.5s cubic-bezier(.3,1.7,.5,1) both}
+.fell .fby img{width:132px;height:132px;object-fit:cover;border:5px solid #fff;border-radius:12px;box-shadow:0 0 0 4px #111,0 10px 0 4px rgba(0,0,0,.35)}
+.fell .fby span{max-width:100%;box-sizing:border-box;background:#111;color:#fff;font-weight:900;font-size:20px;line-height:1.35;padding:5px 16px;border-radius:6px;text-align:center;overflow-wrap:anywhere}.fell .fby small{color:var(--hl);font-size:14px;margin-right:8px}
+.fell .fal{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:330px}.fell .fal img{width:46px;height:46px;object-fit:cover;border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 2px #111;animation:fellPop .3s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes fellOut{to{opacity:0}}@keyframes fellHide{to{opacity:0}}@keyframes fellIn{from{opacity:0}to{opacity:1}}
+@keyframes fellTr{from{transform:translate(-2px,1px)}to{transform:translate(2px,-1px)}}
+@keyframes fellSl{to{transform:rotate(-16.7deg) translateX(0) scaleX(1)}}
+@keyframes fellU{12%{transform:translate(-10px,-5px)}100%{transform:translate(-70px,-60px) rotate(-7deg);opacity:0}}
+@keyframes fellD{12%{transform:translate(10px,5px)}100%{transform:translate(70px,130px) rotate(9deg);opacity:0}}
+@keyframes fellKo{from{transform:scale(5) rotate(-12deg);opacity:0}60%{opacity:1}to{transform:rotate(-6deg)}}
+@keyframes fellPop{from{transform:scale(0) rotate(-14deg)}to{transform:none}}
+@media (max-height:520px){.fell .fko{font-size:84px}.fell .fby img{width:84px;height:84px}.fell .fbox{gap:10px}.fell .fal{max-width:100%;gap:6px}.fell .fal img{width:34px;height:34px}}
+@media (prefers-reduced-motion:reduce){.fell *,.fell *::before{animation:none!important}.fell .fnm,.fell .fsl,.fell .ffl{display:none}.fell .fko{transform:rotate(-6deg)}}
+</style>
+</head>""")
+rep("function scEnd(L){", r"""const fellGone=()=>document.querySelectorAll('.fell').forEach(e=>e.remove());
+/* 大きな名前の折り返し：文字の種類が変わる所のうち、まん中に近い所で2行に分ける */
+const fellNm=n=>{ if(n.length<7) return [n]; const k=c=>/[ァ-ヶー]/.test(c)?1:/[ぁ-ん]/.test(c)?2:/[・\s]/.test(c)?3:/[一-龠々]/.test(c)?4:5, m=n.length/2; let b=Math.ceil(m), g=n.length*.22; for(let i=2;i<n.length-1;i++) if(k(n[i])!==k(n[i-1])&&k(n[i])!==3&&Math.abs(i-m)<g){ g=Math.abs(i-m); b=i; } return [n.slice(0,b),n.slice(b)]; };
+function scFell(L){ fellGone(); const G=mnGet(), im=(t,x='')=>{ const p=G[t]; return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')?`<img src="${p}" alt=""${x}>`:''; };
+  const N=fellNm(scBn()), fs=`min(${Math.floor(88/Math.max(...N.map(x=>x.length)))}vw,96px)`, nm=N.map(esc).join('<br>'), al=L.o.used.slice(0,-1).map(u=>u[0]).filter((t,k,a)=>a.indexOf(t)===k&&t!==L.t&&G[t]).slice(-12);
+  const e=document.createElement('div'); e.className='fell'; e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="fnm" style="font-size:${fs}"><b class="u"><span>${nm}</span></b><b class="d"><span>${nm}</span></b></div><div class="fsl"></div><div class="fwin"></div><div class="fbox"><div class="fko">討伐</div><div class="fby">${im(L.t)}<span><small>とどめ</small>${esc(L.name)}</span></div>${al.length?`<div class="fal">${al.map((t,k)=>im(t,` style="animation-delay:${(1.8+k*.07).toFixed(2)}s"`)).join('')}</div>`:''}</div><div class="ffl"></div>`;
+  const T=[setTimeout(()=>{ if(e.isConnected) oshiTape(); },1150),setTimeout(()=>e.remove(),4100)]; e.onclick=()=>{ T.forEach(clearTimeout); e.remove(); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); };
+  document.body.append(e); try{ navigator.vibrate&&navigator.vibrate([0,500,60,40,430,140]); }catch(_){} }
+function scEnd(L){""")
+rep("  e.scrollIntoView({block:'center'}); }", "  e.scrollIntoView({block:'center'}); if(L.dead&&!L.fell){ L.fell=true; scFell(L); } }")
+rep("if(live){ s.className='kostamp'+(live.dead?' up':'');", "if(live){ if(live.dead) return; s.className='kostamp';")
+rep("s.textContent=live.dead?'討伐！':live.win?'会心！'", "s.textContent=live.win?'会心！'")
+rep("try{ introGone(); }catch(_){} r.hidden=true;", "try{ introGone(); fellGone(); }catch(_){} r.hidden=true;")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
