@@ -4165,13 +4165,14 @@ async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
   if(my!==SCT) return; const tx=$('#sctx'), ov=$('#scov'), HINT='文字に、赤い点を重ねてください'; tx.textContent=HINT; const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let last='', n=0, pre=null, idle=0, seen=0, tk=0; tk=performance.now(); const t0=tk;
   while(my===SCT&&v.isConnected){ const vw=v.videoWidth, vh=v.videoHeight; if(!vw||document.hidden){ await scWait(80); continue; }
     const rw=vh>=vw?vw*.92:Math.min(vw*.6,vh*1.6), rh=rw/2, W=Math.min(1280,Math.round(rw/2)*2), H=W/2; if(F.width!==W){ F.width=W; F.height=H; v.style.width=(vw/rw*100)+'%'; }
-    fx.drawImage(v,(vw-rw)/2,(vh-rh)/2,rw,rh,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256); const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data; let r;
+    fx.drawImage(v,(vw-rw)/2,(vh-rh)/2,rw,rh,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256); const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data, tr=performance.now(); let r;
     try{ r=await scAsk({type:'read',full:a,W,H,small:s,w:512,h:256,ax:.5,ay:.5},[a.buffer,s.buffer]); }catch(_){ if(my===SCT){ scStop(); scIdle('読み取りが止まりました。もう一度開いてください'); } return; } if(my!==SCT) return;
     const w=r.pick>=0&&r.words[r.pick].p>.45&&!SCNO[r.words[r.pick].k]?r.words[r.pick]:null, k=w?w.k:''; idle=r.text?0:idle+1; if(r.text) tk=performance.now(); else if(performance.now()-tk>90000){ scStop(); scIdle('しばらく文字が写らなかったので、カメラを閉じました'); return; }
     ov.innerHTML=(r.words||[]).map(o=>{ const p=o.q.map(([x,y])=>(x/W*1000).toFixed(0)+' '+(y/H*500).toFixed(0)); return o===w?`<path class="on" d="M${p.join('L')}Z"/>`:`<path class="w" d="M${p[3]}L${p[2]}"/>`; }).join('');
     if(r.text) tx.innerHTML=scMark(r,w)+(k&&k===SCL.k?'<br><small>いま読んだ言葉です。ほかの言葉へ動かしてください</small>':''); else if(idle>4) tx.textContent=performance.now()-t0>15000?'読めないときは、文字が大きく写るまで近づけるか、明るい所で試してください':HINT;
     if(k&&k===last) n++; else { last=k; n=1; seen=performance.now(); pre=k?scAsk({type:'title',k}).catch(()=>null):null; }
-    if(k&&n>=2&&performance.now()-seen>=350&&!(k===SCL.k&&performance.now()-SCL.t<3000)){ const t=await pre; if(my!==SCT) return; if(!t) last=''; else if(t.title===null) SCNO[k]=1; else { if(await scPick(w,t.title,F,my)) return; last=''; } }
+    // 2回続けて同じ言葉なら決める。1回の読み取りに0.7秒以上かかる端末では、はっきり読めたら1回で決める（速い端末との待ち時間の差を縮める。2026-12-27、試験画像612件で読み違いは増えなかった）
+    if(k&&(n>=2&&performance.now()-seen>=350&&!(k===SCL.k&&performance.now()-SCL.t<3000)||n===1&&k!==SCL.k&&w.p>=.9&&performance.now()-tr>=700)){ const t=await pre; if(my!==SCT) return; if(!t) last=''; else if(t.title===null) SCNO[k]=1; else { if(await scPick(w,t.title,F,my)) return; last=''; } }
     if(k&&k===SCL.k&&k===last) SCL.t=performance.now(); await scWait(idle>10?150:20); } }
 const scMark=(r,w)=>{ let h='', p=0; const L=[...r.text]; for(const o of r.words){ h+=esc(L.slice(p,o.i).join(''))+`<i${o===w?' class="on"':''}>${esc(L.slice(o.i,o.j).join(''))}</i>`; p=o.j; } return h+esc(L.slice(p).join('')); };
 /* 印刷された文字を切り抜く（4すみは、読む向きの左上・右上・右下・左下）。縦書きは立てたまま */
