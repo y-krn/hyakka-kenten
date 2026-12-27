@@ -822,16 +822,16 @@ function seeParse(x) {   // 画像AIの答え → {kind, names}。形が崩れ�
 // 80%に達したら、その日の最初の1回だけ ntfy で知らせる。数えるのは、このデータベースにつながるゲームで使った分だけ（プレビューと本番は別々。ほかで使った Workers AI は入らない）
 async function seeWarn(env, req, day, n) {
   if (!env.NTFY_TOPIC) return;
-  const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'warn', 0)").bind(day).run(); if (!m.meta.changes) return;
+  const m = await env.DB.prepare("INSERT OR IGNORE INTO see_use (day, who, n) VALUES (?, 'w80', 0)").bind(day).run(); if (!m.meta.changes) return;
   const pre = new URL(req.url).hostname !== 'hyakkakenten.com', f = x => Math.round(x).toLocaleString('ja-JP'); let st = 0;
   try {
-    const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+    const r = await fetch('https://ntfy.sh/', { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       topic: env.NTFY_TOPIC, title: '画像AIの無料枠を80%使いました' + (pre ? '（プレビュー）' : ''), tags: ['warning'], click: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
       message: `今日の分は ${f(n)}／${f(SEE_FREE)}。${f(SEE_MAX)}でモノの見分けを止めます。朝9時に0へ戻ります。` }) });
     st = r.status;
   } catch (_) {}
   // 届けられたら印に結果を残す。だめなら印を消し、次の1回でもう一度送る
-  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'warn'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'warn'")).bind(day).run();
+  await (st === 200 ? env.DB.prepare("UPDATE see_use SET n = 200 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
 }
 async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
