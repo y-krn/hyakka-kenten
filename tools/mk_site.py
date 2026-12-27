@@ -4519,6 +4519,106 @@ rep("(THB.btn?'<button", "(THB.btn&&window.HK_ORIGIN?'<button")   # 挑むモノ
 # --- 推し：新しく選ぶボタンは出さない（もう決めている人には、今までどおり出す）
 rep("function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;", "function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur; if(!cur&&!window.HK_ORIGIN) return '';")
 
+# ---- 214. 大物との試合を、王座戦と同じ画面・進み方にそろえ、戦闘力をほかの画面にも出す（2026-12-27 試作。作者「戦闘力は他にも横展開した上で、戦闘は既存の王座戦と合わせたいね」）
+#   ・大物との試合も startBattle で見せる。変えるのは見せる数字だけで、試合の計算（analyze）は同じ。大物の体力の棒は、何戦もかけて減っていく残りの体力にする
+#   ・続けて撮れるように、その日の2戦目からは入場を省き、実況の速さは「はやい」から始める（スキャンだけ別に覚える）
+#   ・戦闘力は目安。無作為の組み合わせでは、高いほうが勝つのは6〜7割（1.5倍以内だと五分に近く、10倍以上だと9割以上。2026-12-27に手元で確かめた）。上回れば勝てる、と読める書き方をしない
+i = s.index("/* 勝った側の技の一文。"); j = s.index("// ピッ → 1戦 → カメラへ戻る", i); s = s[:i] + s[j:]
+i = s.index("const SC_RM=()=>"); j = s.index("/* 戦闘力：記事の基礎の力", i); s = s[:i] + s[j:]
+i = s.index("// 数字が桁を鳴らしながら駆け上がり"); j = s.index("const F_name=i=>F[i][0];", i)
+s = s[:i] + r"""/* 1戦：実際の試合をして削る量を決め、王座戦と同じ画面で見せる。倒したら true */
+async function scFight(t,i,b,ph,my,w){ const o=scGet(), first=!o.max, max=o.max||scHp(b), h0=o.max?o.hp:max, p=scPw(i), r=analyze(i,b).r, win=r.w===i, name=F_name(i), up=w.sg?SG_UP:0;
+  const base=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))), dmg=base+up, h1=Math.max(0,h0-dmg), dead=h1<=0;
+  o.max=max; o.hp=h1; o.used.push([t,name,dmg]); if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&wdAdd(t,name,w.proof,p); if(isNew) o.nw=(o.nw||0)+1; if(w.proof){ mnPut(t,w.pic); wdDraw(); } if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o);
+  const cam=!!$('#scan .sc-cam'), L={name,p,win,first,max,h0,h1,base,up,dmg,dead,isNew,t,o,proof:!!w.proof,nx:!cam?'スキャンに戻る':w.pic?'次を撮る':'次を読む',go:''};
+  await new Promise(done=>{ L.done=done; MODE=null; ORIG={k:'scan',live:L}; startBattle([i,b]); if(!ringOn()) done(); });
+  if(!dead||my!==SCT) return dead; scStop(); scIdle('',ph);
+  if(L.go==='again'){ scAgain(); if(ph||!cam){ scIdle('',true); $('#scan').scrollIntoView({block:'start'}); } else if(SCM==='ob') scSee(); else scCam(); } else if(L.go==='words') $('#words').scrollIntoView({block:'start'}); return true; }
+/* 大物との試合の見せ方：試合の記録を、大物の残りの体力と戦闘力の大きさに直した写しを作る（元の記録は変えない） */
+function scView(r,L){ const m0=r.max[0], m1=r.max[1], lo=Math.min(m1,...r.log.map(l=>l.hp[1])), all=Math.min(L.base,L.h0), ra=L.p/m0, rb=lo<m1?all/(m1-lo):0; let H=L.h0; const log=[];
+  for(const l of r.log){ const x={...l}, h=Math.round(Math.max(0,L.h0-(m1-l.hp[1])*rb)), k=l.side===0?ra:rb||1; x.hp=[Math.round(l.hp[0]*ra),h];   // k：回復は自分の側、軽減は受けた側の大きさに合わせる
+    x.s=String(l.s||'').replace(/HPを(\d+)回復/,(_,n)=>'HPを'+scNum(Math.max(1,Math.round(n*k)))+'回復').replace(/構えで(\d+)軽減/,(_,n)=>'構えで'+scNum(Math.max(1,Math.round(n*(l.side===0?rb||1:ra))))+'軽減');
+    if(l.d>0) x.d=l.side===0?Math.max(1,H-h):Math.max(1,Math.round(l.d*ra)); H=h; log.push(x); if(L.dead&&!L.win&&h<=0) break; }   // 負けた試合でも、残りの体力を削り切ったらそこで討伐
+  const e=log[log.length-1]; if(H>L.h1) log.push({side:0,t:e.t,d:H-L.h1,sg:1,hp:[e.hp[0],L.h1],s:L.name+(L.up?'、さがしものの追い打ち！':'、最後の意地！')});
+  return {...r,log,max:[L.p,L.max],big:[L.p,Math.max(1,L.h0-L.h1)]}; }
+/* 大物との試合の終わり：結果の代わりに、削った量と次の一手を出す */
+function scEnd(L){ const rs=$('#res'), fl=$('#fnl'); if(!rs) return; rs.hidden=true; if(fl) fl.hidden=true; const o=L.o, n=o.used.length, e=document.createElement('div'); e.className='reshold sc-end card';
+  if(L.dead){ const A=$('#sb .sb.A'), B=$('#sb .sb.B'); if(A&&B){ A.classList.remove('lost'); A.classList.add('won'); B.classList.remove('won'); B.classList.add('lost'); } }
+  e.innerHTML=L.dead?`<h3>${esc(scBn())}を、${n}種類で討伐</h3>${o.nw?`<small>モノ図鑑に、新しく${o.nw}種類</small>`:''}<ul class="sc-ls">${o.used.map((u,k)=>`<li><a href="#scan" data-k="${k}">${esc(u[1])}</a><span>${scNum(u[2])}</span></li>`).join('')}</ul><button type="button" class="btn big" id="scnx">もう一度挑む</button><button type="button" class="btn" id="scwd">モノ図鑑を見る</button>`
+    :`<h3>${L.win?'会心！　':''}${scNum(L.dmg)} 削った</h3><small>${esc(scBn())}の体力　残り ${scNum(L.h1)}${L.isNew?'<br>モノ図鑑に追加':''}</small><button type="button" class="btn big" id="scnx">${L.nx}</button>${L.proof&&THRONE&&champTitle()!==L.t?'<button type="button" class="btn" id="scth">王座に挑む</button>':''}<div><button type="button" class="btn small" id="scrs">結果を見る</button></div>`;
+  rs.before(e); $('#scnx').onclick=()=>{ L.go='again'; ringClose(); }; if($('#scwd')) $('#scwd').onclick=()=>{ L.go='words'; ringClose(); };
+  if($('#scth')) $('#scth').onclick=()=>{ ringClose(); scStop(); scIdle(); goThrone(L.t); };
+  if($('#scrs')) $('#scrs').onclick=()=>{ $('#scrs').parentNode.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
+  e.querySelectorAll('[data-k]').forEach(a=>a.onclick=async ev=>{ ev.preventDefault(); const k=await loadTitle(o.used[+a.dataset.k][0]).catch(()=>-1), b=await loadTitle(scBoss()).catch(()=>-1); if(k<0||b<0) return; ringClose(); setTimeout(()=>{ MODE=null; ORIG={k:'scan'}; startBattle([k,b]); },350); });
+  e.scrollIntoView({block:'center'}); }
+/* 戦闘力の札。どの画面でも同じ形で出す */
+const pwTx=i=>i>=0&&F[i]&&POOL[i]?`<span class="pwt">戦闘力 <b>${scNum(scPw(i))}</b></span>`:'';
+const mnImg=i=>{ const p=mnGet()[F[i][1]]; return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')?`<img class="mnp" src="${p}" alt="">`:''; };   // 自分が撮ったモノなら、その写真を添える
+""" + s[j:]
+s = '\n'.join(l for l in s.split('\n') if not re.match(r'\.sca[ {]|html\.sca-on|@keyframes scray|@media \(prefers-reduced-motion: reduce\)\{\.sca \.ray', l))
+rep("\n</style>\n</head>", r"""
+.pwt{font-size:12px;line-height:1.4;color:var(--muted);font-variant-numeric:tabular-nums}.pwt b{font-family:var(--f-display);font-weight:400;font-size:15px;color:var(--ink)}
+.sb .mnp{width:44px;height:44px;object-fit:cover;border:2px solid var(--ink);border-radius:5px;align-self:flex-start}.sb.B .mnp{align-self:flex-end}
+:is(.inA,.inB) .mnp{width:96px;height:96px;object-fit:cover;border:3px solid #fff;border-radius:8px}.inB .mnp{align-self:flex-end}:is(.inA,.inB) .pwt{color:#fff}:is(.inA,.inB) .pwt b{display:inline;color:#fff;font-size:20px}
+.mn-g .pwt{display:block;font-size:11px}.mn-g .pwt b{font-size:14px}.wd-top .pwt{display:block}.wd-top .pwt b{display:inline;font-size:18px}
+#throne .thpw{margin:0}:is(#today,.pdby) .tdvs .pwt b{font-size:15px;color:var(--ink)}
+.sc-end{padding:16px;margin:18px 0;display:flex;flex-direction:column;gap:10px;text-align:center}.sc-end h3{margin:0;font-family:var(--f-display);font-weight:400;font-size:25px;line-height:1.35;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}.sc-end small{font-size:13px;color:var(--muted)}.sc-end .sc-ls{text-align:left}
+</style>
+</head>""")
+# --- 舞台の入口
+i = s.index("const cam=$('#scan .sc-cam'), pic=w.pic||scCrop(F,w.q); scBeep();"); j = s.index("SCL.t=performance.now(); if(dead", i)
+s = s[:i] + r"""const cam=$('#scan .sc-cam'); scBeep(); if(tx) tx.textContent=w.w;
+  let i=-1, b=-1; try{ [i,b]=await Promise.all([loadTitle(t),loadTitle(scBoss())]); }catch(_){}
+  if(my!==SCT) return true; if(i<0||b<0||BLOCK.has(i)) return say(i>=0&&BLOCK.has(i)?`「${w.w}」は確認中のため使えません`:ob?'読み込めませんでした。もう一度撮ってください':'読み込めませんでした。もう一度かざしてください');
+  const dead=await scFight(t,i,b,!!F._ph,my,w); """ + s[j:]
+i = s.index("/* 印刷された文字を切り抜く"); j = s.index("// ピッ → 1戦 → カメラへ戻る", i); s = s[:i] + s[j:]
+rep("// ピッ → 1戦 → カメラへ戻る。カメラは舞台の裏で開いたまま待つ。", "// ピッ → 1戦 → カメラへ戻る。カメラは試合の画面の裏で開いたまま待つ。")
+# --- 試合の画面
+rep("  const {r}=an; const ring=$('#ring');", "  const live=current.orig&&current.orig.k==='scan'&&current.orig.live||null, r=live?scView(an.r,live):an.r, bigM=r.big||r.max; const ring=$('#ring');")
+rep("l.d>=r.max[l.side===0?1:0]*0.45", "l.d>=bigM[l.side===0?1:0]*0.45")
+rep("${oshiIs(ai)?'<i class=\"oshistar\">★</i>':''}${esc(F[ai][0])}</span>${an.type==='kurabe'?", "${oshiIs(ai)?'<i class=\"oshistar\">★</i>':''}${esc(F[ai][0])}</span>${pwTx(ai)}${live&&an.type==='kurabe'?'<span class=\"hpbar\"><i id=\"hpA\" style=\"width:100%\"></i></span>':''}${an.type==='kurabe'?")
+rep("${oshiIs(bi)?'<i class=\"oshistar\">★</i>':''}${esc(F[bi][0])}</span>${an.type==='kurabe'?", "${oshiIs(bi)?'<i class=\"oshistar\">★</i>':''}${esc(F[bi][0])}</span>${pwTx(bi)}${live?`<span class=\"pwt\">体力 <b id=\"scH\">${scNum(live.h0)}</b></span>`:''}${live&&an.type==='kurabe'?'<span class=\"hpbar\"><i id=\"hpB\" style=\"width:100%\"></i></span>':''}${an.type==='kurabe'?")
+rep("""<div class="sb A">${current.orig""", """<div class="sb A">${mnImg(ai)}${current.orig""")
+rep("""<div class="sb B">${current.orig""", """<div class="sb B">${mnImg(bi)}${current.orig""")
+rep("<b>−${l.d}</b>${esc(tgt)}", "<b>−${l.d.toLocaleString('ja-JP')}</b>${esc(tgt)}")
+rep("n.textContent='−'+l.d;", "n.textContent='−'+l.d.toLocaleString('ja-JP');")
+rep("h.parentElement.prepend(t); } });", "h.parentElement.prepend(t); if(live&&s==='B') h.style.width=t.style.width=(live.h0/live.max*100)+'%'; } });")
+rep("const setHP=idx=>{ const l=r.log[idx]; if(!l) return;", "const setHP=idx=>{ const l=r.log[idx]; if(!l) return; if(live){ $('#scH').textContent=scNum(l.hp[1]); ['A','B'].forEach((s,j)=>{ $('#hp'+s).style.width=(l.hp[j]/r.max[j]*100)+'%'; }); }")
+rep("if(x&&x.side>=0&&!x.kai) w[x.side]++; }\n      ['A','B']", "if(x&&x.side>=0&&!x.kai&&!x.sg) w[x.side]++; }\n      ['A','B']")
+rep("match(/HPを(\\d+)回復/)", "match(/HPを([\\d,]+)回復/)")
+rep("if(r.w===oi) oshiTape(); } } sb.append(s); };", "if(r.w===oi) oshiTape(); } } if(live){ s.className='kostamp'+(live.dead?' up':''); s.textContent=live.dead?'討伐！':live.win?'会心！':'−'+scNum(live.dmg); } sb.append(s); };")
+rep("const noIntro=reduce||(", "const noIntro=reduce||(live&&!live.first)||(")
+rep("<b>${esc(F[ai][0])}</b>${oshiIs(ai)?`<em", "${mnImg(ai)}<b>${esc(F[ai][0])}</b>${pwTx(ai)}${oshiIs(ai)?`<em")
+rep("<b>${esc(F[bi][0])}</b>${oshiIs(bi)?`<em", "${mnImg(bi)}<b>${esc(F[bi][0])}</b>${pwTx(bi)}${oshiIs(bi)?`<em")
+rep("stamp(); showResult(); { const rs=$('#res'); if(rs) rs.scrollIntoView", "stamp(); showResult(); if(live){ resHold(); return; } { const rs=$('#res'); if(rs) rs.scrollIntoView")
+rep("function resHold(follow){ const rs", "function resHold(follow){ const lv=current&&current.orig&&current.orig.live; if(lv){ scEnd(lv); return; } const rs")
+# 実況の速さ：スキャンだけ別に覚え、はじめは「はやい」
+rep("function spdGet(){ try{ const v=+localStorage.getItem('hk-speed'); return v>=0&&v<=2&&localStorage.getItem('hk-speed')!==null?v:1; }catch(_){ return 1; } }",
+    "const spdSc=()=>!!(current&&current.orig&&current.orig.live), spdKey=()=>spdSc()?'hk-speed-sc':'hk-speed';\nfunction spdGet(){ const df=spdSc()?2:1; try{ const x=localStorage.getItem(spdKey()), v=+x; return x!==null&&v>=0&&v<=2?v:df; }catch(_){ return df; } }")
+rep("localStorage.setItem('hk-speed',String(n));", "localStorage.setItem(spdKey(),String(n));")
+# 試合の数：大物との試合は、まだサーバーの対戦数に入れない（遊び方の内訳がないため）
+rep("function addPlay(){ if(current&&current.orig&&current.orig.k==='dg') return;", "function addPlay(){ if(current&&current.orig&&(current.orig.k==='dg'||current.orig.live)) return;")
+rep("HALLRET=false; setTimeout(()=>openHall(),400); }", "HALLRET=false; setTimeout(()=>openHall(),400); }\n  { const L=current&&current.orig&&current.orig.live; if(L&&L.done){ const f=L.done; L.done=null; setTimeout(f,0); } }   // 大物との試合を閉じたら、カメラへ戻る")
+# スキャンの試合の結果：次の相手選びではなく、スキャンへ戻す
+rep("'<button type=\"button\" class=\"btn big\" id=\"todg\">ダンジョンに戻る</button>':`", "'<button type=\"button\" class=\"btn big\" id=\"todg\">ダンジョンに戻る</button>':current.orig&&current.orig.k==='scan'?'<button type=\"button\" class=\"btn\" id=\"toorig\">スキャンに戻る</button>':`")
+rep(":current.orig&&current.orig.k==='scan'?'<button type=\"button\" class=\"btn\" id=\"toorig\">スキャンに戻る</button>':''}`}", ":''}`}")
+rep("  if(M) streak={idx:null,n:0};", "  if(M||current.orig&&current.orig.live) streak={idx:null,n:0};")
+rep('<div class="matchup" id="mu" aria-live="polite"></div>', '<div class="matchup" id="mu" aria-live="polite"></div>\n    <div class="fsub" style="text-align:center">戦闘力は目安、逆転もある</div>')
+# --- 戦闘力：図鑑・王座戦・今日の一戦・自由対戦
+rep("function wdAdd(t,nm,pf){", "function wdAdd(t,nm,pf,pw){"); rep("Date.now(),pf]; const ks", "Date.now(),pf,pw,VER]; const ks")
+rep("""<span class="t">${esc(x[0])}</span></a>`""", """<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`""")
+rep("const mnGrid=(L,on)=>", "const mnPw=x=>`<span class=\"pwt\">${x[4]>0&&x[5]===VER?`戦闘力<br><b>${scNum(x[4])}</b>`:''}</span>`;   // データが新しくなったら測り直す\nasync function mnFill(L){ if(mnFill.on||!VER) return; const need=L.filter(([t,x])=>!(x[4]>0&&x[5]===VER)).slice(0,60); if(!need.length) return; mnFill.on=true; const got={};\n  for(const [t] of need){ try{ const i=await loadTitle(t); if(i>=0) got[t]=scPw(i); }catch(_){} } mnFill.on=false; if(!Object.keys(got).length) return; const o=wdGet(); for(const t in got) if(o[t]){ o[t][4]=got[t]; o[t][5]=VER; } wdPut(o); wdDraw(); }\nconst mnGrid=(L,on)=>")
+rep("に見つけた</small></div></div>", "に見つけた</small>${one[1][4]>0?`<span class=\"pwt\">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>")
+rep("  wdBind(el); if($('#wdall')) $('#wdall').onclick=wdOpen;", "  wdBind(el); mnFill(top); if($('#wdall')) $('#wdall').onclick=wdOpen;")
+rep("N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof;", "N=m.n-(m.hold||0); NB=m.nb; VER=m.build||m.asof; wdDraw();")
+rep("rel=\"noopener\">記事 ↗</a></div>\n  <div class=\"meta\">防衛", "rel=\"noopener\">記事 ↗</a></div>\n  <div class=\"thpw\" id=\"thpw\"></div>\n  <div class=\"meta\">防衛")
+rep("$('#thx').addEventListener('toggle',e=>{ THOPEN=e.target.open; });", "$('#thx').addEventListener('toggle',e=>{ THOPEN=e.target.open; }); loadTitle(c.title).then(i=>{ const e=$('#thpw'); if(e&&THRONE&&THRONE.champ.title===c.title) e.innerHTML=pwTx(i); }).catch(()=>{});")
+rep("'挑めるのは撮ったモノだけ。同じ相手には1回'}", "'撮ったモノだけが挑める。戦闘力は目安'}")
+rep("  <div class=\"fams\" data-fi=\"${i}\"></div>", "  ${pwTx(i)}<div class=\"fams\" data-fi=\"${i}\"></div>")
+rep('<div class="tdq">どっちが勝つ？ 予想してから観戦しよう</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}', '<div class="tdq">どっちが勝つ？ 戦闘力は目安、逆転もある</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${esc(nm(a))}')
+rep('<div class="tA"><b>${esc(nm(a))}</b><small class="tdk" id="tdka">', '<div class="tA"><b>${esc(nm(a))}</b>${pwTx(a)}<small class="tdk" id="tdka">')
+rep('<div class="tB"><b>${esc(nm(b))}</b><small class="tdk" id="tdkb">', '<div class="tB"><b>${esc(nm(b))}</b>${pwTx(b)}<small class="tdk" id="tdkb">')
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
