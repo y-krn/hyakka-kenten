@@ -4435,7 +4435,7 @@ rep("\n</style>\n</head>", r"""
 .wd-top{display:flex;gap:12px;align-items:center}.wd-top .ph{flex:none;width:88px;height:88px;border:2px solid var(--ink);border-radius:6px;overflow:hidden}.wd-top b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.wd-top small{font-size:12px;color:var(--muted)}
 .sc-boss .sc-sg{font-size:14px;color:inherit;border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.sc-sg small{flex-basis:100%}.sc-sg em{font-style:normal;font-weight:700}.sc-sg em.on{color:var(--muted);font-weight:400}.sc-sg em.on::before{content:'✓ '}
 .sca .me .sgf{font-size:14px;font-weight:700;color:#ffe14d}
-#throne .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}#throne .mn-g a{flex:0 0 72px}#throne #chf.mn{display:flex;flex-direction:column;gap:10px;align-items:stretch}#throne #chf.mn,#chf.mn>*{min-width:0;max-width:100%}#throne #chf.mn>*{flex:none;width:auto}#throne #chp .mn-g{margin:0;padding:4px 0}#throne #chf [hidden]{display:none}
+#throne .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}#throne .mn-g a{flex:0 0 72px}#throne #chf.mn{display:flex;flex-direction:column;gap:10px;align-items:stretch}#throne #chf.mn,#chf.mn>*{min-width:0;max-width:100%}#throne #chf.mn>*{flex:none;width:auto}#throne #chp .mn-g{margin:0;padding:4px}#throne #chf [hidden]{display:none}
 </style>
 </head>""")
 # --- モノ図鑑
@@ -4515,6 +4515,7 @@ rep("'新王者に挑む':'別の記事で挑む'}", "'新王者に挑む':windo
 rep("reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId(),", "reign:THRONE&&THRONE.champ?THRONE.champ.id:0,client:clientId(),proof:mnProof(t),")
 rep("m.textContent='挑戦する記事名を入れてください'", "m.textContent=window.HK_ORIGIN?'挑戦する記事名を入れてください':'挑むモノを選んでください'")
 rep("${!TDY&&!M&&w!==null&&THRONE&&!isChamp(w)&&", "${!TDY&&!M&&w!==null&&THRONE&&!isChamp(w)&&(window.HK_ORIGIN||mnProof(F[w][1]))&&")
+rep("(THB.btn?'<button", "(THB.btn&&window.HK_ORIGIN?'<button")   # 挑むモノがすぐ下に並ぶので、同じ役目のボタンは出さない
 # --- 推し：新しく選ぶボタンは出さない（もう決めている人には、今までどおり出す）
 rep("function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur;", "function oshiOps(ai,bi,M){ if(M&&M.replay) return ''; const cur=oshiGet().cur; if(!cur&&!window.HK_ORIGIN) return '';")
 
