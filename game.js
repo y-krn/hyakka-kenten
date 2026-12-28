@@ -555,7 +555,7 @@ try{ if(Object.values(JSON.parse(localStorage.getItem('hk_today')||'{}')||{}).so
 setTimeout(()=>{ try{ const e=document.getElementById('eyebrow'); if(!e) return; const show=()=>document.documentElement.classList.toggle('nostat',localStorage.getItem('hk-nostat')==='1'); show();
   let n=0, t=0; e.addEventListener('click',()=>{ const now=Date.now(); n=now-t<800?n+1:1; t=now; if(n>=5){ n=0; if(localStorage.getItem('hk-nostat')==='1') localStorage.removeItem('hk-nostat'); else localStorage.setItem('hk-nostat','1'); show(); } }); }catch(_){} },0);
 setTimeout(()=>{ try{ if(NOSTAT){ const m=document.querySelector('link[rel="manifest"]'); if(m) m.href='manifest-nostat.webmanifest'; } }catch(_){} },0);
-{ const siv=Element.prototype.scrollIntoView; Element.prototype.scrollIntoView=function(...a){ const d=this.closest&&this.closest('details.more'); if(d&&!d.open) d.open=true; return siv.apply(this,a); }; }
+{ const siv=Element.prototype.scrollIntoView; Element.prototype.scrollIntoView=function(...a){ const d=this.closest&&this.closest('details.more'); if(d){ d.hidden=false; if(!d.open) d.open=true; } return siv.apply(this,a); }; }
 const REC_KEY='wb-record-v1';
 let rec={battles:0,upsets:0,best:0};
 try{ const s=JSON.parse(localStorage.getItem(REC_KEY)||'null'); if(s) rec={...rec,...s}; }catch(_){}
@@ -611,11 +611,12 @@ async function achCheck(loud){ const st=await achState(), a=achGet(), now=new Da
   for(const [id,nm,,t] of ACHS) if(!a.got[id]&&t(st)){ a.got[id]=now; nw.push(nm); }
   if(nw.length){ achPut(a); if(loud) achToast(nw); } achBind(); }
 function achToast(L){ const t=document.createElement('div'); t.className='achtoast'; t.innerHTML='<small>称号ゲット！</small>'+L.map(n=>'<b>「'+esc(n)+'」</b>').join(''); document.body.append(t); setTimeout(()=>t.remove(),3800); }
-function achBind(){ const b=$('#achbtn'); if(!b) return; b.onclick=achOpen; const a=achGet(), p=$('#achp'); if(p) p.textContent=Object.keys(a.got).filter(k=>ACHS.some(x=>x[0]===k)).length+'／'+ACHS.length, colP(p); }
+const achL=a=>window.HK_ORIGIN?ACHS:ACHS.filter(x=>x[0][0]!=='p'||a.got[x[0]]);   // p：都道府県の称号
+function achBind(){ const b=$('#achbtn'); if(!b) return; b.onclick=achOpen; const a=achGet(), p=$('#achp'); if(p) p.textContent=achL(a).filter(x=>a.got[x[0]]).length+'／'+achL(a).length, colP(p); }
 function achOpen(){ const a=achGet(); let dl=$('#achdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='achdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','称号'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
-  const got=ACHS.filter(x=>a.got[x[0]]).length;
-  dl.innerHTML=`<div class="dexh"><h2>称号</h2><button type="button" class="btn small" id="achclose">閉じる</button></div><div class="dexsum"><b>${got}</b>／${ACHS.length}</div><div class="dexbar"><i style="width:${(got/ACHS.length*100).toFixed(1)}%"></i></div>
-    <ul class="achl">${ACHS.map(([id,nm,cd])=>`<li class="${a.got[id]?'got':''}"><b>${esc(nm)}</b><small>${esc(cd)}${a.got[id]?'（'+esc(a.got[id].slice(5).replace('-','/'))+'）':''}</small></li>`).join('')}</ul>`;
+  const LS=achL(a), got=LS.filter(x=>a.got[x[0]]).length;
+  dl.innerHTML=`<div class="dexh"><h2>称号</h2><button type="button" class="btn small" id="achclose">閉じる</button></div><div class="dexsum"><b>${got}</b>／${LS.length}</div><div class="dexbar"><i style="width:${(got/LS.length*100).toFixed(1)}%"></i></div>
+    <ul class="achl">${LS.map(([id,nm,cd])=>`<li class="${a.got[id]?'got':''}"><b>${esc(nm)}</b><small>${esc(cd)}${a.got[id]?'（'+esc(a.got[id].slice(5).replace('-','/'))+'）':''}</small></li>`).join('')}</ul>`;
   $('#achclose').onclick=()=>dl.close(); if(!dl.open) dl.showModal(); dl.scrollTop=0; }
 setTimeout(()=>achCheck(false),1500);
 const DEX_KEY='hk-mvdex';
@@ -754,8 +755,19 @@ function fighterCard(i){ const f=F[i];
   <details class="mvs"><summary>技の候補 ${POOL[i].length}個<span class="mvp">（${esc(POOL[i].slice(0,3).map(m=>m[8]||m[1]).join('・'))}${POOL[i].length>3?' など':''}）</span></summary>
   <ul class="moves">${POOL[i].map(m=>`<li><span class="mn">${esc(m[8]||m[1])}</span><span class="mf">${esc(m[3])}</span></li>`).join('')}</ul></details>`; }
 const WIDE=()=>{ try{ return matchMedia('(min-width: 720px)').matches; }catch(_){ return false; } };
+const PPK=[null,null]; let PPR=null;   // 県から選んだ記事（県と記事）。ほかの方法で選び直したら、県の選択は外れる
+const ppOf=side=>{ const x=PPK[side]; return x&&x.i===sel[side]?x.p:''; };
+const ppOpt=side=>{ const p=ppOf(side), R=PPR&&PPR[p]; if(!R) return ''; const nm=t=>esc(t.replace(/ \(.*\)$/,'')); return `<select data-pt="${side}" aria-label="${p}の記事"><option value="">記事を選ぶ</option>${PCATS.filter(c=>(R[c]||[]).length).map(c=>`<optgroup label="${c}">${R[c].map(t=>`<option value="${esc(t)}">${nm(t)}</option>`).join('')}</optgroup>`).join('')}</select>`; };
+// 県 p の記事を1つ入れる。t がなければ、種類を等しい割合で選び、その中から選ぶ
+async function ppPut(side,p,t){ const say=x=>{ const m=(side===0?$('#pickA'):$('#pickB')).querySelector('.pmsg'); if(m) m.textContent=x; }; PPR=await prefLoad(); const R=PPR[p]; if(!R){ PPR=null; renderPick(side); say('読み込めませんでした。もう一度選んでください'); return false; }
+  const C=PCATS.filter(c=>(R[c]||[]).length); let bad=''; for(let k=0;k<(t?1:12);k++){ const L=R[C[Math.floor(Math.random()*C.length)]], x=t||L[Math.floor(Math.random()*L.length)]; let i=-1; try{ i=await loadTitle(x); }catch(_){}
+    if(i<0||BLOCK.has(i)){ bad='この記事は、いまは選べません'; continue; } if(isChamp(i)){ bad='いまの王者なので、自由対戦には出せません'; continue; } if(i===sel[1-side]){ bad='相手と同じ記事です'; continue; }
+    PPK[side]={p,t:x,i}; sel[side]=i; streak={idx:null,n:0}; renderPick(side); updateFight(); return true; }
+  renderPick(side); say(bad||'読み込めませんでした。もう一度選んでください'); return false; }
+const ppRnd=async(side,ex)=>{ const p=ppOf(side); if(p&&await ppPut(side,p)) return; sel[side]=await rnd(ex); };
 function renderPick(side){ const el=side===0?$('#pickA'):$('#pickB'); const i=sel[side];
   el.innerHTML=`<div class="row"><span class="sgw"><input id="in${side}" placeholder="記事名の一部を入力（例：富士）" value="${i===null?'':esc(F[i][0])}" aria-label="${side===0?'青コーナー':'赤コーナー'}の記事" autocomplete="off"><ul class="sg" role="listbox" hidden></ul></span><button type="button" class="btn small" data-rnd="${side}">ランダム</button></div>
+  <div class="ppk"><select data-pp="${side}" aria-label="${side===0?'青コーナー':'赤コーナー'}の都道府県"><option value="">都道府県から選ぶ</option>${PREFS.map(p=>`<option${ppOf(side)===p?' selected':''}>${p}</option>`).join('')}</select>${ppOpt(side)}</div>
   <div class="pmsg" aria-live="polite"></div>
   ${i===null?'<div class="empty">'+N.toLocaleString('ja-JP')+'記事から選べます。日本語版Wikipediaの記事名を入れてください。</div>':fighterCard(i)}`;
   famFill(el); const inp=el.querySelector('input'), dl=el.querySelector('.sg'); inp.addEventListener('focus',()=>{ liftInput(inp); setTimeout(()=>{ if(inp.value.trim()||document.activeElement!==inp) return; const L=wdList().slice(0,8).map(x=>x[0]).filter(t=>t!==champTitle()&&!(sel[1-side]!==null&&F[sel[1-side]][1]===t)); if(L.length){ OPT=new Set(L); showSugg(inp,dl,L); } },0); });
@@ -773,13 +785,14 @@ function renderPick(side){ const el=side===0?$('#pickA'):$('#pickB'); const i=se
     if(BLOCK.has(k)){ e.target.value=''; e.target.placeholder='「'+v+'」は確認中のため選べません'; if(note) note.textContent='「'+v+'」は内容を確認中のため、いまは選べません。'; return; }
     if(isChamp(k)){ e.target.value=''; e.target.placeholder='「'+v+'」はいまの王者です'; if(note) note.textContent='「'+v+'」はいまの王者なので、自由対戦には出せません。戦わせたいときは、上の王座戦から挑んでください。'; return; }
     sel[side]=k; streak={idx:null,n:0}; renderPick(side); updateFight(); });
-  el.querySelector('[data-rnd]').onclick=async()=>{ sel[side]=await rnd([sel[1-side]]); streak={idx:null,n:0}; renderPick(side); updateFight(); };
+  { const a=el.querySelector('[data-pp]'), b=el.querySelector('[data-pt]'); a.onchange=()=>{ if(a.value) ppPut(side,a.value); else { PPK[side]=null; renderPick(side); updateFight(); } }; if(b) b.onchange=()=>{ if(b.value) ppPut(side,ppOf(side),b.value); }; }
+  el.querySelector('[data-rnd]').onclick=async()=>{ await ppRnd(side,[sel[1-side]]); streak={idx:null,n:0}; renderPick(side); updateFight(); };
 }
 const pickOK=s=>{ const i=sel[s]; if(i===null) return false; const e=$('#in'+s); if(!e) return true; const v=e.value.trim(); return v===F[i][0]||v===F[i][1]; };   // 入力欄を書き換え中（選び直す途中）は未確定
 function updateFight(){ if(sel[0]!==null&&sel[1]!==null&&F[sel[0]]&&F[sel[1]]&&F[sel[0]][0]===F[sel[1]][0]){ disamb(sel[0],sel[1]); renderPick(0); renderPick(1); }
   $('#fight').disabled=!(sel[0]!==null&&sel[1]!==null&&sel[0]!==sel[1]&&pickOK(0)&&pickOK(1));
   const n=k=>sel[k]===null?'？':esc(F[sel[k]][0]); $('#mu').innerHTML=`<span class="a">${n(0)}</span><span class="vs">VS</span><span class="b">${n(1)}</span>`; }
-$('#omakase').onclick=async()=>{ sel[0]=await rnd([]); sel[1]=await rnd([sel[0]]); streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); };
+$('#omakase').onclick=async()=>{ await ppRnd(0,[]); await ppRnd(1,[sel[0]]); streak={idx:null,n:0}; renderPick(0); renderPick(1); updateFight(); };
 $('#fight').onclick=()=>startBattle();
 /* ---------- 都道府県を応援（試作） ---------- */
 const PREFS='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
@@ -2009,12 +2022,12 @@ const OSHI_G=[['w1','1勝する',x=>[x.w,1]],['gk','10倍以上読まれてい�
 const OSHI_GB=[['w1','1勝する',x=>[x.w,1]],['yk','挑戦者を迎え撃って10勝する',x=>[x.yk||0,10]],['r3','3連勝する',x=>[x.run||0,3]],['w10','10勝する',x=>[x.w,10]],
   ['up','番狂わせで勝つ',x=>[x.up||0,1]],['ko','KO勝ちを5回する',x=>[x.ko||0,5]],['r5','5連勝する',x=>[x.run||0,5]],['ykr','挑戦者に負けずに10連勝する',x=>[x.ykrun||0,10]],
   ['ch','王座戦で王座を取る',null],['df','王者として王座を守る',null],['w30','30勝する',x=>[x.w,30]]];
-function oshiNext(x){ for(const [id,txt,f] of (oshiBig(x)?OSHI_GB:OSHI_G)){ if(x.t&&x.t[id]) continue; const T=oshiTL(x).find(a=>a[0]===id); const pr=f?f(x):null; return {nm:T?T[1]:'',txt,pr}; } return null; }
+function oshiNext(x){ for(const [id,txt,f] of (oshiBig(x)?OSHI_GB:OSHI_G)){ if(x.t&&x.t[id]||id==='dh'&&!window.HK_ORIGIN) continue; const T=oshiTL(x).find(a=>a[0]===id); const pr=f?f(x):null; return {nm:T?T[1]:'',txt,pr}; } return null; }
 const OSHI_PVQ=new Set();   // 閲覧数を読み込み中の推し
 function oshiDraw(){ const el=$('#oshi'); if(!el) return; const o=oshiGet(), x=o.cur&&o.R[o.cur]; if(!x){ el.hidden=true; el.innerHTML=''; return; }
   if(x.pv===undefined&&!OSHI_PVQ.has(o.cur)){ const t=o.cur; OSHI_PVQ.add(t); loadTitle(t).then(i=>{ const o2=oshiGet(), y=o2.R[t]; if(!y) return; y.pv=i>=0?pvOf(i):0; oshiTitles(y); oshiPut(o2); if(o2.cur===t) oshiDraw(); }).catch(()=>{}); }
   if(THRONE&&THRONE.champ&&THRONE.champ.title===o.cur&&THRONE.champ.defenses>=1&&!x.df){ x.df=1; oshiTitles(x); oshiPut(o); }
-  const TL=oshiTL(x), got=TL.filter(a=>x.t&&x.t[a[0]]), n=Object.keys(x.o).length, nx=oshiNext(x); el.hidden=false;
+  const TL=oshiTL(x).filter(a=>window.HK_ORIGIN||a[0]!=='dh'||x.t&&x.t.dh), got=TL.filter(a=>x.t&&x.t[a[0]]), n=Object.keys(x.o).length, nx=oshiNext(x); el.hidden=false;
   el.innerHTML=`<div class="sechead"><h2>推し選手</h2><span>看板の記事に、戦績がたまっていく</span></div>
   ${x.nn?`<div class="oshi-nn">「${esc(x.nn)}」</div>`:''}<div class="oshi-nm">${esc(x.d)}</div>
   <div class="oshi-rec"><b>${x.w}</b>勝<b>${x.l}</b>敗${x.dr?`<b>${x.dr}</b>分`:''}<small>${n}記事と対戦・${esc(mdS(x.since))}から推し</small></div>${oshiBig(x)?`<div class="fsub">年間${jn(x.pv)}回読まれる人気記事。閲覧数が10分の1以下の記事を挑戦者として迎え、受けて立つ側</div>`:''}
@@ -2045,7 +2058,7 @@ async function oshiGo(pick){ const o=oshiGet(), x=o.R[o.cur], note=$('#oshi .osh
 // 試合が終わったとき：大物食いならダークホースに送り、推しが出ていれば戦績に足す
 function dhOshiAfter(c,M){ const D={}; if(!c||!c.an||!c.an.r||(M&&M.replay)) return D; const w=c.an.r.w;
   if(w!==null){ const l=w===c.ai?c.bi:c.ai, g=gkOf(w,l); if(g){ D.gk=g; D.w=w; D.l=l;
-    dhSend(w,l).then(j=>{ const s=$('#dhst'); if(!s||current!==c||!j||!j.ok) return; s.innerHTML='<a href="#dh" class="dh-go">'+(j.rank?'今週のダークホース '+j.rank+'位':'今週のダークホースへ')+'</a>'; DHJ=null; }); } }
+    dhSend(w,l).then(j=>{ const s=$('#dhst'); if(!s||current!==c||!j||!j.ok||!window.HK_ORIGIN) return; s.innerHTML='<a href="#dh" class="dh-go">'+(j.rank?'今週のダークホース '+j.rank+'位':'今週のダークホースへ')+'</a>'; DHJ=null; }); } }
   try{ D.oshi=oshiNote(c,M&&M.res); }catch(_){} if(D.oshi) setTimeout(oshiDraw,0); return D; }
 function dhLines(D){ let h=''; if(!D) return h;
   if(D.gk) h+=`<div class="sub dh-hit">🐎 大物食い！ 年間${jn(pvOf(D.w))}回読まれる${esc(F[D.w][0])}が、${jn(pvOf(D.l))}回の${esc(F[D.l][0])}を倒した <span id="dhst"></span></div>`;
@@ -2202,7 +2215,8 @@ const sgDay=()=>{ const d=jstDay(); return [...SG_L].sort((a,b)=>hash('sg/'+d+'/
 const sgHtml=()=>{ const g=sgGot(), L=sgDay(), all=L.every(t=>g.includes(t)); return `<span class="sc-sg"><small>${all?'きょうのさがしもの、3つとも発見！':'きょうのさがしもの　撮ると追い打ち'}</small>${L.map(t=>`<em${g.includes(t)?' class="on"':''}>${esc(t)}</em>`).join('')}</span>`; };
 const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){} };
 // PLiCy の版：スキャンが動かないので、記録だけを今までどおりページの下に出す
-if(window.HK_ORIGIN){ const w=$('#words'), f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
+if(LAND==='pref') $('#prefx').hidden=false;
+if(window.HK_ORIGIN){ $('#offs').before($('#recx')); $('#recb').className='card'; $('#recb').style.padding='16px'; $('#oshi').className='card'; for(const q of ['.moreh','#prefx','#dhx']) $(q).hidden=false; const w=$('#words'), f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
 let SCS=null, SCA=null, SCT=0;   // カメラの映像・音・撮影の回（閉じたら進めて、前の回を止める）
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} return o&&o.d===jstDay()&&o.b===scBoss()?o:{d:jstDay(),b:scBoss(),max:0,hp:0,used:[],best:0}; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };

@@ -757,6 +757,8 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .bw .tdvs{align-items:end}.bw .tdvs .tvx{align-self:center}.bw .tdvs b,.bw .tdbtn .btn{word-break:keep-all;overflow-wrap:anywhere}
 .btn{text-wrap:balance}#throne .msg:empty{display:none}
 @media (max-width:350px){.mn-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#recb{display:flex;flex-direction:column;gap:12px;padding:4px 0 12px}#words #recx{margin-bottom:-12px;border-bottom:0}#words #recb .mine .you{display:none}#words #oshi>.sechead{display:flex}#words #oshi{padding:16px 0;border-top:1px solid var(--line)}
+.ppk{display:flex;gap:8px}.ppk select{flex:1 1 0;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -771,7 +773,11 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   <p class="spbar" id="spbar"></p>
   <section id="scan" class="card"></section>
 
-  <section id="words" class="card"><div id="wdbox"></div></section>
+  <section id="words" class="card"><div id="wdbox"></div>
+  <details class="more" id="recx"><summary><b>あなたの記録</b><small>戦績・図鑑・称号</small></summary>
+  <div id="recb"><div class="record" id="record"></div><div id="tdrec"></div></div>
+  <section id="oshi" hidden aria-live="polite"></section>
+  </details></section>
 
   <section id="throne" class="card" hidden aria-live="polite"></section>
 
@@ -783,7 +789,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 
 
 
-  <div class="morebox"><h2 class="moreh">ほかの遊び方</h2>
+  <div class="morebox"><h2 class="moreh" hidden>ほかの遊び方</h2>
   <details class="more" id="setupx"><summary><b>自由対戦</b><small>好きな2記事を選んで戦わせる</small></summary>
   <section id="setup" class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
     <div class="sechead"><h2>自由対戦</h2><span>好きな2記事を選んで戦わせる</span></div>
@@ -799,15 +805,11 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
     </div>
   </section>
   </details>
-  <details class="more" id="prefx"><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>
+  <details class="more" id="prefx" hidden><summary><b>都道府県を応援</b><small>今日の県ダービー・ゆかりの県の記事で戦う</small></summary>
   <section id="pref" class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"></section>
   </details>
-  <details class="more" id="dhx"><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
+  <details class="more" id="dhx" hidden><summary><b>今週のダークホース</b><small>あまり読まれていない記事の大物食い</small></summary>
   <section id="dh" class="card"><div class="fsub">読み込んでいます…</div></section>
-  </details>
-  <details class="more" id="recx"><summary><b>あなたの記録</b><small>技図鑑・選手図鑑・称号</small></summary>
-  <section class="card" style="padding:16px"><div class="record" id="record"></div><div id="tdrec"></div></section>
-  <section id="oshi" class="card" hidden aria-live="polite"></section>
   </details>
   <div id="offs" hidden>
   <details class="more"><summary><b>百科ダンジョン</b><small>リンクの扉をくぐって、どこまで潜れるか</small></summary>
@@ -830,7 +832,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=4feeabff81"></script>
+<script src="game.js?v=18a43cf1e3"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

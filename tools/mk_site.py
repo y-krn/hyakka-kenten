@@ -4950,6 +4950,53 @@ rep("\n</style>\n</head>", """
 #   ・大物の予想：名前が2行でも戦闘力の高さをそろえ、「・」の後ろで折り返す
 rep("const nm=i=>esc(F[i][0]); el.innerHTML=`<div class=\"sechead\"><h2>本日の大物", "const nm=i=>esc(F[i][0]).replace(/・/g,'・<wbr>'); el.innerHTML=`<div class=\"sechead\"><h2>本日の大物")
 
+# ---- 224. トップを「スキャン → モノ図鑑 → 王座戦」に絞り、余興は自由対戦だけにする（2026-12-29。作者「スキャンが中心になった今、自由対戦以下、その他の遊びを残すかどうかを議論したい」→「進めて」）
+#   ・都道府県とダークホースは入口を隠すだけ。共有URL（?pref=）や県ダービーの試合から来た人には、その場で出す。大物食いの記録も今までどおり送る
+#   ・「あなたの記録」（と、決めている人だけの推し）は、モノ図鑑の欄に入れる
+#   ・入口のない遊びの称号・目標は、もう取った人にだけ見せる
+#   ・PLiCy 版は今までどおりの並び
+rep('<div class="morebox"><h2 class="moreh">', '<div class="morebox"><h2 class="moreh" hidden>')
+rep('<details class="more" id="prefx">', '<details class="more" id="prefx" hidden>'); rep('<details class="more" id="dhx">', '<details class="more" id="dhx" hidden>')
+cut('<details class="more" id="recx">', '<div id="offs" hidden>')
+rep('<div id="wdbox"></div></section>', """<div id="wdbox"></div>
+  <details class="more" id="recx"><summary><b>あなたの記録</b><small>戦績・図鑑・称号</small></summary>
+  <div id="recb"><div class="record" id="record"></div><div id="tdrec"></div></div>
+  <section id="oshi" hidden aria-live="polite"></section>
+  </details></section>""")
+rep("\n</style>\n</head>", """
+#recb{display:flex;flex-direction:column;gap:12px;padding:4px 0 12px}#words #recx{margin-bottom:-12px;border-bottom:0}#words #recb .mine .you{display:none}#words #oshi>.sechead{display:flex}#words #oshi{padding:16px 0;border-top:1px solid var(--line)}
+</style>
+</head>""")
+rep("const d=this.closest&&this.closest('details.more'); if(d&&!d.open) d.open=true;", "const d=this.closest&&this.closest('details.more'); if(d){ d.hidden=false; if(!d.open) d.open=true; }")
+rep("if(window.HK_ORIGIN){ const w=$('#words'), ", "if(LAND==='pref') $('#prefx').hidden=false;\nif(window.HK_ORIGIN){ $('#offs').before($('#recx')); $('#recb').className='card'; $('#recb').style.padding='16px'; $('#oshi').className='card'; for(const q of ['.moreh','#prefx','#dhx']) $(q).hidden=false; const w=$('#words'), ")
+# 入口のない遊びへの案内を外す
+rep("if(!s||current!==c||!j||!j.ok) return; s.innerHTML=", "if(!s||current!==c||!j||!j.ok||!window.HK_ORIGIN) return; s.innerHTML=")
+rep("{ if(x.t&&x.t[id]) continue; const T=", "{ if(x.t&&x.t[id]||id==='dh'&&!window.HK_ORIGIN) continue; const T=")
+rep("const TL=oshiTL(x), got=", "const TL=oshiTL(x).filter(a=>window.HK_ORIGIN||a[0]!=='dh'||x.t&&x.t.dh), got=")
+rep("function achBind(){", "const achL=a=>window.HK_ORIGIN?ACHS:ACHS.filter(x=>x[0][0]!=='p'||a.got[x[0]]);   // p：都道府県の称号\nfunction achBind(){")
+rep("Object.keys(a.got).filter(k=>ACHS.some(x=>x[0]===k)).length+'／'+ACHS.length", "achL(a).filter(x=>a.got[x[0]]).length+'／'+achL(a).length")
+cut("  const got=ACHS.filter(x=>a.got[x[0]]).length;", "\n  dl.innerHTML=`<div class=\"dexh\"><h2>称号", "  const LS=achL(a), got=LS.filter(x=>a.got[x[0]]).length;")
+rep("<b>${got}</b>／${ACHS.length}</div>", "<b>${got}</b>／${LS.length}</div>"); rep("(got/ACHS.length*100)", "(got/LS.length*100)"); rep("${ACHS.map(([id,nm,cd])", "${LS.map(([id,nm,cd])")
+
+# ---- 225. 自由対戦の選手を、都道府県からも選べるようにする（2026-12-29。作者「自由対戦で、選手を選ぶ際に都道府県から選べるようにもするのはどうだろう？」）
+#   ・県を選ぶと、その県の記事が1つ入り、となりの欄で人物・名所・自然・名物・文化から選び直せる。県を選んでいる側は、ランダム・おまかせもその県の中から選ぶ
+#   ・一覧は「都道府県を応援」と同じもの（約100KB）を、県を選んだときに初めて読む。勝敗の計算は変えない
+rep("  <div class=\"pmsg\" aria-live=\"polite\"></div>\n  ${i===null?'<div class=\"empty\">'", "  <div class=\"ppk\"><select data-pp=\"${side}\" aria-label=\"${side===0?'青コーナー':'赤コーナー'}の都道府県\"><option value=\"\">都道府県から選ぶ</option>${PREFS.map(p=>`<option${ppOf(side)===p?' selected':''}>${p}</option>`).join('')}</select>${ppOpt(side)}</div>\n  <div class=\"pmsg\" aria-live=\"polite\"></div>\n  ${i===null?'<div class=\"empty\">'")
+rep("function renderPick(side){", """const PPK=[null,null]; let PPR=null;   // 県から選んだ記事（県と記事）。ほかの方法で選び直したら、県の選択は外れる
+const ppOf=side=>{ const x=PPK[side]; return x&&x.i===sel[side]?x.p:''; };
+const ppOpt=side=>{ const p=ppOf(side), R=PPR&&PPR[p]; if(!R) return ''; const nm=t=>esc(t.replace(/ \\(.*\\)$/,'')); return `<select data-pt="${side}" aria-label="${p}の記事"><option value="">記事を選ぶ</option>${PCATS.filter(c=>(R[c]||[]).length).map(c=>`<optgroup label="${c}">${R[c].map(t=>`<option value="${esc(t)}">${nm(t)}</option>`).join('')}</optgroup>`).join('')}</select>`; };
+// 県 p の記事を1つ入れる。t がなければ、種類を等しい割合で選び、その中から選ぶ
+async function ppPut(side,p,t){ const say=x=>{ const m=(side===0?$('#pickA'):$('#pickB')).querySelector('.pmsg'); if(m) m.textContent=x; }; PPR=await prefLoad(); const R=PPR[p]; if(!R){ PPR=null; renderPick(side); say('読み込めませんでした。もう一度選んでください'); return false; }
+  const C=PCATS.filter(c=>(R[c]||[]).length); let bad=''; for(let k=0;k<(t?1:12);k++){ const L=R[C[Math.floor(Math.random()*C.length)]], x=t||L[Math.floor(Math.random()*L.length)]; let i=-1; try{ i=await loadTitle(x); }catch(_){}
+    if(i<0||BLOCK.has(i)){ bad='この記事は、いまは選べません'; continue; } if(isChamp(i)){ bad='いまの王者なので、自由対戦には出せません'; continue; } if(i===sel[1-side]){ bad='相手と同じ記事です'; continue; }
+    PPK[side]={p,t:x,i}; sel[side]=i; streak={idx:null,n:0}; renderPick(side); updateFight(); return true; }
+  renderPick(side); say(bad||'読み込めませんでした。もう一度選んでください'); return false; }
+const ppRnd=async(side,ex)=>{ const p=ppOf(side); if(p&&await ppPut(side,p)) return; sel[side]=await rnd(ex); };
+function renderPick(side){""")
+rep("  el.querySelector('[data-rnd]').onclick=async()=>{ sel[side]=await rnd([sel[1-side]]);", "  { const a=el.querySelector('[data-pp]'), b=el.querySelector('[data-pt]'); a.onchange=()=>{ if(a.value) ppPut(side,a.value); else { PPK[side]=null; renderPick(side); updateFight(); } }; if(b) b.onchange=()=>{ if(b.value) ppPut(side,ppOf(side),b.value); }; }\n  el.querySelector('[data-rnd]').onclick=async()=>{ await ppRnd(side,[sel[1-side]]);")
+rep("$('#omakase').onclick=async()=>{ sel[0]=await rnd([]); sel[1]=await rnd([sel[0]]);", "$('#omakase').onclick=async()=>{ await ppRnd(0,[]); await ppRnd(1,[sel[0]]);")
+rep("\n</style>\n</head>", "\n.ppk{display:flex;gap:8px}.ppk select{flex:1 1 0;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-overflow:ellipsis}\n</style>\n</head>")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
