@@ -4839,6 +4839,65 @@ s = s[:i] + r"""  const L=mnList(), G={}; for(const e of L) (G[mcOf(e[0],e[1])]=
 rep("  $('#wdcl').onclick=()=>{ if(!WDCLR)", "  if($('#wdcl')) $('#wdcl').onclick=()=>{ if(!WDCLR)")
 rep("let WDSEL='', WDCLR=false;", "let WDSEL='', WDCLR=false, MCSEL='';")
 
+# ---- 221. 𝕏からの入口を「本日の大物」にする（2026-12-29 試作。作者「今日の一戦を残すべきかどうか議論したい」「𝕏の入り口の感覚だね」「進めて」）
+#   ・今日の一戦はトップに出さない。共有URL（?today=1&d=日付）で来たときだけ、その日の組み合わせで開く（今までは、過去の日付でも今日の組み合わせになっていた）
+#   ・本日の大物に「まず1戦観る」：用意したモノと大物の試合を、勝敗を予想して観る。カメラを使えない人もすぐ遊べる。大物の体力やモノ図鑑は動かない
+#   ・予想の記録は hk-watch。称号・連続の日数・戦績表は、今までの今日の一戦の記録（hk_today）と合わせて続きから数える。戦績表は「あなたの記録」へ移す
+#   ・PLiCy 版はスキャンが動かないので、今までどおり今日の一戦を出す
+rep('<section id="today" class="card tdload">', '<section id="today" class="card tdload" hidden>')
+i0 = s.index('#today .tdcal summary{'); i1 = s.index('#today .belt{'); s = s[:i0] + s[i0:i1 + 12].replace('#today ', ':is(#today,#tdrec) ') + s[i1 + 12:]
+rep(":is(#today,.pdby) .mlink,#today .tdcal>summary,", ":is(#today,.pdby) .mlink,:is(#today,#tdrec) .tdcal>summary,")
+rep('<div class="record" id="record"></div></section>', '<div class="record" id="record"></div><div id="tdrec"></div></section>')
+rep("\n</style>\n</head>", "\n.bw .btn{margin:0}.bw .tdvs{margin:4px 0 12px}\n</style>\n</head>")
+# 今日の一戦：共有URLで来たときだけ
+rep("const tdLoad=()=>{ try{ return JSON.parse(localStorage.getItem(TD_K)||'{}')||{}; }catch(_){ return {}; } };", """const TDON=()=>!!window.HK_ORIGIN||LAND==='today', TDX={};   // TDX：過ぎた日の一戦を、共有URLから観たときの予想（連続の日数などには数えないので、残さない）
+const tdRaw=k=>{ try{ const o=JSON.parse(localStorage.getItem(k)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
+const tdLoad=()=>({...TDX,...tdRaw(TD_K)});
+const BW_K='hk-watch', tdAll=()=>{ const a=tdRaw(TD_K), b=tdRaw(BW_K), o={...a}; for(const d in b) if(b[d]&&b[d].done) o[d]=a[d]&&a[d].done&&(a[d].hit||!b[d].hit)?a[d]:b[d]; return o; };   // 今日の一戦と本日の大物の予想を、1日1つにまとめる""")
+rep("const tdSave=o=>{ try{ const ks", "const tdSave=(o,k=TD_K)=>{ try{ if(k===TD_K&&TD&&TD.old){ if(o[TD.day]) TDX[TD.day]=o[TD.day]; return; } const ks")
+rep("while(ks.length>60) delete o[ks.shift()]; localStorage.setItem(TD_K,", "while(ks.length>60) delete o[ks.shift()]; localStorage.setItem(k,")
+rep("async function todayInit(){ const box=$('#today'); if(!box) return; if(!POPULAR.length){ box.hidden=true; return; } const day=jstDay();", "async function todayInit(){ const box=$('#today'); if(!box||!TDON()) return; if(!POPULAR.length){ box.hidden=true; return; } box.hidden=false; const now=jstDay(), qd=LAND==='today'?TDD:'', day=/^20\\d\\d-\\d\\d-\\d\\d$/.test(qd)&&qd<now&&!isNaN(Date.parse(qd))?qd:now;")
+rep("if(!TD){ box.hidden=true; return; } box.classList.remove('tdload'); todayDraw();", "if(!TD){ box.hidden=true; return; } TD.old=day!==now&&!(tdRaw(TD_K)[day]||{}).done; box.classList.remove('tdload'); todayDraw();")
+rep("if(new URLSearchParams(location.search).has('today')) box.scroll", "if(LAND==='today') box.scroll")
+rep("const LAND=(()=>{", "const TDD=(()=>{ try{ return new URLSearchParams(location.search).get('d')||''; }catch(_){ return ''; } })();\nconst LAND=(()=>{")
+rep("const st=tdStreak(o);\n    const ttl=", "const st=TD.day===jstDay()?tdStreak(tdAll()):0;\n    const ttl=")
+rep("${tdDays(o)>1?`<div class=\"tddays\">今日の一戦、<b>${tdDays(o)}</b>日連続で観戦中</div>`:''}<div class=\"tdtmr\" id=\"tdtmr\">明日の一戦を少しだけ…</div>", "${tdDays(tdAll())>1&&TD.day===jstDay()?`<div class=\"tddays\"><b>${tdDays(tdAll())}</b>日連続で観戦中</div>`:''}${window.HK_ORIGIN?'<div class=\"tdtmr\" id=\"tdtmr\">明日の一戦を少しだけ…</div>':''}")
+rep("${act}${Object.values(o).some(x=>x&&x.done)?tdCal(o):''}`;", "${act}${window.HK_ORIGIN&&Object.values(o).some(x=>x&&x.done)?tdCal(o):''}`; tdRec();")
+rep("if(res&&me.p!==null&&me.p!==undefined){ const st=tdStreak(o);", "if(res&&me.p!==null&&me.p!==undefined){ const st=TD.old?0:tdStreak(tdAll());")
+rep("const st=tdStreak({...tdLoad(),[TD.day]:{...me,done:1,hit}});", "const st=TD.day!==jstDay()?0:tdStreak({...tdAll(),[TD.day]:{...me,done:1,hit}});")
+rep("function tdShareURL(day,a,b,me,o){ const st=tdStreak(o),", "function tdShareURL(day,a,b,me,o){ const st=day===jstDay()?tdStreak(tdAll()):0,")
+rep('id="tdback">今日の一戦の戦績表へ</button>', 'id="tdback">今日の一戦に戻る</button>')
+rep("""nb.innerHTML='<button type="button" class="btn big" id="tofree">自由対戦で遊ぶ</button><button type="button" class="btn" id="topref">県を応援する</button>';""", """nb.innerHTML=window.HK_ORIGIN?'<button type="button" class="btn big" id="tofree">自由対戦で遊ぶ</button><button type="button" class="btn" id="topref">県を応援する</button>':'<button type="button" class="btn big" id="toscan">大物に挑む</button><button type="button" class="btn" id="tofree">自由対戦で遊ぶ</button>';""")
+rep("  if($('#topref')) $('#topref').onclick=", "  if($('#toscan')) $('#toscan').onclick=()=>$('#scan').scrollIntoView({block:'start'});\n  if($('#topref')) $('#topref').onclick=")
+rep("if(typeof TD==='undefined'||!TD) return false; const me", "if(typeof TD==='undefined'||!TD||TD.day!==jstDay()) return false; const me")
+# 称号・戦績表は、2つの記録を合わせて数える
+rep("const o=JSON.parse(localStorage.getItem('hk_today')||'{}')||{}; const days=", "const o=tdAll(); const days=")
+for a, b in [('予想を1回当てた', 0), ('予想を10回当てた', 0), ('予想を3日続けて当てた', 0), ('予想を7日続けて当てた', 0)]: rep("'今日の一戦の" + a + "'", "'勝敗の" + a + "'")
+rep("let TMR=null;", "function tdRec(){ const e=$('#tdrec'); if(!e||window.HK_ORIGIN) return; const o=tdAll(), w=e.querySelector('details'), on=!!(w&&w.open); e.innerHTML=Object.values(o).some(x=>x&&x.done)?tdCal(o):''; if(on&&e.querySelector('details')) e.querySelector('details').open=true; }\nlet TMR=null;")
+rep("\nrenderRec();\n(async()=>{ try{", "\nrenderRec(); tdRec();\n(async()=>{ try{")
+# まず1戦観る
+rep("""id="scopen">${done?'もう一度挑む':'カメラを開く'}</button>`+`<div class="wd-f">""", """id="scopen">${done?'もう一度挑む':'カメラを開く'}</button><button type="button" class="btn" id="scbw">${(tdRaw(BW_K)[jstDay()]||{}).done?'もう一度観る':'まず1戦観る'}</button>`+`<div class="wd-f">""")
+rep("$('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); };", "$('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); }; $('#scbw').onclick=()=>bwOpen();")
+rep("const scAgain=()=>{", r"""/* まず1戦観る：用意したモノと本日の大物の試合を、予想してから観る。モノは日替わりで、みんな同じ。勝つ日と負ける日が半々になるように選ぶ */
+const BW_L=['ノートパソコン','自転車','自動販売機','ギター','椅子','時計','ラーメン','リモコン','スプーン','消火器','洗濯機','電子レンジ','鏡','手袋','電球','冷蔵庫','鉛筆','枕','扇風機','おにぎり','マグカップ','ぬいぐるみ'];
+let BWP=null; async function bwPair(){ const d=jstDay(); if(BWP&&BWP.d===d) return BWP; const b=await loadTitle(scBoss()); if(b<0) return null; const want=hash('bw/'+d)%2===1, sg=sgDay(); let one=null;
+  for(const t of BW_L.filter(t=>!sg.includes(t)).sort((x,y)=>hash('bw/'+d+'/'+x)-hash('bw/'+d+'/'+y)).slice(0,10)){ const i=await loadTitle(t).catch(()=>-1); if(i<0||BLOCK.has(i)||isChamp(i)) continue; const x={d,a:i,b}; one=one||x; if((analyze(i,b).r.w===i)===want){ one=x; break; } }
+  return BWP=one; }
+async function bwOpen(){ const my=++SCT, el=$('#scan'), m=el.querySelector('.sc-msg'); if(m) m.textContent='対戦を準備しています…'; $('#scbw').disabled=true; let x=null; try{ x=await bwPair(); }catch(_){} if(my!==SCT) return; if(!x) return scIdle('読み込めませんでした\n通信の状態を確かめて、もう一度試してください');
+  const me=tdRaw(BW_K)[x.d]||{}, go=p=>{ if(!me.done){ const o=tdRaw(BW_K); o[x.d]={p}; tdSave(o,BW_K); } scIdle(); MODE=null; ORIG={k:'watch',d:x.d}; startBattle([x.a,x.b]); }; if(me.done) return go(me.p);
+  const nm=i=>esc(F[i][0]); el.innerHTML=`<div class="sechead"><h2>本日の大物</h2><span>${mdJ(x.d)}の対戦</span></div><div class="pdby bw"><div class="tdvs"><div class="tA"><b>${nm(x.a)}</b>${pwTx(x.a)}</div><span class="tvx">vs</span><div class="tB"><b>${nm(x.b)}</b>${pwTx(x.b)}</div></div><div class="tdq">どっちが勝つ？</div><div class="tdbtn"><button type="button" class="btn pa" data-p="0">${nm(x.a)}</button><button type="button" class="btn pb" data-p="1">${nm(x.b)}</button></div></div><div class="wd-f"><button type="button" class="btn small" id="bwno">予想せずに観る</button><button type="button" class="btn small" id="bwx">戻る</button></div>`;
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(+b.dataset.p)); $('#bwno').onclick=()=>go(null); $('#bwx').onclick=()=>scIdle(); el.scrollIntoView({block:'nearest'}); }
+function bwDone(c){ const d=c.orig.d, o=tdRaw(BW_K), me=o[d]||{p:null}, w=c.an.r.w, wi=w===null?null:w===c.ai?0:1; if(!me.done){ o[d]={p:me.p,w:wi,done:1,hit:me.p!==null&&me.p!==undefined&&me.p===wi}; tdSave(o,BW_K); achCheck(true); tdRec(); const b=$('#scbw'); if(b) b.textContent='もう一度観る'; }
+  const y=o[d], st=d===jstDay()?tdStreak(tdAll()):0, res=$('#res .result'); if(!res||y.p===null||y.p===undefined) return; const n=document.createElement('div'); n.className='tdnote'; n.textContent='予想は'+(y.hit?'当たり！'+(st>1?'（'+(tdTitle(st)?'称号「'+tdTitle(st)+'」・':'')+st+'日連続）':''):'外れでした'); res.prepend(n); }
+const scAgain=()=>{""")
+rep("if(current.today) setTimeout(()=>todayDone(current),0);", "if(current.today) setTimeout(()=>todayDone(current),0); if(current.orig&&current.orig.k==='watch') setTimeout(()=>bwDone(current),0);")
+rep("c&&c.orig&&c.orig.k==='scan'?'本日の大物に挑戦'", "c&&c.orig&&(c.orig.k==='scan'||c.orig.k==='watch')?'本日の大物に挑戦'")
+rep("""current.orig&&current.orig.k==='scan'?'<button type="button" class="btn" id="toorig">スキャンに戻る</button>':`""", """current.orig&&current.orig.k==='watch'?'<button type="button" class="btn big" id="bwcam">カメラを開く</button><button type="button" class="btn" id="toorig">スキャンに戻る</button>':current.orig&&current.orig.k==='scan'?'<button type="button" class="btn" id="toorig">スキャンに戻る</button>':`""")
+rep("${!TDY&&!M&&!(current.orig&&current.orig.k==='pref')?'<div class=\"reads nextops\"", "${!TDY&&!M&&!(current.orig&&(current.orig.k==='pref'||current.orig.k==='watch'))?'<div class=\"reads nextops\"")
+rep("o.k==='scan'?$('#scan').scrollIntoView", "o.k==='scan'||o.k==='watch'?$('#scan').scrollIntoView")
+rep("  if($('#todby')) $('#todby').onclick", "  if($('#bwcam')) $('#bwcam').onclick=()=>{ scAudio(); ringClose(); setTimeout(()=>{ if(scDone()) scAgain(); scSee(); },350); };\n  if($('#todby')) $('#todby').onclick")
+rep("  const PRF=current.orig&&current.orig.k==='pref'?current.orig:null;", "  if(current.orig&&current.orig.k==='watch') share=share.replace('【百科拳典】','【百科拳典 本日の大物】');\n  const PRF=current.orig&&current.orig.k==='pref'?current.orig:null;")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
