@@ -863,20 +863,20 @@ async function see(env, req, ctx) {
   const day = now().slice(0, 10), ih = 'i' + await ipHash(env, req);   // 無料枠と同じ、世界標準時の日付
   const cl = /^[a-z0-9]{16,40}$/.test(String(body.client || '')) ? 'c' + await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : null;
   const add = (who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
-  const L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
+  const T0 = Date.now(), L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
   let r; try { r = await env.DB.batch(L); } catch (_) { await seeTable(env); r = await env.DB.batch(L); }
   if (r[0].results[0].n === SEE_RES) await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(day).run();   // その日の1回目：前の日の回数を消す
-  const got = r.map(x => x.results[0].n), back = n => add('all', n).run().catch(() => {});
+  const got = r.map(x => x.results[0].n), back = n => { const p = add('all', n).run().catch(() => {}); ctx.waitUntil(p); return p; };   // 数え直しは、答えを待たせずに裏で
   if (got[0] >= SEE_WARN) ctx.waitUntil(seeWarn(env, req, day, got[0]).catch(() => {}));
   if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }
   // まず軽い目で見る。自信がなければ（文字が写っているときも）Gemma に聞く。軽い目が使えなくても遊べる
-  let e = null; try { e = await eye(env, ctx, img, back); } catch (_) {}
-  if (e && e.sure) { await back(-SEE_RES); const hits = await Promise.all(e.titles.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) }))); return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: e.shelf, hits }); }
+  const T1 = Date.now(); let e = null; try { e = await eye(env, ctx, img, back); } catch (_) {}
+  if (e && e.sure) { back(-SEE_RES); const hits = await Promise.all(e.titles.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) }))); return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: e.shelf, hits, t: [T1 - T0, ...e.t] }); }
   let a; try {
     a = await env.AI.run(SEE_MODEL, { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }, { type: 'text', text: SEE_ASK }] }], max_completion_tokens: 200, temperature: 0, chat_template_kwargs: { enable_thinking: false } });
   } catch (_) { return json(env, req, { error: 'ai' }, 503); }   // 仮押さえは戻さない（実際に使ったかどうかがわからないため）
-  const nu = Number(a && a.usage && a.usage.neurons); if (nu > 0) await back(nu - SEE_RES);
+  const nu = Number(a && a.usage && a.usage.neurons); if (nu > 0) back(nu - SEE_RES);
   const o = seeParse(a && a.choices && a.choices[0] && a.choices[0].message && a.choices[0].message.content);
   if (!o) return json(env, req, { error: 'ai' }, 502);
   try { return json(env, req, { kind: o.kind, names: o.names, shelf: o.kind === 'thing' && e ? e.shelf : '', hits: await seeHits(env, o.names, body.client) }); } catch (_) { return json(env, req, { error: 'dic' }, 502); }
