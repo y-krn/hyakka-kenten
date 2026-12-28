@@ -1,12 +1,12 @@
-# 「スキャン」の辞書を作る：物に書いてある言葉 → 記事（data/sn/）
+# 「スキャン」の辞書を作る：画像AIが答えたモノの名前 → 記事（data/sn/。日本語版Wikipediaの記事名と転送ページの名前から。CC BY-SA 4.0）
 #   使い方: zstd -dc red-*.tsv.zst | python3 tools/scan_names.py <配布データの置き場所>
 #     標準入力：転送ページの一覧（正本 Releases の red-*.tsv.zst。「別名\t記事名」）。「しょうゆ」「箱ティッシュ」のような別名から記事を引くため
 #   出すもの
-#     data/sn/f.bin        言葉が辞書にあるか（と、よく読まれている度合い）だけを端末の中で調べる表（XORフィルタ。まちがえるのは約8千回に1回）
-#     data/sn/<0〜1023>.json.gz  言葉 → 記事名（記事名と同じときは 0）。読み取った言葉を確かめるときに1つだけ読む
+#     data/sn/m.json       小箱の番号を決める種
+#     data/sn/<0〜1023>.json.gz  言葉 → 記事名（記事名と同じときは 0）。名前を引くときに、当たる小箱を1つだけ読む
 #   入れるもの：年間1,000回以上読まれている記事の名前と別名。人物・保留・対戦から外した記事・ランダムに出さない記事は入れない
-#   言葉のそろえ方（fold）は lib/ocr/worker.mjs と同じにする。片方を直したら、もう片方も直す
-import sys, os, re, json, gzip, math, struct, unicodedata
+#   言葉のそろえ方（fold）は lib/ocr/names.mjs と同じにする。片方を直したら、もう片方も直す
+import sys, os, re, json, gzip, unicodedata
 D = sys.argv[1]; OUT = os.path.join(D, 'sn'); os.makedirs(OUT, exist_ok=True)
 MINPV, NS = 1000, 1024
 # 見た目がそっくりな文字・小さい「ゃゅょっ」・旧字体をそろえる（カメラで読むと入れ替わりやすい）
@@ -14,17 +14,10 @@ SM = str.maketrans('ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ
                    'あいうえおつやゆよわアイウエオツヤユヨワカケロニカタトハエミヘベペリーーーーーーーーー' + '歩値内戸黄緑産強真曽呉毎説研徳青清教変単発気処国学会来万円宝竜高崎浜辺辺沢桜斎斉島蔵富恵栄広鉄駅県区図読売医薬体声豊寿麦麺塩醤焼鶏鶏黒点検険顕応庁関観歓権歯号歳当党伝転団弾戦獣禅稲穂穏隠遥揺謡禄録縁歴暦増属触独湿済剤齢旧壊懐絵拡殻覚楽寛巻圏偽戯拠挙虚峡狭暁薫径茎渓経継軽欠倹剣献効恒鉱砕雑惨糸実写釈収従渋縦粛叙奨将称証乗剰畳浄譲醸嘱寝慎尽粋酔随髄数静摂専浅潜繊践銭捜挿争荘装騒臓堕対帯滞択担胆痴昼虫鋳聴逓灯盗届弐悩脳覇廃拝払仏並餅宝弥黙訳与予余様頼乱覧両猟塁励礼霊炉労湾')
 PUN = re.compile(r"[\s・･=!?'’‘\"“”.,、。☆★♪♡♥*:;/|_()\[\]「」『』【】〈〉《》<>…‥]+")
 def fold(t): return PUN.sub('', unicodedata.normalize('NFKC', t).lower()).translate(SM)
-def h12(k, seed):
-    a, b = (0x811c9dc5 ^ seed) & 0xffffffff, (0x9747b28c ^ seed) & 0xffffffff
-    u = k.encode('utf-16-le')
-    for i in range(0, len(u), 2):
-        c = u[i] | u[i + 1] << 8
-        a = (a ^ c) * 0x01000193 & 0xffffffff
-        b = (b + c) * 0x5bd1e995 & 0xffffffff; b ^= b >> 15
-    return a, b
-def slots(a, b, S):
-    x = (b ^ a >> 9) * 0x85ebca6b & 0xffffffff; m = ((a ^ b >> 7) * 0x9e3779b1 & 0xffffffff) ^ b
-    return a % S, S + b % S, 2 * S + x % S, m >> 11 & 0x1fff
+def box(k, seed):   # names.mjs の boxNo と同じ計算
+    a, u = (0x811c9dc5 ^ seed) & 0xffffffff, k.encode('utf-16-le')
+    for i in range(0, len(u), 2): a = (a ^ (u[i] | u[i + 1] << 8)) * 0x01000193 & 0xffffffff
+    return a
 J = lambda f: json.load(open(os.path.join(D, f), encoding='utf-8'))
 nor, ex = set(J('norand.json')), set(J('exclude.json')); nb = J('meta.json')['nb']
 pv = {}
@@ -52,31 +45,11 @@ for name, t in [(t, t) for t in pv] + red:
         k = fold(m[1])
         if k and k not in K and (k not in par or pv[t] > pv[par[k]]): par[k] = t
 for k, t in par.items(): K[k] = (t, 2)
-# XORフィルタ：3つの場所の値を掛け合わせると（XOR）、下13ビットが言葉の印、上3ビットがよく読まれている度合い（0〜7）になる
-keys = list(K); n = len(keys); S = int(n * 1.23 / 3) + 32
-for seed in range(1, 50):
-    H = [slots(*h12(k, seed), S) for k in keys]; cnt = [0] * (3 * S); xr = [0] * (3 * S)
-    for i, (a, b, c, _) in enumerate(H):
-        for s in (a, b, c): cnt[s] += 1; xr[s] ^= i
-    st = [s for s in range(3 * S) if cnt[s] == 1]; order = []
-    while st:
-        s = st.pop()
-        if cnt[s] != 1: continue
-        i = xr[s]; order.append((i, s))
-        for q in H[i][:3]:
-            cnt[q] -= 1; xr[q] ^= i
-            if cnt[q] == 1: st.append(q)
-    if len(order) == n: break
-else: raise SystemExit('フィルタを作れませんでした')
-A = [0] * (3 * S)
-for i, s in reversed(order):
-    a, b, c, fp = H[i]; tier = max(0, min(7, int((math.log10(pv[K[keys[i]][0]]) - 3) * 3)))
-    A[s] = 0; A[s] = (tier << 13 | fp) ^ A[a] ^ A[b] ^ A[c]
-open(os.path.join(OUT, 'f.bin'), 'wb').write(struct.pack('<4I', 0x314b4853, n, S, seed) + struct.pack(f'<{3 * S}H', *A))
-json.dump({'seed': seed}, open(os.path.join(OUT, 'm.json'), 'w'))   # モノを見分けるスキャンは、文字の読み取りの部品なしで辞書だけを引く
+seed, n = 1, len(K)
+json.dump({'seed': seed}, open(os.path.join(OUT, 'm.json'), 'w'))
 sh = [{} for _ in range(NS)]
-for k in keys: t = K[k][0]; sh[h12(k, seed)[0] % NS][k] = 0 if t == k else t
+for k in K: t = K[k][0]; sh[box(k, seed) % NS][k] = 0 if t == k else t
 tot = 0
 for i, o in enumerate(sh):
     b = gzip.compress(json.dumps(o, ensure_ascii=False, separators=(',', ':')).encode(), 9, mtime=0); tot += len(b); open(os.path.join(OUT, f'{i}.json.gz'), 'wb').write(b)
-print(f'スキャンの辞書：{n}語（種 {seed}）、表 {os.path.getsize(os.path.join(OUT, "f.bin")) // 1024}KB、言葉→記事 {tot // 1048576}MB・1つ平均 {tot // NS // 1024}KB')
+print(f'スキャンの辞書：{n}語、言葉→記事 {tot // 1048576}MB・1つ平均 {tot // NS // 1024}KB')

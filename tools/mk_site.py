@@ -4898,6 +4898,58 @@ rep("o.k==='scan'?$('#scan').scrollIntoView", "o.k==='scan'||o.k==='watch'?$('#s
 rep("  if($('#todby')) $('#todby').onclick", "  if($('#bwcam')) $('#bwcam').onclick=()=>{ scAudio(); ringClose(); setTimeout(()=>{ if(scDone()) scAgain(); scSee(); },350); };\n  if($('#todby')) $('#todby').onclick")
 rep("  const PRF=current.orig&&current.orig.k==='pref'?current.orig:null;", "  if(current.orig&&current.orig.k==='watch') share=share.replace('【百科拳典】','【百科拳典 本日の大物】');\n  const PRF=current.orig&&current.orig.k==='pref'?current.orig:null;")
 
+# ---- 222. スキャンの「文字を読む」をやめる（2026-12-29。作者「プレビューの文字を読むはもう不要なので削除しよう、」）
+#   ・スキャンはモノを撮る（写真を選ぶ）形だけ。文字の読み取りの部品（約10MB）・カメラの帯・写真の言葉選びを外す
+#   ・画像AIの1日の上限に来たときの案内は「まず1戦観る」にする
+def cut(a, b, new=''):   # a から b の手前までを new に置き換える
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:60]); i = s.index(a); j = s.index(b, i); s = s[:i] + new + s[j:]
+cut("let SCM='ob', SCS=null,", "\nconst scGet=", "let SCS=null, SCA=null, SCT=0;   // カメラの映像・音・撮影の回（閉じたら進めて、前の回を止める）")
+cut("function scAsk(m,tr){", "// 読み取りの「ピッ」")
+cut("/* カメラ：まん中の帯", "/* モノを見分ける：")
+cut("/* 写真から読む（カメラが使えないとき）", "document.addEventListener('visibilitychange',()=>{ if(document.hidden&&SCS)")
+rep("function scIdle(msg,photo,pic){ photo=photo&&SCM==='tx'; ", "const bwLb=()=>(tdRaw(BW_K)[jstDay()]||{}).done?'もう一度観る':'まず1戦観る';\nfunction scIdle(msg,pic){ ")
+rep("${(tdRaw(BW_K)[jstDay()]||{}).done?'もう一度観る':'まず1戦観る'}</button>`+`<div", "${bwLb()}</button><div")
+cut('<button type="button" class="btn small" id="sctm">', '</div><div class="sc-msg">写真は画像AI')
+rep("$('#sctm').onclick=()=>{ if(scDone()) scAgain(); SCM='tx'; scCam(); }; ", "")
+cut(" if(photo){ $('#scph').onclick", " }\n/* まず1戦観る：")
+s = s.replace(',false,c);', ',c);').replace("async function scSee(){ scAudio(); SCM='ob';", "async function scSee(){ scAudio();").replace("async function scObFile(f){ SCM='ob';", "async function scObFile(f){")
+rep("scIdle(x,false,w.pic)", "scIdle(x,w.pic)")
+rep("say:'今日はもう、モノを見分けられません\\n「文字を読む」なら続けられます'", "say:`今日はもう、モノを見分けられません\\n「${bwLb()}」で対戦を楽しめます`")
+rep("ob=!!w.pic, say=async x=>{ if(F._ph&&ob){", "say=x=>{ if(F._ph){")
+rep(" scBuzz(); if(!ob) await scWait(1600); return false; }; SCL={k:w.k,t:performance.now()};", " scBuzz(); return false; };")
+rep("const nx=ob?'ほかのモノを写してください':'ほかの言葉をかざしてください';", "const nx='ほかのモノを写してください';")
+rep("  const cam=$('#scan .sc-cam'); scBeep();", "  scBeep();")
+rep("SCL.t=performance.now(); if(dead||my!==SCT) return true; scHeadUp(); if(tx) tx.textContent=ob?'次のモノを写してください':cam?'次をかざしてください':'次の言葉を選んでください'; return !cam?false:(await scWait(500),false); }", "if(dead||my!==SCT) return true; scHeadUp(); if(tx) tx.textContent='次のモノを写してください'; return false; }")
+rep("nx:!cam?'スキャンに戻る':w.pic?'次を撮る':'次を読む'", "nx:cam?'次を撮る':'スキャンに戻る'")
+rep("scIdle('',ph);", "scIdle();")
+rep("if(ph||!cam){ scIdle('',true); $('#scan').scrollIntoView({block:'start'}); } else if(SCM==='ob') scSee(); else scCam(); }", "if(cam) scSee(); else $('#scan').scrollIntoView({block:'start'}); }")
+rep("const dead=await scFight(t,i,b,!!F._ph,my,w);", "const dead=await scFight(t,i,b,my,w);"); rep("async function scFight(t,i,b,ph,my,w){", "async function scFight(t,i,b,my,w){")
+rep(".sc-cam{position:relative;overflow:hidden;border-radius:8px;background:#000;aspect-ratio:4/3}", ".sc-cam{position:relative;overflow:hidden;border-radius:8px;background:#000;aspect-ratio:1}")
+cut(".sc-cam video{", ".sc-txt{"); cut(".sc-txt i{", ".sc-ls{", "\n"); cut(".sc-ws{", "#words{padding")
+rep(".sc-cam.ob{aspect-ratio:1}.sc-cam.ob::before,.sc-cam.ob::after{display:none}", "")
+rep(".sc-cam.ob video{width:100%;", ".sc-cam.ob video{position:absolute;inset:0;width:100%;"); rep(".sc-cam.ob.on::before{display:block;top:0;", ".sc-cam.ob.on::before{content:'';position:absolute;left:0;right:0;z-index:1;top:0;")
+rep("物に書いてある言葉をかざして、本日の大物を倒す", "モノを撮って、本日の大物を倒す"); rep("// 読み取りの「ピッ」。", "// 見分けたときの「ピッ」。")
+s = s.replace('.sc-cam.ob', '.sc-cam').replace('class="sc-cam ob"', 'class="sc-cam"')
+
+# ---- 223. 枠のはみ出しとずれを直す（2026-12-29。作者「枠がはみ出ているので全体的にレイアウトがおかしくないか見直して」）
+#   ・hidden を付けた欄は、どの画面でも必ず隠す（#today などの display の指定が勝って、外したはずの「今日の一戦」が出ていた）
+#   ・ボタンと入力欄は、枠と余白を含めて幅を数え、入れ物より広げない。王座戦の欄は折り返す並べ方が残っていて、iPhone の入力欄の幅に全体が引っぱられていた
+#   ・図鑑と王座戦のモノは、名前が2行でも戦闘力の高さをそろえる
+rep("\n</style>\n</head>", """
+[hidden]{display:none!important}
+.btn,input,select,textarea{box-sizing:border-box;max-width:100%}
+#throne #chf.mn{flex-wrap:nowrap}#throne #chf.mn>:is(#chp,input,.btn){width:100%}
+#throne .mn-g a{flex-basis:86px}
+.mn-g a{display:flex;flex-direction:column}.mn-g .pwt{margin-top:auto}.mn-g .t{text-wrap:balance}.pwt b{white-space:nowrap}
+.bw .tdvs{align-items:end}.bw .tdvs .tvx{align-self:center}.bw .tdvs b,.bw .tdbtn .btn{word-break:keep-all;overflow-wrap:anywhere}
+.btn{text-wrap:balance}#throne .msg:empty{display:none}
+@media (max-width:350px){.mn-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+</head>""")
+#   ・大物の予想：名前が2行でも戦闘力の高さをそろえ、「・」の後ろで折り返す
+rep("const nm=i=>esc(F[i][0]); el.innerHTML=`<div class=\"sechead\"><h2>本日の大物", "const nm=i=>esc(F[i][0]).replace(/・/g,'・<wbr>'); el.innerHTML=`<div class=\"sechead\"><h2>本日の大物")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
