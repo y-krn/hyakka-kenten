@@ -2213,7 +2213,7 @@ async function scCam(){ scAudio(); const el=$('#scan'), my=++SCT;
     if(k&&k===SCL.k&&k===last) SCL.t=performance.now(); await scWait(idle>10?150:20); } }
 const scMark=(r,w)=>{ let h='', p=0; const L=[...r.text]; for(const o of r.words){ h+=esc(L.slice(p,o.i).join(''))+`<i${o===w?' class="on"':''}>${esc(L.slice(o.i,o.j).join(''))}</i>`; p=o.j; } return h+esc(L.slice(p).join('')); };
 /* モノを見分ける：まん中の正方形を1枚撮って画像AIに送り、返ってきた名前の記事で1戦する。写真はどこにも残さない */
-const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙に書いたものは呼び出せません\nモノを写してください',screen:'画面に映ったものは呼び出せません\n実物を写してください',person:'人は呼び出せません\nモノを写してください',none:'何が写っているか分かりません\n明るい所で、モノを大きく写してください'};
+const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙に書いたものは呼び出せません\nモノを写してください',person:'人は呼び出せません\nモノを写してください',none:'何が写っているか分かりません\n明るい所で、モノを大きく写してください'};
 const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
 // 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
 async function scName(c,n){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),n?14000:7000);   // たまに返事が止まる（約100回に2回）ので、7秒で一度だけ頼み直す
