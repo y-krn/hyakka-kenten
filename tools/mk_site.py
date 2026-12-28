@@ -4684,6 +4684,20 @@ rep("if(live){ s.className='kostamp'+(live.dead?' up':'');", "if(live){ if(live.
 rep("s.textContent=live.dead?'討伐！':live.win?'会心！'", "s.textContent=live.win?'会心！'")
 rep("try{ introGone(); }catch(_){} r.hidden=true;", "try{ introGone(); fellGone(); }catch(_){} r.hidden=true;")
 
+# ---- 218. 選んだ写真は、カメラで撮った記録（Exif）があるものだけ受け付ける（2026-12-28 作者「ダウンロードした富士山の写真で呼び出せるのを回避したい」「旅行先で撮影した写真を載せたい時もあるよね」）
+#   機種・撮影日時・露出時間の3つがそろえば、撮った写真とみなす。ネットの画像やスクリーンショットには、たいてい入っていない。記録は端末の中で見るだけで、送らない
+rep("async function scObFile(f){", r"""async function scShot(f){ const b=new Uint8Array(await f.arrayBuffer()), v=new DataView(b.buffer), n=b.length;
+  const read=o=>{ try{ const le=b[o]===0x49, u2=p=>v.getUint16(p,le), u4=p=>v.getUint32(p,le); if(!(le&&b[o+1]===0x49||b[o]===0x4d&&b[o+1]===0x4d)||u2(o+2)!==42) return false;
+      const ifd=q=>{ const R=new Map(), c=u2(q); for(let k=0;k<c&&k<300;k++){ const e=q+2+k*12; R.set(u2(e),e); } return R; };
+      const str=e=>{ if(e===undefined||u2(e+2)!==2) return ''; const c=u4(e+4), a=c>4?o+u4(e+8):e+8; return String.fromCharCode(...b.subarray(a,a+Math.min(c,64))).replace(/\0[\s\S]*$/,'').trim(); };
+      const A=ifd(o+u4(o+4)), x=A.get(0x8769); if(x===undefined) return false; const B=ifd(o+u4(x+8)), t=B.get(0x829a); if(t===undefined) return false; const r=o+u4(t+8);
+      return !!(str(A.get(0x10f))||str(A.get(0x110)))&&/^(19|20)\d\d:\d\d:\d\d /.test(str(B.get(0x9003)))&&u4(r)>0&&u4(r+4)>0; }catch(_){ return false; } };
+  const id=(p,t)=>[...t].every((c,k)=>b[p+k]===c.charCodeAt(0));
+  if(b[0]===0xff&&b[1]===0xd8){ for(let p=2;p+4<n&&b[p]===0xff;){ const k=b[p+1]; if(k===0xda) break; const z=v.getUint16(p+2); if(k===0xe1&&id(p+4,'Exif\0\0')) return read(p+10); p+=2+z; } return false; }
+  for(let p=b.indexOf(0x45);p>=0&&p<n-14;p=b.indexOf(0x45,p+1)) if(id(p,'Exif\0\0')&&read(p+6)||id(p,'EXIF')&&(read(p+8)||id(p+8,'Exif\0\0')&&read(p+14))) return true;   // HEIC・WebP など
+  return false; }
+async function scObFile(f){ if(!await scShot(f).catch(()=>false)){ scIdle('撮影の記録がない画像です。自分で撮った写真を選んでください'); return; }""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
