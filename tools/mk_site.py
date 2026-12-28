@@ -4698,6 +4698,84 @@ rep("async function scObFile(f){", r"""async function scShot(f){ const b=new Uin
   return false; }
 async function scObFile(f){ if(!await scShot(f).catch(()=>false)){ scIdle('撮影の記録がない画像です。自分で撮った写真を選んでください'); return; }""")
 
+# ---- 219. スキャンした直後の呼び出しの演出と、エラーの見せ方（2026-12-28 作者「スキャンした後の演出が地味なのと、エラーがわかりづらい」）
+#   呼び出し：撮った写真が光の中で札になり、名前と戦闘力が出る。約2秒、押せばすぐ試合へ。色は戦闘力の大きさで3段階
+#   エラー：理由（太字）と次にすること（1行）を赤い枠で出す。文は「理由\n次にすること」の形で渡す
+rep("\n</style>\n</head>", r"""
+.sc-er{display:flex;gap:12px;align-items:center;border:2px solid var(--b);border-left-width:8px;border-radius:8px;background:var(--b-soft);color:var(--ink);padding:12px;font-size:14px;line-height:1.5;animation:shake .35s ease-out}
+.sc-er>span{min-width:0;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}.sc-er b{display:block;font-size:17px;line-height:1.4;color:var(--b)}
+.sc-er::before{content:'！';flex:none;width:34px;height:34px;border-radius:50%;background:var(--b);color:var(--bg);font-weight:900;font-size:20px;line-height:34px;text-align:center}
+.sc-er.p::before{display:none}.sc-er img{flex:none;width:72px;height:72px;object-fit:cover;border-radius:6px;filter:grayscale(.6)}
+.sc-pv{position:relative;overflow:hidden;border-radius:8px;aspect-ratio:1;background:#000}.sc-pv canvas{display:block;width:100%;height:100%}
+.sc-pv::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:#ffe14d;box-shadow:0 0 14px 4px #ffe14d;animation:scan 1.1s ease-in-out infinite alternate;z-index:1}
+.sc-cam.ob.on::after,.sc-pv::after{content:'';display:block;position:absolute;inset:7%;height:auto;z-index:1;--k:#ffe14d;background:linear-gradient(var(--k),var(--k)) 0 0/34px 5px,linear-gradient(var(--k),var(--k)) 0 0/5px 34px,linear-gradient(var(--k),var(--k)) 100% 0/34px 5px,linear-gradient(var(--k),var(--k)) 100% 0/5px 34px,linear-gradient(var(--k),var(--k)) 0 100%/34px 5px,linear-gradient(var(--k),var(--k)) 0 100%/5px 34px,linear-gradient(var(--k),var(--k)) 100% 100%/34px 5px,linear-gradient(var(--k),var(--k)) 100% 100%/5px 34px;background-repeat:no-repeat;animation:scLock .5s ease-in-out infinite alternate}
+.call{position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;color:#fff;--c1:#38b6ff;--c2:#1746d1;--c3:#0a1445;background:#05081a;animation:fellOut .25s 2.35s ease-in both}
+.call.t2{--c1:#d58bff;--c2:#7b2ff2;--c3:#2a0a5e}.call.t3{--c1:#fff0a0;--c2:#ffb300;--c3:#b34700}
+.call>div{position:absolute;inset:0}
+.call .cbg{background:radial-gradient(circle at 50% 40%,var(--c1) 0,var(--c2) 45%,var(--c3) 100%);animation:fellIn .2s .2s both}
+.call .cbg::before{content:'';position:absolute;left:50%;top:40%;width:164vmax;height:164vmax;margin:-82vmax 0 0 -82vmax;background:repeating-conic-gradient(rgba(255,255,255,.26) 0 5deg,transparent 5deg 15deg);animation:inSpin 12s linear infinite}
+.call .cbx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:0 18px;animation:inShake .35s .72s ease-out both}
+.call .cph{position:relative;width:min(56vw,34vh,260px);aspect-ratio:1;animation:callPh .5s .1s cubic-bezier(.2,1.3,.4,1) both}
+.call .cph canvas{display:block;width:100%;height:100%;box-sizing:border-box;border:6px solid #fff;border-radius:16px;box-shadow:0 0 0 4px #111,0 12px 0 4px rgba(0,0,0,.35),0 0 60px 10px rgba(255,255,255,.6)}
+.call .ctg{position:absolute;left:50%;top:-16px;white-space:nowrap;background:var(--hl);color:#111;border:3px solid #111;border-radius:6px;font-weight:900;font-size:16px;line-height:1.3;padding:3px 14px;transform:translateX(-50%) rotate(-4deg);animation:callTg .3s 1.15s cubic-bezier(.3,1.7,.5,1) both}
+.call .cbx>.ctg{position:static;transform:rotate(-4deg);animation-name:fellPop}
+.call b{display:block;font-family:var(--f-display);font-weight:400;line-height:1.12;text-align:center;white-space:nowrap;-webkit-text-stroke:10px #111;paint-order:stroke fill;text-shadow:0 7px 0 #111;animation:callNm .22s .52s cubic-bezier(.5,0,.8,.6) both}
+.call .cpw{display:flex;align-items:baseline;gap:10px;background:#111;border-radius:8px;padding:6px 18px;font-size:15px;font-weight:700;animation:fellPop .28s .8s cubic-bezier(.3,1.5,.5,1) both}.call .cpw i{font-style:normal;font-family:var(--f-display);font-size:34px;line-height:1.2;color:var(--hl);font-variant-numeric:tabular-nums}
+.call .cfl{background:#fff;opacity:0;pointer-events:none;animation:inFlash .4s .12s ease-out both,inFlash .3s .7s ease-out forwards}
+@keyframes scLock{from{transform:scale(1.04)}to{transform:scale(.94)}}
+@keyframes callPh{from{transform:scale(1.7)}45%{transform:scale(.82) rotate(-7deg)}to{transform:rotate(-3deg)}}
+@keyframes callNm{from{transform:scale(4.5) rotate(8deg);opacity:0}60%{opacity:1}to{transform:none}}
+@keyframes callTg{from{transform:translateX(-50%) scale(0)}to{transform:translateX(-50%) rotate(-4deg)}}
+@media (max-height:520px){.call .cbx{gap:8px}.call .cph{width:30vh}.call b{font-size:34px!important}}
+@media (prefers-reduced-motion:reduce){.sc-er,.sc-pv::before,.sc-pv::after,.sc-cam.ob.on::after{animation:none}.call *,.call *::before{animation:none!important}.call .cfl{display:none}}
+</style>
+</head>""")
+rep("const fellGone=()=>document.querySelectorAll('.fell')", r"""/* 音：名前が出るときの上がる3音と、エラーの低い2音。カメラを開いたときに用意した音の出口を使う */
+function scTone(L,v){ try{ const t0=SCA.currentTime; for(const [d,f,n,ty] of L){ const o=SCA.createOscillator(), g=SCA.createGain(), t=t0+d; o.type=ty||'square'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.linearRampToValueAtTime(0,t+n); o.connect(g).connect(SCA.destination); o.start(t); o.stop(t+n+.02); } }catch(_){} }
+/* モノを呼び出す演出。終わるか、押されたら次へ進む */
+function scCall(L,pic){ document.querySelectorAll('.call').forEach(e=>e.remove()); let still=false; try{ still=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
+  const N=L.name.length<9?[L.name]:fellNm(L.name), top=Math.max(...N.map(x=>x.length)), e=document.createElement('div'), tg=L.up?'さがしもの発見！':L.isNew?'はじめて！':''; e.className='call'+(L.p>=8000?' t3':L.p>=2500?' t2':''); e.setAttribute('aria-hidden','true');
+  const g=tg?`<span class="ctg">${tg}</span>`:''; e.innerHTML=`<div class="cbg"></div><div class="cbx">${pic?`<div class="cph">${g}</div>`:g}<b style="font-size:min(${Math.floor(86/top)}vw,76px)">${N.map(esc).join('<br>')}</b><div class="cpw">戦闘力 <i>${still?scNum(L.p):'0'}</i></div></div><div class="cfl"></div>`;
+  if(pic){ const c=document.createElement('canvas'); c.width=pic.width; c.height=pic.height; c.getContext('2d').drawImage(pic,0,0); e.querySelector('.cph').prepend(c); }
+  document.body.append(e); const n=e.querySelector('.cpw i'), t0=performance.now(); if(!still){ n.style.minWidth=(scNum(L.p).length*.66)+'em'; n.style.textAlign='right'; const up=()=>{ if(!e.isConnected) return; const k=Math.max(0,Math.min(1,(performance.now()-t0-850)/600)); n.textContent=scNum(Math.round(L.p*(1-(1-k)**3))); if(k<1) requestAnimationFrame(up); }; up(); }
+  scTone([[.55,523,.12],[.67,659,.12],[.79,L.p>=2500?1047:784,.3]],.07); const T=[setTimeout(()=>{ if(e.isConnected&&L.p>=8000) oshiTape(); },700)];
+  return new Promise(ok=>{ T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650)); e.onclick=()=>{ T.forEach(clearTimeout); e.remove(); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); ok(); }; }); }
+/* エラーの札。x は「理由\n次にすること」。pic があれば、どの写真のことかも出す */
+const scEr=(x,pic)=>{ const [a,b]=String(x).split('\n'); return `<div class="sc-er${pic?' p':''}" role="alert">${pic?`<img src="${pic.toDataURL('image/jpeg',.7)}" alt="">`:''}<span><b>${esc(a)}</b>${esc(b||'')}</span></div>`; };
+const scBuzz=()=>{ scTone([[0,196,.12,'sawtooth'],[.15,147,.22,'sawtooth']],.06); try{ navigator.vibrate&&navigator.vibrate([60,60,60]); }catch(_){} };
+const fellGone=()=>document.querySelectorAll('.fell')""")
+rep("function scIdle(msg,photo){ photo=photo&&SCM==='tx';", "function scIdle(msg,photo,pic){ photo=photo&&SCM==='tx'; const er=/\\n/.test(msg||'');")
+rep("scHead()+`<div class=\"sc-msg\" aria-live=\"polite\">${msg||''}</div><button type=\"button\" class=\"btn big\" id=\"scopen\">", "scHead()+`${er?scEr(msg,pic):`<div class=\"sc-msg\" aria-live=\"polite\">${esc(msg||'')}</div>`}<button type=\"button\" class=\"btn big\" id=\"scopen\">")
+rep("<div class=\"sc-msg\">写真は画像AIに送って見分けます</div>`;", "<div class=\"sc-msg\">写真は画像AIに送って見分けます</div>`; if(er){ scBuzz(); const r=el.querySelector('.sc-er').getBoundingClientRect(); if(r.top<0||r.bottom>innerHeight) el.querySelector('.sc-er').scrollIntoView({block:'center'}); }")
+for a,b in [
+ ("'カメラが使えませんでした。ブラウザの設定で許可するか、写真から読み取ってください':'このブラウザではカメラが使えません。写真から読み取るか、SafariやChromeで開いてください'","'カメラが許可されていません\\nブラウザの設定で許可するか、写真から読み取ってください':'このブラウザではカメラが使えません\\n写真から読み取るか、SafariやChromeで開いてください'"),
+ ("'カメラが使えませんでした。ブラウザの設定で許可するか、写真を選んでください':'このブラウザではカメラが使えません。写真を選ぶか、SafariやChromeで開いてください'","'カメラが許可されていません\\nブラウザの設定で許可するか、写真を選んでください':'このブラウザではカメラが使えません\\n写真を選ぶか、SafariやChromeで開いてください'"),
+ ("scIdle('読み込めませんでした。通信状態を確かめて、もう一度試してください')","scIdle('読み込めませんでした\\n通信の状態を確かめて、もう一度試してください')"),
+ ("'読み取りが止まりました。もう一度開いてください'","'読み取りが止まりました\\nもう一度開いてください'"),
+ ("'記事になる言葉が見つかりません。文字を大きく写して、もう一度試してください'","'記事になる言葉が見つかりません\\n文字を大きく写して、もう一度試してください'"),
+ ("'読み取れませんでした。もう一度試してください'","'読み取れませんでした\\nもう一度試してください'"),
+ ("{paper:'紙の文字ではなく、モノを写してください',screen:'画面ではなく、実物を写してください',person:'人は対象外です。モノを写してください',none:'見分けられませんでした。明るい所で、大きく写してください'}","{paper:'紙に書いたものは呼び出せません\\nモノを写してください',screen:'画面に映ったものは呼び出せません\\n実物を写してください',person:'人は呼び出せません\\nモノを写してください',none:'何が写っているか分かりません\\n明るい所で、モノを大きく写してください'}"),
+ ("'つながりませんでした。もう一度撮ってください'","'つながりませんでした\\n通信の状態を確かめて、もう一度試してください'"),
+ ("'今日はモノを見分けられる回数を使い切りました。「文字を読む」で続けられます'","'今日はもう、モノを見分けられません\\n「文字を読む」なら続けられます'"),
+ ("'見分けられませんでした。もう一度撮ってください'","'見分けられませんでした\\nもう一度試してください'"),
+ ("`「${d.names[0]}」の記事が見つかりません。ほかのモノを写してください`","`「${String(d.names[0]).replace(/\\s+/g,' ')}」の記事が見つかりません\\nほかのモノを写してください`"),
+ ("tx.textContent=r.say; }","tx.innerHTML=scEr(r.say); scBuzz(); }"),
+ ("say=async x=>{ if(tx) tx.textContent=x; await scWait(1100); return false; };","ob=!!w.pic, say=async x=>{ if(F._ph&&ob){ scIdle(x,false,w.pic); return true; } if(tx) tx.innerHTML=scEr(x); scBuzz(); if(!ob) await scWait(1600); return false; };"),
+ ("  const ob=!!w.pic, nx=ob?","  const nx=ob?"),
+ ("say('それは本日の相手です。'+nx)","say('それは本日の相手です\\n'+nx)"),
+ ("`「${w.w}」はもう使いました。${nx}`","`「${w.w}」はもう使いました\\n${nx}`"),
+ ("`「${w.w}」は確認中のため使えません`:ob?'読み込めませんでした。もう一度撮ってください':'読み込めませんでした。もう一度かざしてください'","`「${w.w}」は、いま使えません\\n${nx}`:'読み込めませんでした\\n通信の状態を確かめて、もう一度試してください'"),
+ ("  await new Promise(done=>{ L.done=done; MODE=null;","  await scCall(L,w.pic);\n  await new Promise(done=>{ L.done=done; MODE=null;"),
+]: rep(a,b)
+a=s.index("async function scObFile(f){"); b=s.index("// ピッ → 1戦 → カメラへ戻る。",a)
+s=s[:a]+r"""async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan'); let c=null;
+  try{ const im=await createImageBitmap(f); c=scSq(im,im.width,im.height); c._ph=true; if(my!==SCT) return; }catch(_){ if(my===SCT) scIdle('写真を開けませんでした\n別の写真を選んでください'); return; }
+  try{ if(!await scShot(f).catch(()=>false)){ if(my===SCT) scIdle('保存した画像は呼び出せません\n自分で撮った、元の写真を選んでください',false,c); return; } if(my!==SCT) return;
+    el.innerHTML=scHead()+'<div class="sc-pv"></div><div class="sc-txt" id="sctx" aria-live="polite">見分けています…</div>'; el.querySelector('.sc-pv').append(c); el.querySelector('.sc-pv').scrollIntoView({block:'center'});
+    const r=await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say,false,c); if(await scPick({...r,pic:c},r.title,c,my)) return; if(my===SCT) scIdle(); }
+  catch(_){ if(my===SCT) scIdle('見分けられませんでした\nもう一度試してください',false,c); } }
+"""+s[b:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
