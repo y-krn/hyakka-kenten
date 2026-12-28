@@ -4776,6 +4776,65 @@ s=s[:a]+r"""async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan');
   catch(_){ if(my===SCT) scIdle('見分けられませんでした\nもう一度試してください',false,c); } }
 """+s[b:]
 
+# ---- 220. モノ図鑑を棚に分ける（2026-12-28 作者「モノ図鑑、カテゴリ分けとか構造化したいね」）
+#   ・トップの新しい8枚はそのまま。「すべて見る」は棚の一覧（1つの棚に新しい4枚）にし、棚を押すとその中身を全部出す
+#   ・棚の決め方：tools/shelf.txt の表 → 撮ったときの画像AIの答え → 記事の分類（前に撮ったモノのため）。同じ記事は、表にあれば必ず同じ棚になる
+#   ・端末に残す形：hk-words の7つ目。画像AIの答えは印1文字、記事の分類から決めたものは「版の数字＋印」（決まりを直したら MC_V を増やすと決め直す）
+MC = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shelf.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
+assert len(MC) == 12 and all(len(x) == 3 for x in MC)
+mct = [t for x in MC for t in x[2].split('|')]; assert len(mct) == len(set(mct)), '同じ記事が2つの棚にある'
+rep("\n</style>\n</head>", r"""
+.mc{margin-top:18px}.mc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:inherit;text-decoration:none;border-bottom:2px solid var(--ink);padding:6px 0;margin-bottom:10px;cursor:pointer}
+.mc-h b{font-family:var(--f-display);font-weight:400;font-size:18px;line-height:1.3}.mc-h span{flex:none;font-size:13px;color:var(--muted)}
+.mc-no{margin-top:18px;font-size:14px;line-height:1.7;color:var(--muted)}.mc-no b{display:block;font-size:13px}.mc-no span{display:inline-block;margin-right:14px}
+.dexh .mc-b{display:flex;flex:none;gap:6px}
+</style>
+</head>""")
+rep("const mnGrid=(L,on)=>", "/* 図鑑の棚 */\nconst MC=" + json.dumps(MC, ensure_ascii=False, separators=(',', ':')) + r""", MC_V='1', MC_T=new Map(MC.flatMap(([k,,l])=>l.split('|').map(t=>[t,k])));
+const mcOf=(t,x)=>MC_T.get(t)||String(x&&x[6]||'').slice(-1)||'x', mcNm=k=>(MC.find(m=>m[0]===k)||[0,'そのほか'])[1], mcNeed=(t,x)=>!MC_T.has(t)&&(!x[6]||x[6].length>1&&x[6][0]!==MC_V);
+const MC_R=[
+ ['x',/漫画|アニメ|映画|ドラマ|番組|楽曲|アルバム|シングル|小説|音楽グループ|バンド$|コンビ$|登場人物|キャラクター|架空|企業|会社|政党|戦争|事件|病気|疾患|数学|哲学|宗派|言語|神話|妖怪|民族|職業|法律|学問/],
+ ['f',/食品|食材|食物|料理$|菓子|飲料$|調味料|香辛料|野菜|果物|食文化|パン$|麺|の酒|ビール|ワイン$|カクテル|乳製品|肉$|食用|漬物|穀物|豆類|きのこ|キノコ|デザート|氷菓/],
+ ['e',/家電|電気機器|電化製品|電子機器|コンピュータ|スマートフォン|携帯電話|電話機|カメラ|音響機器|映像機器|ゲーム機|電池|照明器具|半導体|電子部品|光学機器/],
+ ['v',/車両|車種|自動車$|オートバイ|二輪車|機関車|電車|航空機|飛行機|船舶|船$|艦|フェリー|ヨット|交通の種類|交通手段|乗り物|建設機械|トラクター/],
+ ['p',/楽器|玩具|おもちゃ|人形|ボードゲーム|カードゲーム|パズル|遊具|スポーツ用品|スポーツ器具|スポーツ用具|球技|絵画|彫刻|版画|美術作品|釣具|武道具|遊び|キャンプ/],
+ ['w',/アウターウェア|衣類|衣服|被服|衣料|服飾|服装|ファッション|スポーツウェア|履物|靴|帽子|鞄|かばん|装身具|和服|下着|アクセサリー|眼鏡/],
+ ['k',/調理器具|調理用器具|食器|台所|キッチン|ウェア$|酒器|茶道具|茶器|コーヒー器具|刃物|鍋/],
+ ['s',/文房具|文具|筆記|画材|ペン$|工具|裁縫道具|印刷物|出版物|書物|紙製品|貨幣|紙幣|硬貨|郵便|計測機器|農具|接着|締結|実験器具|医療機器/],
+ ['h',/家具|日用品|生活用品|衛生|化粧|清掃|洗濯|洗剤|寝具|石鹸|便所|容器|包装|住宅用品|インテリア|時計|建具|医薬品|医療|敷物|暖房|喫煙|仏具/],
+ ['b',/建築|建物|建造物|構造物|構造カテゴリ|工作物|寺院|神社|城$|教会|塔$|橋|道路|歩道|トンネル|駅$|空港|港湾|公園|庭園|施設|学校|大学|病院|博物館|美術館|水族館|動物園|スタジアム|劇場|ホテル|小売業|百貨店|ダム|灯台|遺跡|都市|市$|工場|インフラ|標識|温泉|遊園地|消防設備/],
+ ['n',/^山$|火山|山脈|川$|河川|湖|^池$|滝|^海|海岸|海峡|湾$|島$|峠|洞窟|砂漠|砂丘|地形|地理的特徴|気象|大気|天体|天文|惑星|衛星|月相|星$|岩石|鉱物|宝石|地質|現象|雲|^雪$|天気|氷|水域/],
+ ['g',/植物|花$|花に|花卉|樹|果実|園芸|つる|草$|草本|山菜|油糧|作物|桜|竹|タケ|キク|バラ|イネ|マメ|ツツジ|モクレン|シソ|ムラサキ科|ナス|アブラナ|ラン科|ユリ|サトイモ科|ヒノキ|コナラ|スギ|マツ|コケ|海藻|春の季語|庭木|木$/],
+ ['a',/動物|哺乳|鳥|魚|虫|爬虫|両生|甲殻|貝|犬|猫|家畜|家禽|タクソン|恐竜|品種|ウマ$|生物/]];
+// 記事の分類から棚を決める。人・作品・会社は「そのほか」、「ミヤマクワガタ」は「クワガタムシ」のような表の名前から、残りは分類の言葉から
+function mcRule(t,g){ g=g||{}; const m=t.match(/^(.+) \((.+)\)$/), b=m?m[1]:t, c=g.c||'', C=(g.cc||[]).filter(x=>!/^パラメータ|^参照方法$|^正確性$/.test(x)); if(MC_R[0][1].test(c)||m&&MC_R[0][1].test(m[2])) return 'x';
+  for(const x of C) if(MC_T.has(x)) return MC_T.get(x); for(let i=1;i<b.length-1;i++) if(MC_T.has(b.slice(i))) return MC_T.get(b.slice(i));
+  if(/タクソン|生物の一般名/.test(c)) return C.some(x=>MC_R[11][1].test(x))?'g':'a';
+  for(const x of [c,...C,m?m[2]:'']) if(x) for(const [k,r] of MC_R) if(k!=='x'&&r.test(x)) return k; return 'x'; }
+const mnGrid=(L,on)=>""")
+# 棚が決まっていないモノは、戦闘力の測り直しと一緒に決める
+rep("const need=L.filter(([t,x])=>!(x[4]>0&&x[5]===VER)).slice(0,60);", "const need=L.filter(([t,x])=>!(x[4]>0&&x[5]===VER)||mcNeed(t,x)).slice(0,60);")
+rep("if(i>=0) got[t]=scPw(i); }catch(_){} }", "if(i>=0) got[t]=[scPw(i),MC_V+mcRule(t,GEN[i])]; }catch(_){} }")
+rep("if(o[t]){ o[t][4]=got[t]; o[t][5]=VER; } wdPut(o); wdDraw(); }", "if(o[t]){ o[t][4]=got[t][0]; o[t][5]=VER; if(mcNeed(t,o[t])) o[t][6]=got[t][1]; } wdPut(o); const dl=$('#wddlg'); if(dl&&dl.open) wdOpen(); wdDraw(); }")
+rep("function wdAdd(t,nm,pf,pw){", "function wdAdd(t,nm,pf,pw,sh){"); rep("Date.now(),pf,pw,VER]; const ks", "Date.now(),pf,pw,VER,sh||h&&h[6]||(TIX[t]>=0?MC_V+mcRule(t,GEN[TIX[t]]):'')]; const ks")
+rep("wdAdd(t,name,w.proof,p)", "wdAdd(t,name,w.proof,p,w.shelf)")
+rep("return h?{...h,k:h.title,sg:!!sg||L.includes(h.title)}:", "return h?{...h,k:h.title,sg:!!sg||L.includes(h.title),shelf:h===H[0]&&MC.some(m=>m[0]===d.shelf)?d.shelf:''}:")
+rep("${L.isNew?'<br>モノ図鑑に追加':''}", "${L.isNew?`<br>モノ図鑑の「${mcNm(mcOf(L.t,wdGet()[L.t]))}」に追加`:''}")
+rep("<div><b>${esc(one[1][0])}</b><small>${esc(String(one[1][1])", "<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1])")
+rep("${n>top.length?'すべて見る':'整理する'}", "すべて見る"); rep("$('#wdall').onclick=wdOpen;", "$('#wdall').onclick=()=>{ MCSEL=''; wdOpen(); };")
+i = s.index("  const L=mnList(), one=L.find(e=>e[0]===WDSEL); dl.innerHTML="); j = s.index("  if($('#wd1')) $('#wd1').onclick", i)
+s = s[:i] + r"""  const L=mnList(), G={}; for(const e of L) (G[mcOf(e[0],e[1])]=G[mcOf(e[0],e[1])]||[]).push(e); if(MCSEL&&!G[MCSEL]) MCSEL='';
+  const V=MCSEL?G[MCSEL]:L, K=[...MC.map(m=>m[0]),'x'].filter(k=>G[k]), no=MC.filter(m=>!G[m[0]]), one=V.find(e=>e[0]===WDSEL), y=dl.scrollTop, x='<button type="button" class="btn small" id="wdx">閉じる</button>';
+  dl.innerHTML=(MCSEL?`<div class="dexh"><h2>${mcNm(MCSEL)}</h2><div class="mc-b"><button type="button" class="btn small" id="mcb">戻る</button>${x}</div></div><div class="dexsum" style="margin-bottom:12px"><b>${V.length}</b>種類</div>${mnGrid(V,WDSEL)}`
+    :`<div class="dexh"><h2>モノ図鑑</h2>${x}</div><div class="dexsum"><b>${L.length}</b>種類</div>${K.map(k=>`<section class="mc"><a class="mc-h" href="#words" role="button" data-mc="${k}"><b>${mcNm(k)}</b><span>${G[k].length}種類 ›</span></a>${mnGrid(G[k].slice(0,4),WDSEL)}</section>`).join('')}${no.length?`<div class="mc-no"><b>まだ空の棚</b>${no.map(m=>`<span>${m[1]}</span>`).join('')}</div>`:''}`)
+    +`<div class="wd-f" style="margin-top:20px">${one?`<button type="button" class="btn small" id="wd1">選んだモノを消す</button>`:''}${MCSEL?'':`<button type="button" class="btn small" id="wdcl">${WDCLR?'本当にすべて消す':'すべて消す'}</button>`}</div>`; dl.scrollTop=y;
+  const go=k=>{ const from=MCSEL; MCSEL=k; WDCLR=false; wdOpen(); dl.scrollTop=0; const h=k?$('#mcb'):dl.querySelector(`[data-mc="${from}"]`); if(h){ if(!k) h.scrollIntoView({block:'center'}); h.focus({preventScroll:true}); } };
+  dl.querySelectorAll('[data-mc]').forEach(a=>a.onclick=e=>{ e.preventDefault(); go(a.dataset.mc); }); if($('#mcb')) $('#mcb').onclick=()=>go(''); mnFill(MCSEL?V:L.filter(([t,x])=>mcNeed(t,x)||G[mcOf(t,x)].slice(0,4).some(e=>e[0]===t)));
+  wdBind(dl,()=>{ WDCLR=false; dl.close(); $('#words').scrollIntoView({block:'start'}); }); $('#wdx').onclick=()=>{ WDCLR=false; dl.close(); };
+""" + s[j:]
+rep("  $('#wdcl').onclick=()=>{ if(!WDCLR)", "  if($('#wdcl')) $('#wdcl').onclick=()=>{ if(!WDCLR)")
+rep("let WDSEL='', WDCLR=false;", "let WDSEL='', WDCLR=false, MCSEL='';")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
