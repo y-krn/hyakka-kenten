@@ -560,7 +560,8 @@ const REC_KEY='wb-record-v1';
 let rec={battles:0,upsets:0,best:0};
 try{ const s=JSON.parse(localStorage.getItem(REC_KEY)||'null'); if(s) rec={...rec,...s}; }catch(_){}
 const saveRec=()=>{ try{ localStorage.setItem(REC_KEY,JSON.stringify(rec)); }catch(_){} };
-function renderRec(){ const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
+function renderRec(){ if(!window.HK_ORIGIN){ $('#record').innerHTML=`<div class="mine">${[['mr1','見つけた種類'],['mr2','倒した大物'],['mr3','王座に就いた回数']].map(x=>`<span class="st"><b id="${x[0]}">0</b><small>${x[1]}</small></span>`).join('')}</div><div class="cols">${[['dexbtn','技図鑑','dexp'],['achbtn','称号','achp']].map(x=>`<button type="button" class="btn small colb" id="${x[0]}"><span>${x[1]}</span><span class="dexp" id="${x[2]}"></span></button>`).join('')}</div>`; setTimeout(mrDraw,0); dexBind(); achBind(); return; }
+  const A=(typeof ALL!=='undefined'&&ALL&&ALL.plays+ALL.throne>=10000)?`<div class="all">みんなで <b>${(ALL.plays+ALL.throne).toLocaleString()}</b>試合</div>`:'';
   $('#record').innerHTML=A+`<div class="mine"><span class="you">あなた</span><span class="st"><b>${rec.battles}</b><small>観戦した試合</small></span><span class="st"><b>${rec.upsets}</b><small>見た番狂わせ</small></span><span class="st"><b>${rec.best}</b><small>見た最長の連勝</small></span></div><div class="cols"><span class="you">コレクション</span><button type="button" class="btn small colb" id="dexbtn"><span>技図鑑</span><span class="dexp" id="dexp"></span></button><button type="button" class="btn small colb" id="plbtn"><span>選手図鑑</span><span class="dexp" id="plp"></span></button><button type="button" class="btn small colb" id="achbtn"><span>称号</span><span class="dexp" id="achp"></span></button></div>`; dexBind(); plBind(); achBind(); }
 const colP=p=>{ const m=String(p.textContent).match(/(\d+)／(\d+)/), b=p.closest('.colb'); if(m&&b) b.style.setProperty('--p',(+m[1]/Math.max(1,+m[2])*100).toFixed(1)+'%'); };
 const PL_KEY='hk-pldex';
@@ -594,7 +595,17 @@ const ACH_KEY='hk-ach';
 function achGet(){ try{ const a=JSON.parse(localStorage.getItem(ACH_KEY)||'{}'); return {got:{},fl:{},...(a&&typeof a==='object'?a:{})}; }catch(_){ return {got:{},fl:{}}; } }
 function achPut(a){ try{ localStorage.setItem(ACH_KEY,JSON.stringify(a)); }catch(_){} }
 function achFlag(k){ const a=achGet(); if(!a.fl[k]){ a.fl[k]=1; achPut(a); } }
-const ACHS=[
+const ACHS=!window.HK_ORIGIN?[
+ ['x1','はじめての1枚','モノを1つ撮った',s=>s.m>=1,'撮る'],['x10','見習い収集家','モノを10種類集めた',s=>s.m>=10],['x30','収集家','モノを30種類集めた',s=>s.m>=30],['x100','百種の主','モノを100種類集めた',s=>s.m>=100],['x300','歩く百科事典','モノを300種類集めた',s=>s.m>=300],
+ ['xs6','棚めぐり','6つの棚にモノを入れた',s=>s.sh>=6],['xs12','全館制覇','12の棚すべてにモノを入れた',s=>s.sh>=12],['xa','小さな動物園','生きものを10種類集めた',s=>s.sc.a>=10],['xf','食いしん坊','食べもの・飲みものを10種類集めた',s=>s.sc.f>=10],['xt','道具箱','文具と道具を10種類集めた',s=>s.sc.s>=10],
+ ['xp','規格外','戦闘力10,000以上のモノを撮った',s=>s.hi>=10000],['xl','能ある鷹','戦闘力500未満のモノを撮った',s=>s.lo<500],
+ ['k1','初討伐','大物を1体倒した',s=>s.k>=1,'大物'],['k10','大物ハンター','大物を10体倒した',s=>s.k>=10],['kall','大物総なめ','すべての大物を倒した',s=>s.kall],['ko','一撃必殺','1種類だけで大物を討伐した',s=>s.r.one],['kx','総力戦','10種類以上で大物を討伐した',s=>s.r.many],
+ ['kl','大金星','大物の3分の1以下の戦闘力で、会心を出した',s=>s.r.low],['kw','とどめの一刺し','戦闘力1,000未満のモノで、とどめを刺した',s=>s.r.weak],
+ ['g3','さがしもの上手','きょうのさがしものを3つとも見つけた',s=>s.r.g3,'さがしものと王座'],['th1','王座奪取','撮ったモノで王座を奪った',s=>s.r.th>=1],['th5','王座の常連','王座を5回奪った',s=>s.r.th>=5],
+ ['d10','技マニア見習い','技図鑑を10種類集めた',s=>s.dex>=10,'技'],['d50','技マニア','技図鑑を50種類集めた',s=>s.dex>=50],['d100','技博士','技図鑑を100種類集めた',s=>s.dex>=100],['d200','技の生き字引','技図鑑を200種類集めた',s=>s.dex>=200],
+ ['r1','激レアハンター','激レアの技を1つ見た',s=>s.rare>=1],['r10','激レア収集家','激レアの技を10種類見た',s=>s.rare>=10],['r30','激レア王','激レアの技を30種類見た',s=>s.rare>=30],
+ ['kd','全系統制覇','打撃・召喚・連撃・守り・回復・縛る・鈍らせる・速さの技を、それぞれ1つ以上見た',s=>s.kinds>=8],['big','ド派手好き','とどめの必殺技を見た',s=>s.fl.big],['draw','痛み分け','引き分けを見た',s=>s.fl.draw],
+ ['t1','予想屋デビュー','勝敗の予想を1回当てた',s=>s.th>=1,'予想'],['t10','予想屋','勝敗の予想を10回当てた',s=>s.th>=10],['ts3','三連単','勝敗の予想を3日続けて当てた',s=>s.ts>=3],['ts7','千里眼','勝敗の予想を7日続けて当てた',s=>s.ts>=7]]:[
  ['b1','初観戦','試合を1つ観戦した',s=>s.b>=1],['b10','常連客','試合を10観戦した',s=>s.b>=10],['b50','かぶりつき','試合を50観戦した',s=>s.b>=50],['b100','百科の虫','試合を100観戦した',s=>s.b>=100],['b500','生き字引','試合を500観戦した',s=>s.b>=500],
  ['u1','波乱の目撃者','番狂わせを1回見た',s=>s.u>=1],['u10','荒れる会場','番狂わせを10回見た',s=>s.u>=10],['u50','下馬評クラッシャー','番狂わせを50回見た',s=>s.u>=50],
  ['s5','連勝街道','5連勝を見た',s=>s.best>=5],['s10','無敵の目撃者','10連勝を見た',s=>s.best>=10],
@@ -604,21 +615,28 @@ const ACHS=[
  ['big','ド派手好き','とどめの必殺技を見た',s=>s.fl.big],['draw','痛み分け','引き分けを見た',s=>s.fl.draw],['night','深夜の観戦者','夜中の0時から4時に観戦した',s=>s.fl.night],
  ['t1','予想屋デビュー','勝敗の予想を1回当てた',s=>s.th>=1],['t10','予想屋','勝敗の予想を10回当てた',s=>s.th>=10],['ts3','三連単','勝敗の予想を3日続けて当てた',s=>s.ts>=3],['ts7','千里眼','勝敗の予想を7日続けて当てた',s=>s.ts>=7],
  ['p1','応援団入団','県の応援試合を1回した',s=>s.pt>=1],['p10','応援団長','県の応援試合を10回した',s=>s.pt>=10],['p50','名誉県民','県の応援試合を50回した',s=>s.pt>=50],['pk5','全国行脚','5つの都道府県を応援した',s=>s.pn>=5],['pk47','47都道府県制覇','47都道府県すべてを応援した',s=>s.pn>=47]];
+/* 大物・さがしもの・王座の記録（この端末だけ。hk-mrec = {b:{大物:倒した日数}, d:最後に倒した日, one・many・low・weak・g3:一度でもあれば1, th:王座を奪った回数}） */
+const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; return o; };
+const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrKill=o=>Object.values(o.b).reduce((a,n)=>a+(+n||0),0);
+function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrKill(o)); put('#mr3',+o.th||0); }
+// 今日の大物との試合を記録する（s：今日の残りの体力など。x：いまの1戦）
+function mrScan(s,x){ const o=mrGet(), dead=s.max>0&&s.hp<=0; if(dead&&o.d!==s.d){ o.d=s.d; o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&s.used.length===1) o.one=1; if(dead&&s.used.length>=10) o.many=1; if(sgDay().every(t=>Array.isArray(s.sg)&&s.sg.includes(t))) o.g3=1; if(x){ if(dead&&x.p<1000) o.weak=1; if(x.win&&x.p*3<=x.q) o.low=1; } mrPut(o); }
+const mrState=()=>{ if(window.HK_ORIGIN) return {}; const o=mrGet(), L=mnList(), sc={}, P=L.map(e=>e[1][4]).filter(n=>n>0); for(const e of L){ const k=mcOf(e[0],e[1]); sc[k]=(sc[k]||0)+1; } return {m:L.length,sc,sh:MC.filter(m=>sc[m[0]]).length,hi:Math.max(0,...P),lo:Math.min(1e9,...P),k:mrKill(o),kall:SC_BOSS.every(t=>o.b[t]>0),r:o}; };
 async function achState(){ const c=await dexCat(), d=dexGet(), a=achGet(); const seen=c.filter(x=>d[x[0]]);
   let th=0, ts=0; try{ const o=tdAll(); const days=Object.keys(o).filter(k=>o[k]&&o[k].hit).sort(); th=days.length; let run=0, prev=null; for(const k of days){ const t=Date.parse(k); run=prev!==null&&t-prev===864e5?run+1:1; prev=t; ts=Math.max(ts,run); } }catch(_){}
-  const pc=(prefGet().c)||{}; return {b:rec.battles,u:rec.upsets,best:rec.best,dex:seen.length,rare:seen.filter(x=>x[2]===2).length,kinds:new Set(seen.map(x=>x[1]).filter(k=>['STRIKE','SUMMON','MULTI','GUARD','HEAL','BIND','SLOW','HASTE'].includes(k))).size,fl:a.fl,th,ts,pt:Object.values(pc).reduce((x,y)=>x+(+y||0),0),pn:Object.keys(pc).filter(k=>pc[k]>0).length}; }
-async function achCheck(loud){ const st=await achState(), a=achGet(), now=new Date().toISOString().slice(0,10), nw=[];
+  const pc=(prefGet().c)||{}; return {...mrState(),b:rec.battles,u:rec.upsets,best:rec.best,dex:seen.length,rare:seen.filter(x=>x[2]===2).length,kinds:new Set(seen.map(x=>x[1]).filter(k=>['STRIKE','SUMMON','MULTI','GUARD','HEAL','BIND','SLOW','HASTE'].includes(k))).size,fl:a.fl,th,ts,pt:Object.values(pc).reduce((x,y)=>x+(+y||0),0),pn:Object.keys(pc).filter(k=>pc[k]>0).length}; }
+async function achCheck(loud){ const st=await achState(), a=achGet(), now=jstDay(), nw=[];
   for(const [id,nm,,t] of ACHS) if(!a.got[id]&&t(st)){ a.got[id]=now; nw.push(nm); }
   if(nw.length){ achPut(a); if(loud) achToast(nw); } achBind(); }
 function achToast(L){ const t=document.createElement('div'); t.className='achtoast'; t.innerHTML='<small>称号ゲット！</small>'+L.map(n=>'<b>「'+esc(n)+'」</b>').join(''); document.body.append(t); setTimeout(()=>t.remove(),3800); }
-const achL=a=>window.HK_ORIGIN?ACHS:ACHS.filter(x=>x[0][0]!=='p'||a.got[x[0]]);   // p：都道府県の称号
+const achL=()=>ACHS;
 function achBind(){ const b=$('#achbtn'); if(!b) return; b.onclick=achOpen; const a=achGet(), p=$('#achp'); if(p) p.textContent=achL(a).filter(x=>a.got[x[0]]).length+'／'+achL(a).length, colP(p); }
 function achOpen(){ const a=achGet(); let dl=$('#achdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='achdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','称号'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
   const LS=achL(a), got=LS.filter(x=>a.got[x[0]]).length;
   dl.innerHTML=`<div class="dexh"><h2>称号</h2><button type="button" class="btn small" id="achclose">閉じる</button></div><div class="dexsum"><b>${got}</b>／${LS.length}</div><div class="dexbar"><i style="width:${(got/LS.length*100).toFixed(1)}%"></i></div>
-    <ul class="achl">${LS.map(([id,nm,cd])=>`<li class="${a.got[id]?'got':''}"><b>${esc(nm)}</b><small>${esc(cd)}${a.got[id]?'（'+esc(a.got[id].slice(5).replace('-','/'))+'）':''}</small></li>`).join('')}</ul>`;
+    <ul class="achl">${LS.map(([id,nm,cd,,gp])=>`${gp?`<li class="ah">${gp}</li>`:''}<li class="${a.got[id]?'got':''}"><b>${esc(nm)}</b><small>${esc(cd)}${a.got[id]?'（'+esc(a.got[id].slice(5).replace('-','/'))+'）':''}</small></li>`).join('')}</ul>`;
   $('#achclose').onclick=()=>dl.close(); if(!dl.open) dl.showModal(); dl.scrollTop=0; }
-setTimeout(()=>achCheck(false),1500);
+setTimeout(()=>{ if(!window.HK_ORIGIN&&scDone()&&mrGet().d!==jstDay()) mrScan(scGet()); achCheck(false); },1500);
 const DEX_KEY='hk-mvdex';
 function dexGet(){ try{ const d=JSON.parse(localStorage.getItem(DEX_KEY)||'{}'); return d&&typeof d==='object'?d:{}; }catch(_){ return {}; } }
 function dexSee(nm){ if(!nm) return false; const d=dexGet(); const nw=!d[nm]; d[nm]=(d[nm]||0)+1; try{ localStorage.setItem(DEX_KEY,JSON.stringify(d)); }catch(_){} if(nw) setTimeout(dexBind,0); return nw; }
@@ -1038,8 +1056,8 @@ function resHold(follow){ const lv=current&&current.orig&&current.orig.live; if(
   p.innerHTML='<button type="button" class="btn big" id="resgo">結果を見る</button>'; rs.before(p);
   p.querySelector('#resgo').onclick=()=>{ p.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
   if(follow) setTimeout(()=>p.scrollIntoView({behavior:'smooth',block:'center'}),400); }
-function showResult(){ try{ if(current) plRec([current.ai,current.bi]).then(nw=>{ if(!nw.length) return; const box=$('#ring .result'); if(!box||box.querySelector('.plnew')) return;
-    box.insertAdjacentHTML('afterbegin','<div class="plnew"><i>選手図鑑に初登録</i>'+nw.map(([k,n])=>'<b>'+esc(k)+'</b><small>（'+esc(n)+'）</small>').join('')+'</div>'); }).catch(()=>{}); }catch(_){} try{ const h=new Date().getHours(); if(h<4) achFlag('night'); if(current&&current.an&&current.an.r&&current.an.r.w===null) achFlag('draw'); setTimeout(()=>achCheck(true),1800); }catch(_){}
+function showResult(){ try{ if(current&&window.HK_ORIGIN) plRec([current.ai,current.bi]).then(nw=>{ if(!nw.length) return; const box=$('#ring .result'); if(!box||box.querySelector('.plnew')) return;
+    box.insertAdjacentHTML('afterbegin','<div class="plnew"><i>選手図鑑に初登録</i>'+nw.map(([k,n])=>'<b>'+esc(k)+'</b><small>（'+esc(n)+'）</small>').join('')+'</div>'); }).catch(()=>{}); }catch(_){} try{ const h=new Date().getHours(); if(h<4) achFlag('night'); if(current&&current.an&&current.an.r&&current.an.r.w===null) achFlag('draw'); setTimeout(()=>achCheck(true),current&&current.orig&&current.orig.live&&current.orig.live.dead?4300:1800); }catch(_){}
   if(!current||current.shown) return; current.shown=true; { const fl=$('#fnl'); if(fl) fl.hidden=false; }   /* 脚注は決着のあとに出す（同じ行に続きがあるので // は使わない） */ if(current.mode&&TH_HOLD){ const h=TH_HOLD.msg; TH_HOLD=null; setTimeout(()=>loadThrone(h),0); } /* 王座戦の結果は、ここで王座の欄に出す */ if(current.today) setTimeout(()=>todayDone(current),0); if(current.orig&&current.orig.k==='watch') setTimeout(()=>bwDone(current),0);
   { const sb=$('#sb'), ww=current.an.r.w; if(sb){ sb.classList.add('done'); const tk=$('#tk'); if(tk) tk.textContent=ww===null?'引分':'決着';
       const A=sb.querySelector('.sb.A'), B=sb.querySelector('.sb.B'); if(ww!==null){ (ww===current.ai?A:B).classList.add('won'); (ww===current.ai?B:A).classList.add('lost'); } } }
@@ -1747,7 +1765,7 @@ async function doChallenge(){ const t=$('#chT').value.trim(), name=$('#chN').val
   if(d.error){ m.className='msg err'; m.textContent=d.error;
     if(d.known&&d.known.id){ const a=document.createElement('a'); a.href='?c='+d.known.id; a.textContent=' その試合を見る'; a.className='rp'; a.onclick=e=>{ e.preventDefault(); replayChallenge(d.known.id); }; m.appendChild(a); }
     return; }
-  myChAdd(d);
+  myChAdd(d); if(d.result==='win'&&!window.HK_ORIGIN){ const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); }
   const msg=d.result==='win'?`<span class="msg win">${esc(d.challenger.display)}が${esc(d.champ.display)}を倒し、新王者になりました！（${esc(d.how||'')}）</span>`:
     d.result==='late'?`${esc(d.challenger.display)}は勝ちましたが、ひと足先に別の挑戦者が${esc(d.champ.display)}を倒していました。いまの王者は${esc(d.now?d.now.display:'別の記事')}です。`+reBtn(d):d.gone?`${esc(d.challenger.display)}は${esc(d.champ.display)}${d.result==='draw'?'と引き分け':'に敗れました'}。ただ、この直前に${esc(d.champ.display)}は別の挑戦者に倒されていたため、防衛には数えません。いまの王者は${esc(d.now?d.now.display:'別の記事')}です。`+reBtn(d):
     d.result==='draw'?`${esc(d.challenger.display)}は引き分け。王者${esc(d.champ.display)}の防衛です。`:`${esc(d.champ.display)}の防衛（${d.champ.defenses}回目）。${esc(d.challenger.display)}は敗れました。`;
@@ -2184,7 +2202,7 @@ function mcRule(t,g){ g=g||{}; const m=t.match(/^(.+) \((.+)\)$/), b=m?m[1]:t, c
   if(/タクソン|生物の一般名/.test(c)) return C.some(x=>MC_R[11][1].test(x))?'g':'a';
   for(const x of [c,...C,m?m[2]:'']) if(x) for(const [k,r] of MC_R) if(k!=='x'&&r.test(x)) return k; return 'x'; }
 const mnGrid=(L,on)=>{ const P=mnGet(); return `<div class="mn-g">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===on}">${mnPic(P,t,x[0])}<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`).join('')}</div>`; };
-function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
+function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
   el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small>${one[1][4]>0?`<span class="pwt">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>
     <div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
     <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n?`<div><button type="button" class="btn small" id="wdall">すべて見る</button></div>`:''}`;
@@ -2296,7 +2314,7 @@ function scPw(i){ const P=(POOL[i]||[]).filter(m=>m[3]), v=P.map(m=>m[4]).sort((
 /* 1戦：実際の試合をして削る量を決め、王座戦と同じ画面で見せる。倒したら true */
 async function scFight(t,i,b,my,w){ const o=scGet(), first=!o.max, max=o.max||scHp(b), h0=o.max?o.hp:max, p=scPw(i), r=analyze(i,b).r, win=r.w===i, name=F_name(i), up=w.sg?SG_UP:0;
   const base=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))), dmg=base+up, h1=Math.max(0,h0-dmg), dead=h1<=0;
-  o.max=max; o.hp=h1; o.used.push([t,name,dmg]); if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&wdAdd(t,name,w.proof,p,w.shelf); if(isNew) o.nw=(o.nw||0)+1; if(w.proof){ mnPut(t,w.pic); wdDraw(); } if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o);
+  o.max=max; o.hp=h1; o.used.push([t,name,dmg]); if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&wdAdd(t,name,w.proof,p,w.shelf); if(isNew) o.nw=(o.nw||0)+1; if(w.proof){ mnPut(t,w.pic); wdDraw(); } if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)});
   const cam=!!$('#scan .sc-cam'), L={name,p,win,first,max,h0,h1,base,up,dmg,dead,isNew,t,o,proof:!!w.proof,nx:cam?'次を撮る':'スキャンに戻る',go:''};
   await scCall(L,w.pic);
   await new Promise(done=>{ L.done=done; MODE=null; ORIG={k:'scan',live:L}; startBattle([i,b]); if(!ringOn()) done(); });

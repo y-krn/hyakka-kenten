@@ -4997,6 +4997,47 @@ rep("  el.querySelector('[data-rnd]').onclick=async()=>{ sel[side]=await rnd([se
 rep("$('#omakase').onclick=async()=>{ sel[0]=await rnd([]); sel[1]=await rnd([sel[0]]);", "$('#omakase').onclick=async()=>{ await ppRnd(0,[]); await ppRnd(1,[sel[0]]);")
 rep("\n</style>\n</head>", "\n.ppk{display:flex;gap:8px}.ppk select{flex:1 1 0;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-overflow:ellipsis}\n</style>\n</head>")
 
+# ---- 226. 図鑑・称号・記録を、撮ることに合わせる（2026-12-29。作者「記録や称号、図鑑もスキャンの要素に合わせて見直した方がいいか？」→「進めて」「既にとった称号と記録も、もう存在しないのであれば削除してOK」）
+#   ・記録：見つけた種類・倒した大物・王座に就いた回数。図鑑はモノ図鑑と技図鑑の2つ（選手図鑑は入口を隠す。端末の記録は残す）
+#   ・称号：集めた数・棚・大物・さがしもの・王座をほめる。観戦数・番狂わせ・連勝・夜中・都道府県の称号は出さない。技と予想の称号は引き継ぐ
+#   ・難しさの目安（身近なモノ156個×大物28体）：1種類だけで討伐できるのは約4%（9個）、3分の1以下の戦闘力で会心は約7%、討伐までは中央値6種類・10種類以上は約1割
+#   ・大物の記録は hk-mrec。同じ日に倒し直しても1体と数える
+#   ・PLiCy 版はスキャンがないので、今までの記録・図鑑・称号のまま
+rep("const ACHS=[\n", """const ACHS=!window.HK_ORIGIN?[
+ ['x1','はじめての1枚','モノを1つ撮った',s=>s.m>=1,'撮る'],['x10','見習い収集家','モノを10種類集めた',s=>s.m>=10],['x30','収集家','モノを30種類集めた',s=>s.m>=30],['x100','百種の主','モノを100種類集めた',s=>s.m>=100],['x300','歩く百科事典','モノを300種類集めた',s=>s.m>=300],
+ ['xs6','棚めぐり','6つの棚にモノを入れた',s=>s.sh>=6],['xs12','全館制覇','12の棚すべてにモノを入れた',s=>s.sh>=12],['xa','小さな動物園','生きものを10種類集めた',s=>s.sc.a>=10],['xf','食いしん坊','食べもの・飲みものを10種類集めた',s=>s.sc.f>=10],['xt','道具箱','文具と道具を10種類集めた',s=>s.sc.s>=10],
+ ['xp','規格外','戦闘力10,000以上のモノを撮った',s=>s.hi>=10000],['xl','能ある鷹','戦闘力500未満のモノを撮った',s=>s.lo<500],
+ ['k1','初討伐','大物を1体倒した',s=>s.k>=1,'大物'],['k10','大物ハンター','大物を10体倒した',s=>s.k>=10],['kall','大物総なめ','すべての大物を倒した',s=>s.kall],['ko','一撃必殺','1種類だけで大物を討伐した',s=>s.r.one],['kx','総力戦','10種類以上で大物を討伐した',s=>s.r.many],
+ ['kl','大金星','大物の3分の1以下の戦闘力で、会心を出した',s=>s.r.low],['kw','とどめの一刺し','戦闘力1,000未満のモノで、とどめを刺した',s=>s.r.weak],
+ ['g3','さがしもの上手','きょうのさがしものを3つとも見つけた',s=>s.r.g3,'さがしものと王座'],['th1','王座奪取','撮ったモノで王座を奪った',s=>s.r.th>=1],['th5','王座の常連','王座を5回奪った',s=>s.r.th>=5],
+ ['d10','技マニア見習い','技図鑑を10種類集めた',s=>s.dex>=10,'技'],['d50','技マニア','技図鑑を50種類集めた',s=>s.dex>=50],['d100','技博士','技図鑑を100種類集めた',s=>s.dex>=100],['d200','技の生き字引','技図鑑を200種類集めた',s=>s.dex>=200],
+ ['r1','激レアハンター','激レアの技を1つ見た',s=>s.rare>=1],['r10','激レア収集家','激レアの技を10種類見た',s=>s.rare>=10],['r30','激レア王','激レアの技を30種類見た',s=>s.rare>=30],
+ ['kd','全系統制覇','打撃・召喚・連撃・守り・回復・縛る・鈍らせる・速さの技を、それぞれ1つ以上見た',s=>s.kinds>=8],['big','ド派手好き','とどめの必殺技を見た',s=>s.fl.big],['draw','痛み分け','引き分けを見た',s=>s.fl.draw],
+ ['t1','予想屋デビュー','勝敗の予想を1回当てた',s=>s.th>=1,'予想'],['t10','予想屋','勝敗の予想を10回当てた',s=>s.th>=10],['ts3','三連単','勝敗の予想を3日続けて当てた',s=>s.ts>=3],['ts7','千里眼','勝敗の予想を7日続けて当てた',s=>s.ts>=7]]:[
+""")
+rep("async function achState(){", """/* 大物・さがしもの・王座の記録（この端末だけ。hk-mrec = {b:{大物:倒した日数}, d:最後に倒した日, one・many・low・weak・g3:一度でもあれば1, th:王座を奪った回数}） */
+const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; return o; };
+const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrKill=o=>Object.values(o.b).reduce((a,n)=>a+(+n||0),0);
+function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrKill(o)); put('#mr3',+o.th||0); }
+// 今日の大物との試合を記録する（s：今日の残りの体力など。x：いまの1戦）
+function mrScan(s,x){ const o=mrGet(), dead=s.max>0&&s.hp<=0; if(dead&&o.d!==s.d){ o.d=s.d; o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&s.used.length===1) o.one=1; if(dead&&s.used.length>=10) o.many=1; if(sgDay().every(t=>Array.isArray(s.sg)&&s.sg.includes(t))) o.g3=1; if(x){ if(dead&&x.p<1000) o.weak=1; if(x.win&&x.p*3<=x.q) o.low=1; } mrPut(o); }
+const mrState=()=>{ if(window.HK_ORIGIN) return {}; const o=mrGet(), L=mnList(), sc={}, P=L.map(e=>e[1][4]).filter(n=>n>0); for(const e of L){ const k=mcOf(e[0],e[1]); sc[k]=(sc[k]||0)+1; } return {m:L.length,sc,sh:MC.filter(m=>sc[m[0]]).length,hi:Math.max(0,...P),lo:Math.min(1e9,...P),k:mrKill(o),kall:SC_BOSS.every(t=>o.b[t]>0),r:o}; };
+async function achState(){""")
+rep("{b:rec.battles,u:rec.upsets,best:rec.best,dex:", "{...mrState(),b:rec.battles,u:rec.upsets,best:rec.best,dex:")
+s = re.sub(r"const achL=a=>window\.HK_ORIGIN\?[^\n]*", "const achL=()=>ACHS;", s, count=1)
+rep("${LS.map(([id,nm,cd])=>`<li class=", "${LS.map(([id,nm,cd,,gp])=>`${gp?`<li class=\"ah\">${gp}</li>`:''}<li class=")
+rep("\n</style>\n</head>", "\n.achl li.ah{border:0;padding:0;margin-top:14px;opacity:1;font-family:var(--f-display);font-size:18px;grid-column:1/-1}#words #recb .you{display:none}\n</style>\n</head>")
+rep("function renderRec(){ ", """function renderRec(){ if(!window.HK_ORIGIN){ $('#record').innerHTML=`<div class="mine">${[['mr1','見つけた種類'],['mr2','倒した大物'],['mr3','王座に就いた回数']].map(x=>`<span class="st"><b id="${x[0]}">0</b><small>${x[1]}</small></span>`).join('')}</div><div class="cols">${[['dexbtn','技図鑑','dexp'],['achbtn','称号','achp']].map(x=>`<button type="button" class="btn small colb" id="${x[0]}"><span>${x[1]}</span><span class="dexp" id="${x[2]}"></span></button>`).join('')}</div>`; setTimeout(mrDraw,0); dexBind(); achBind(); return; }
+  """)
+rep("try{ if(current) plRec(", "try{ if(current&&window.HK_ORIGIN) plRec(")
+rep("setTimeout(()=>achCheck(true),1800);", "setTimeout(()=>achCheck(true),current&&current.orig&&current.orig.live&&current.orig.live.dead?4300:1800);")   # 討伐の演出が終わってから知らせる
+rep("if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o);", "if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)});")
+rep("  myChAdd(d);\n", "  myChAdd(d); if(d.result==='win'&&!window.HK_ORIGIN){ const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); }\n")
+rep("setTimeout(()=>achCheck(false),1500);", "setTimeout(()=>{ if(!window.HK_ORIGIN&&scDone()&&mrGet().d!==jstDay()) mrScan(scGet()); achCheck(false); },1500);")   # この形になる前に、今日の大物を倒していた人の分
+rep("<small>戦績・図鑑・称号</small>", "<small>戦績・技図鑑・称号</small>")
+rep("a=achGet(), now=new Date().toISOString().slice(0,10), nw=[];", "a=achGet(), now=jstDay(), nw=[];")   # 朝9時までに取った称号が、前の日の日付になっていた
+rep("if(!el||window.HK_ORIGIN) return; thPick(); const L=mnList(), n=L.length,", "if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length,")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
