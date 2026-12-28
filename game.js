@@ -1430,9 +1430,9 @@ async function todayPair(day){ const sv=await todaySaved(day); if(sv) return sv;
   let b=-1; for(let k=0;k<30&&b<0;k++){ const B=await bucket(hash('today-b/'+day+'/'+k)%NB); const ks=Object.keys(B).sort(); if(!ks.length) continue;
     const t=ks[hash('today-t/'+day+'/'+k)%ks.length]; if(nr.has(t)) continue; const i=await loadTitle(t); if(ok(i)&&i!==a&&(F[i][7]||[]).length) b=i; }
   return a>=0&&b>=0?{day,a,b}:null; }
-async function todayInit(){ const box=$('#today'); if(!box||!TDON()) return; if(!POPULAR.length){ box.hidden=true; return; } box.hidden=false; const now=jstDay(), qd=LAND==='today'?TDD:'', day=/^20\d\d-\d\d-\d\d$/.test(qd)&&qd<now&&!isNaN(Date.parse(qd))?qd:now;
+async function todayInit(){ const box=$('#today'); if(!box||!TDON()) return; if(!POPULAR.length){ box.hidden=true; return; } if(!window.HK_ORIGIN) $('#scan').before(box); box.hidden=false; const now=jstDay(), qd=LAND==='today'?TDD:'', day=/^20\d\d-\d\d-\d\d$/.test(qd)&&qd<now&&!isNaN(Date.parse(qd))?qd:now;
   try{ TD=await todayPair(day); }catch(_){ TD=null; } if(!TD){ box.hidden=true; return; } TD.old=day!==now&&!(tdRaw(TD_K)[day]||{}).done; box.classList.remove('tdload'); todayDraw();
-  if(LAND==='today') box.scrollIntoView({behavior:'smooth',block:'start'}); }
+  if(LAND==='today') box.scrollIntoView({behavior:window.HK_ORIGIN?'smooth':'auto',block:'start'}); }
 const TITLES=[[30,'生ける出典'],[14,'歩く百科事典'],[7,'百科の予言者'],[3,'目利き']];   // 連続的中の日数と称号
 const tdTitle=n=>(TITLES.find(t=>n>=t[0])||[])[1]||'';
 // 的中の記録は、ボクサーの戦績表にならう（当たり○・外れ●・予想なしの観戦は□・来なかった日は「－」）。格付けは今月の当たりの数で決まる
