@@ -4786,7 +4786,7 @@ mct = [t for x in MC for t in x[2].split('|')]; assert len(mct) == len(set(mct))
 # 撮ったモノの名前 → 記事名（サーバー用）。tools/mono_names.txt と棚の表から作る。組み立てたら worker/src/mono.mjs に写す
 MN = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mono_names.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert all(len(x) == 2 for x in MN)
-open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\n")
+open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\nexport const SHELVES = " + json.dumps([[x[0], len(x[2].split('|'))] for x in MC]) + ";   // 棚の印と、上の記事名が前から何件ずつその棚か\n")
 rep("\n</style>\n</head>", r"""
 .mc{margin-top:18px}.mc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:inherit;text-decoration:none;border-bottom:2px solid var(--ink);padding:6px 0;margin-bottom:10px;cursor:pointer}
 .mc-h b{font-family:var(--f-display);font-weight:400;font-size:18px;line-height:1.3}.mc-h span{flex:none;font-size:13px;color:var(--muted)}
