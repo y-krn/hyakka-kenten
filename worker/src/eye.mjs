@@ -44,9 +44,9 @@ async function make(env, i, used) {
 const cost = a => { const u = a && a.usage || {}; return Number(u.neurons) || (Number(u.total_tokens) || 300) * 154 / 1e6; };
 // 写真 → { sure, titles, shelf }。軽い目が使えないときは null。used(ニューロン) は使った分を数える（待たない）
 export async function eye(env, ctx, img, used) {
-  const t0 = Date.now(), B = await labels(env, ctx, used); if (!B) return null;
-  // 返事が遅いときは待たずに Gemma へ
-  const t1 = Date.now(), a = await Promise.race([env.AI.run(EYE, { messages: [[{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }]], dimensions: D }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500))]);
+  const B = await labels(env, ctx, used); if (!B) return null;
+  // ふだんは1〜2秒。遅いときは待たずに Gemma へ（画面は7秒で一度頼み直すので、それより十分短くする）
+  const a = await Promise.race([env.AI.run(EYE, { messages: [[{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }]], dimensions: D }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000))]);
   used(cost(a)); const v = a && a.data && a.data[0] && a.data[0].embedding; if (!v || v.length < D) return null;
-  const r = look(v, B); return { sure: r.gap >= GAP && r.text < TEXT, titles: [r.i, ...r.near].map(i => TITLES[i]), shelf: shelfOf(r.i), t: [t1 - t0, Date.now() - t1] };
+  const r = look(v, B); return { sure: r.gap >= GAP && r.text < TEXT, titles: [r.i, ...r.near].map(i => TITLES[i]), shelf: shelfOf(r.i) };
 }

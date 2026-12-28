@@ -802,7 +802,7 @@ async function holds(env, req, ctx) {
 const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const SEE_MAX = 9000, SEE_RES = 5;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は、軽い目で決まれば約0.04、Gemma に聞くと約4.2。使った分がわかったら直す）
 const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
-const SEE_CL = 150, SEE_IP = 400;             // ブラウザ・回線ごとの1日の回数
+const SEE_CL = 150, SEE_IP = 800;             // ブラウザ・回線ごとの1日の回数（携帯の回線は大勢で同じIPを使うので、ブラウザより多くする）
 const SEE_BYTES = 400000;                     // 写真（base64）の大きさの上限
 // 指示文は短く保つ（使う量の半分は、この文を読む分）。棚は、軽い目（eye.mjs）がいちばん近いとみた記事の棚を使う
 const SEE_ASK = `写真の主役のモノを1つ見分け、JSONだけを返す：{"kind":"thing","names":["箒","ほうき","掃除用具"]}
@@ -863,7 +863,7 @@ async function see(env, req, ctx) {
   const day = now().slice(0, 10), ih = 'i' + await ipHash(env, req);   // 無料枠と同じ、世界標準時の日付
   const cl = /^[a-z0-9]{16,40}$/.test(String(body.client || '')) ? 'c' + await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : null;
   const add = (who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
-  const T0 = Date.now(), L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
+  const L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
   let r; try { r = await env.DB.batch(L); } catch (_) { await seeTable(env); r = await env.DB.batch(L); }
   if (r[0].results[0].n === SEE_RES) await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(day).run();   // その日の1回目：前の日の回数を消す
   const got = r.map(x => x.results[0].n), back = n => { const p = add('all', n).run().catch(() => {}); ctx.waitUntil(p); return p; };   // 数え直しは、答えを待たせずに裏で
@@ -871,8 +871,8 @@ async function see(env, req, ctx) {
   if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }
   // まず軽い目で見る。自信がなければ（文字が写っているときも）Gemma に聞く。軽い目が使えなくても遊べる
-  const T1 = Date.now(); let e = null; try { e = await eye(env, ctx, img, back); } catch (_) {}
-  if (e && e.sure) { back(-SEE_RES); const hits = await Promise.all(e.titles.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) }))); return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: e.shelf, hits, t: [T1 - T0, ...e.t] }); }
+  let e = null; try { e = await eye(env, ctx, img, back); } catch (_) {}
+  if (e && e.sure) { back(-SEE_RES); const hits = await Promise.all(e.titles.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) }))); return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: e.shelf, hits }); }
   let a; try {
     a = await env.AI.run(SEE_MODEL, { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }, { type: 'text', text: SEE_ASK }] }], max_completion_tokens: 200, temperature: 0, chat_template_kwargs: { enable_thinking: false } });
   } catch (_) { return json(env, req, { error: 'ai' }, 503); }   // 仮押さえは戻さない（実際に使ったかどうかがわからないため）
