@@ -616,7 +616,7 @@ const ACHS=!window.HK_ORIGIN?[
  ['t1','予想屋デビュー','勝敗の予想を1回当てた',s=>s.th>=1],['t10','予想屋','勝敗の予想を10回当てた',s=>s.th>=10],['ts3','三連単','勝敗の予想を3日続けて当てた',s=>s.ts>=3],['ts7','千里眼','勝敗の予想を7日続けて当てた',s=>s.ts>=7],
  ['p1','応援団入団','県の応援試合を1回した',s=>s.pt>=1],['p10','応援団長','県の応援試合を10回した',s=>s.pt>=10],['p50','名誉県民','県の応援試合を50回した',s=>s.pt>=50],['pk5','全国行脚','5つの都道府県を応援した',s=>s.pn>=5],['pk47','47都道府県制覇','47都道府県すべてを応援した',s=>s.pn>=47]];
 /* 大物・さがしもの・王座の記録（この端末だけ。hk-mrec = {b:{大物:倒した日数}, d:最後に倒した日, one・many・low・weak・g3:一度でもあれば1, th:王座を奪った回数}） */
-const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; return o; };
+const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; if(o.th===undefined){ const N=new Set(mnList().map(e=>e[1][0])); o.th=(lsJ('hk-mych')||[]).filter(x=>x&&x.r==='win'&&N.has(x.t)).length; } return o; };   // th がまだないとき：この端末に残っている挑戦の記録から、撮ったモノで勝った分を数える
 const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrKill=o=>Object.values(o.b).reduce((a,n)=>a+(+n||0),0);
 function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrKill(o)); put('#mr3',+o.th||0); }
 // 今日の大物との試合を記録する（s：今日の残りの体力など。x：いまの1戦）
@@ -1765,7 +1765,7 @@ async function doChallenge(){ const t=$('#chT').value.trim(), name=$('#chN').val
   if(d.error){ m.className='msg err'; m.textContent=d.error;
     if(d.known&&d.known.id){ const a=document.createElement('a'); a.href='?c='+d.known.id; a.textContent=' その試合を見る'; a.className='rp'; a.onclick=e=>{ e.preventDefault(); replayChallenge(d.known.id); }; m.appendChild(a); }
     return; }
-  myChAdd(d); if(d.result==='win'&&!window.HK_ORIGIN){ const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); }
+  { const o=window.HK_ORIGIN?null:mrGet(); myChAdd(d); if(o&&d.result==='win'){ o.th=(+o.th||0)+1; mrPut(o); } }
   const msg=d.result==='win'?`<span class="msg win">${esc(d.challenger.display)}が${esc(d.champ.display)}を倒し、新王者になりました！（${esc(d.how||'')}）</span>`:
     d.result==='late'?`${esc(d.challenger.display)}は勝ちましたが、ひと足先に別の挑戦者が${esc(d.champ.display)}を倒していました。いまの王者は${esc(d.now?d.now.display:'別の記事')}です。`+reBtn(d):d.gone?`${esc(d.challenger.display)}は${esc(d.champ.display)}${d.result==='draw'?'と引き分け':'に敗れました'}。ただ、この直前に${esc(d.champ.display)}は別の挑戦者に倒されていたため、防衛には数えません。いまの王者は${esc(d.now?d.now.display:'別の記事')}です。`+reBtn(d):
     d.result==='draw'?`${esc(d.challenger.display)}は引き分け。王者${esc(d.champ.display)}の防衛です。`:`${esc(d.champ.display)}の防衛（${d.champ.defenses}回目）。${esc(d.challenger.display)}は敗れました。`;

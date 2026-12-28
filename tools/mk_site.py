@@ -5016,7 +5016,7 @@ rep("const ACHS=[\n", """const ACHS=!window.HK_ORIGIN?[
  ['t1','予想屋デビュー','勝敗の予想を1回当てた',s=>s.th>=1,'予想'],['t10','予想屋','勝敗の予想を10回当てた',s=>s.th>=10],['ts3','三連単','勝敗の予想を3日続けて当てた',s=>s.ts>=3],['ts7','千里眼','勝敗の予想を7日続けて当てた',s=>s.ts>=7]]:[
 """)
 rep("async function achState(){", """/* 大物・さがしもの・王座の記録（この端末だけ。hk-mrec = {b:{大物:倒した日数}, d:最後に倒した日, one・many・low・weak・g3:一度でもあれば1, th:王座を奪った回数}） */
-const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; return o; };
+const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.b||typeof o.b!=='object') o.b={}; if(o.th===undefined){ const N=new Set(mnList().map(e=>e[1][0])); o.th=(lsJ('hk-mych')||[]).filter(x=>x&&x.r==='win'&&N.has(x.t)).length; } return o; };   // th がまだないとき：この端末に残っている挑戦の記録から、撮ったモノで勝った分を数える
 const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrKill=o=>Object.values(o.b).reduce((a,n)=>a+(+n||0),0);
 function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrKill(o)); put('#mr3',+o.th||0); }
 // 今日の大物との試合を記録する（s：今日の残りの体力など。x：いまの1戦）
@@ -5026,13 +5026,13 @@ async function achState(){""")
 rep("{b:rec.battles,u:rec.upsets,best:rec.best,dex:", "{...mrState(),b:rec.battles,u:rec.upsets,best:rec.best,dex:")
 s = re.sub(r"const achL=a=>window\.HK_ORIGIN\?[^\n]*", "const achL=()=>ACHS;", s, count=1)
 rep("${LS.map(([id,nm,cd])=>`<li class=", "${LS.map(([id,nm,cd,,gp])=>`${gp?`<li class=\"ah\">${gp}</li>`:''}<li class=")
-rep("\n</style>\n</head>", "\n.achl li.ah{border:0;padding:0;margin-top:14px;opacity:1;font-family:var(--f-display);font-size:18px;grid-column:1/-1}#words #recb .you{display:none}\n</style>\n</head>")
+rep("\n</style>\n</head>", "\n.achl li.ah{border:0;padding:0;margin-top:14px;opacity:1;font-family:var(--f-display);font-size:18px;grid-column:1/-1}#words #recb .you{display:none}#wdbox:has(>.sechead:only-child)+#recx{border-top:0;margin-top:-12px}\n</style>\n</head>")
 rep("function renderRec(){ ", """function renderRec(){ if(!window.HK_ORIGIN){ $('#record').innerHTML=`<div class="mine">${[['mr1','見つけた種類'],['mr2','倒した大物'],['mr3','王座に就いた回数']].map(x=>`<span class="st"><b id="${x[0]}">0</b><small>${x[1]}</small></span>`).join('')}</div><div class="cols">${[['dexbtn','技図鑑','dexp'],['achbtn','称号','achp']].map(x=>`<button type="button" class="btn small colb" id="${x[0]}"><span>${x[1]}</span><span class="dexp" id="${x[2]}"></span></button>`).join('')}</div>`; setTimeout(mrDraw,0); dexBind(); achBind(); return; }
   """)
 rep("try{ if(current) plRec(", "try{ if(current&&window.HK_ORIGIN) plRec(")
 rep("setTimeout(()=>achCheck(true),1800);", "setTimeout(()=>achCheck(true),current&&current.orig&&current.orig.live&&current.orig.live.dead?4300:1800);")   # 討伐の演出が終わってから知らせる
 rep("if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o);", "if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)});")
-rep("  myChAdd(d);\n", "  myChAdd(d); if(d.result==='win'&&!window.HK_ORIGIN){ const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); }\n")
+rep("  myChAdd(d);\n", "  { const o=window.HK_ORIGIN?null:mrGet(); myChAdd(d); if(o&&d.result==='win'){ o.th=(+o.th||0)+1; mrPut(o); } }\n")
 rep("setTimeout(()=>achCheck(false),1500);", "setTimeout(()=>{ if(!window.HK_ORIGIN&&scDone()&&mrGet().d!==jstDay()) mrScan(scGet()); achCheck(false); },1500);")   # この形になる前に、今日の大物を倒していた人の分
 rep("<small>戦績・図鑑・称号</small>", "<small>戦績・技図鑑・称号</small>")
 rep("a=achGet(), now=new Date().toISOString().slice(0,10), nw=[];", "a=achGet(), now=jstDay(), nw=[];")   # 朝9時までに取った称号が、前の日の日付になっていた
