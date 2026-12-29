@@ -2270,7 +2270,9 @@ const bkList=()=>{ const f=new Set([...scFd(),scBoss()]); return mnList().filter
 const bkPic=t=>new Promise(ok=>{ const p=mnGet()[t]; if(!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')) return ok(null); const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0); ok(c); }; im.onerror=()=>ok(null); im.src=p; });
 /* モノ図鑑のモノで、本日の大物に挑む */
 async function bkGo(t){ const x=wdGet()[t]; if(!Array.isArray(x)||!x[3]) return; scAudio(); scStop(); if(scDone()) scAgain(); scIdle(); const my=++SCT, pic=await bkPic(t), w={w:x[0],k:t,pic,proof:x[3],shelf:'',bk:1}; if(my!==SCT||await scPick(w,t,{_ph:true},my)||my!==SCT) return;
-  scIdle(); if(w.go==='again'&&bkList().length) bkOpen(); }
+  scIdle(); if(w.go!=='again'||!bkList().length) return;
+  for(let k=0;k<40&&RINGIGN;k++) await scWait(50);   // 試合を閉じたときの「履歴を1つ戻る」が届く前に開くと、その戻るで閉じてしまう
+  await scWait(30); if(my===SCT&&!ringOn()&&!document.querySelector('dialog[open]')) bkOpen(); }
 function bkOpen(){ let dl=$('#bkdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='bkdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','図鑑から選ぶ'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
   const L=bkList(); dl.innerHTML=`<div class="dexh"><h2>図鑑から選ぶ</h2><button type="button" class="btn small" id="bkx">閉じる</button></div><div class="dexsum" style="margin-bottom:12px"><b>${L.length}</b>種類が挑める</div>${mnGrid(L)}`;
   $('#bkx').onclick=()=>dl.close(); dl.querySelectorAll('[data-wd]').forEach(a=>{ a.removeAttribute('aria-pressed'); a.onclick=e=>{ e.preventDefault(); dl.close(); bkGo(a.dataset.wd); }; }); if(!dl.open) dl.showModal(); dl.scrollTop=0; mnFill(L); }
