@@ -599,7 +599,7 @@ const ACHS=!window.HK_ORIGIN?[
  ['x1','はじめての1枚','モノを1つ撮った',s=>s.m>=1,'撮る'],['x10','見習い収集家','モノを10種類集めた',s=>s.m>=10],['x30','収集家','モノを30種類集めた',s=>s.m>=30],['x100','百種の主','モノを100種類集めた',s=>s.m>=100],['x300','歩く百科事典','モノを300種類集めた',s=>s.m>=300],
  ['xs6','棚めぐり','6つの棚にモノを入れた',s=>s.sh>=6],['xs12','全館制覇','12の棚すべてにモノを入れた',s=>s.sh>=12],['xa','小さな動物園','生きものを10種類集めた',s=>s.sc.a>=10],['xf','食いしん坊','食べもの・飲みものを10種類集めた',s=>s.sc.f>=10],['xt','道具箱','文具と道具を10種類集めた',s=>s.sc.s>=10],
  ['xp','規格外','戦闘力10,000以上のモノを撮った',s=>s.hi>=10000],['xl','能ある鷹','戦闘力500未満のモノを撮った',s=>s.lo<500],
- ['k1','初討伐','大物を1体倒した',s=>s.k>=1,'大物'],['k10','大物ハンター','大物を10体倒した',s=>s.k>=10],['kall','大物総なめ','すべての大物を倒した',s=>s.kall],['ko','一撃必殺','1種類だけで大物を討伐した',s=>s.r.one],['kx','総力戦','10種類以上で大物を討伐した',s=>s.r.many],
+ ['k1','初討伐','大物を1体倒した',s=>s.k>=1,'大物'],['k10','大物ハンター','大物を10体倒した',s=>s.k>=10],['kall','大物総なめ','すべての大物を倒した',s=>s.kall],['ko','一撃必殺','撮ったその場で、1種類だけで大物を討伐した',s=>s.r.one],['kx','総力戦','その日に撮った10種類以上で大物を討伐した',s=>s.r.many],
  ['kl','大金星','大物の3分の1以下の戦闘力で、会心を出した',s=>s.r.low],['kw','とどめの一刺し','戦闘力1,000未満のモノで、とどめを刺した',s=>s.r.weak],
  ['g3','さがしもの上手','きょうのさがしものを3つとも見つけた',s=>s.r.g3,'さがしものと王座'],['th1','王座奪取','撮ったモノで王座を奪った',s=>s.r.th>=1],['th5','王座の常連','王座を5回奪った',s=>s.r.th>=5],
  ['d10','技マニア見習い','技図鑑を10種類集めた',s=>s.dex>=10,'技'],['d50','技マニア','技図鑑を50種類集めた',s=>s.dex>=50],['d100','技博士','技図鑑を100種類集めた',s=>s.dex>=100],['d200','技の生き字引','技図鑑を200種類集めた',s=>s.dex>=200],
@@ -620,7 +620,7 @@ const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')|
 const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrKill=o=>Object.values(o.b).reduce((a,n)=>a+(+n||0),0);
 function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrKill(o)); put('#mr3',+o.th||0); }
 // 今日の大物との試合を記録する（s：今日の残りの体力など。x：いまの1戦）
-function mrScan(s,x){ const o=mrGet(), dead=s.max>0&&s.hp<=0; if(dead&&o.d!==s.d){ o.d=s.d; o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&s.used.length===1) o.one=1; if(dead&&s.used.length>=10) o.many=1; if(sgDay().every(t=>Array.isArray(s.sg)&&s.sg.includes(t))) o.g3=1; if(x){ if(dead&&x.p<1000) o.weak=1; if(x.win&&x.p*3<=x.q) o.low=1; } mrPut(o); }
+function mrScan(s,x){ const o=mrGet(), dead=s.max>0&&s.hp<=0; if(dead&&o.d!==s.d){ o.d=s.d; o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&!s.bk&&s.used.length===1) o.one=1; if(dead&&!s.bk&&s.used.length>=10) o.many=1; if(sgDay().every(t=>Array.isArray(s.sg)&&s.sg.includes(t))) o.g3=1; if(x&&!s.bk){ if(dead&&x.p<1000) o.weak=1; if(x.win&&x.p*3<=x.q) o.low=1; } mrPut(o); }
 const mrState=()=>{ if(window.HK_ORIGIN) return {}; const o=mrGet(), L=mnList(), sc={}, P=L.map(e=>e[1][4]).filter(n=>n>0); for(const e of L){ const k=mcOf(e[0],e[1]); sc[k]=(sc[k]||0)+1; } return {m:L.length,sc,sh:MC.filter(m=>sc[m[0]]).length,hi:Math.max(0,...P),lo:Math.min(1e9,...P),k:mrKill(o),kall:SC_BOSS.every(t=>o.b[t]>0),r:o}; };
 async function achState(){ const c=await dexCat(), d=dexGet(), a=achGet(); const seen=c.filter(x=>d[x[0]]);
   let th=0, ts=0; try{ const o=tdAll(); const days=Object.keys(o).filter(k=>o[k]&&o[k].hit).sort(); th=days.length; let run=0, prev=null; for(const k of days){ const t=Date.parse(k); run=prev!==null&&t-prev===864e5?run+1:1; prev=t; ts=Math.max(ts,run); } }catch(_){}
@@ -2204,11 +2204,12 @@ function mcRule(t,g){ g=g||{}; const m=t.match(/^(.+) \((.+)\)$/), b=m?m[1]:t, c
 const mnGrid=(L,on)=>{ const P=mnGet(); return `<div class="mn-g">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===on}">${mnPic(P,t,x[0])}<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`).join('')}</div>`; };
 function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
   el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small>${one[1][4]>0?`<span class="pwt">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>
-    <div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
+    ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
     <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n?`<div><button type="button" class="btn small" id="wdall">すべて見る</button></div>`:''}`;
   wdBind(el); mnFill(top); if($('#wdall')) $('#wdall').onclick=()=>{ MCSEL=''; wdOpen(); }; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
   const use=async f=>{ say('読み込んでいます…'); let i=-1; try{ i=await loadTitle(t); }catch(_){ return say('読み込めませんでした。もう一度押してください'); } if(i<0||BLOCK.has(i)) return say('この記事は、いまは出せません'); say(''); f(i); };
   $('#wdfr').onclick=()=>use(async i=>{ if(isChamp(i)) return say('いまの王者なので、自由対戦には出せません'); sel[0]=i; streak={idx:null,n:0}; if(!pickOK(1)||sel[1]===i) sel[1]=await rnd([i]); renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); });
+  if($('#wdbk')) $('#wdbk').onclick=()=>bkGo(t);
   $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込めていません。少し待ってから押してください'); if(champTitle()===t) return say('いまの王者です'); say(''); goThrone(t); }; }
 function wdBind(el,after){ el.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); WDSEL=after||WDSEL!==a.dataset.wd?a.dataset.wd:''; wdDraw(); if(after) after(); }); }
 function wdOpen(){ let dl=$('#wddlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='wddlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','モノ図鑑'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
@@ -2249,9 +2250,9 @@ function scHead(){ const o=scGet(), u=o.used.length; return `<div class="sechead
   <div class="sc-boss"><small>本日の相手</small><b>${esc(scBn())}</b><div class="sc-hp" role="img" aria-label="相手の体力"><i style="width:${o.max?Math.max(0,o.hp/o.max*100):100}%"></i></div>${scDone()?`<span>${u}種類で討伐${o.nw?`・図鑑に${o.nw}種類追加`:''}</span>`:o.max?`<span>残り ${scNum(o.hp)}／${scNum(o.max)}　${o.used.length}種類</span><span>${[...o.used].reverse().slice(0,5).map(x=>`${esc(x[1])} −${scNum(x[2])}`).join('、')}${o.used.length>5?' ほか':''}</span>`:''}${sgHtml()}</div>`; }
 const scHeadUp=()=>{ const e=$('#scan .sc-boss'); if(e){ const d=document.createElement('div'); d.innerHTML=scHead(); e.replaceWith(d.querySelector('.sc-boss')); } };
 const bwLb=()=>(tdRaw(BW_K)[jstDay()]||{}).done?'もう一度観る':'まず1戦観る';
-function scIdle(msg,pic){ const er=/\n/.test(msg||''); const el=$('#scan'); if(!el) return; const done=scDone(); el.innerHTML=scHead()+`${er?scEr(msg,pic):`<div class="sc-msg" aria-live="polite">${esc(msg||'')}</div>`}<button type="button" class="btn big" id="scopen">${done?'もう一度挑む':'カメラを開く'}</button><button type="button" class="btn" id="scbw">${bwLb()}</button><div class="wd-f"><button type="button" class="btn small" id="scob">写真を選ぶ</button><input type="file" id="scobf" accept="image/*" hidden></div><div class="sc-msg">写真は画像AIに送って見分けます</div>`; if(er){ scBuzz(); const r=el.querySelector('.sc-er').getBoundingClientRect(); if(r.top<0||r.bottom>innerHeight) el.querySelector('.sc-er').scrollIntoView({block:'center'}); }
+function scIdle(msg,pic){ const er=/\n/.test(msg||''); const el=$('#scan'); if(!el) return; const done=scDone(); el.innerHTML=scHead()+`${er?scEr(msg,pic):`<div class="sc-msg" aria-live="polite">${esc(msg||'')}</div>`}<button type="button" class="btn big" id="scopen">${done?'もう一度挑む':'カメラを開く'}</button><button type="button" class="btn" id="scbw">${bwLb()}</button><div class="wd-f"><button type="button" class="btn small" id="scob">写真を選ぶ</button><input type="file" id="scobf" accept="image/*" hidden>${bkList().length?'<button type="button" class="btn small" id="scbk">図鑑から選ぶ</button>':''}</div><div class="sc-msg">写真は画像AIに送って見分けます</div>`; if(er){ scBuzz(); const r=el.querySelector('.sc-er').getBoundingClientRect(); if(r.top<0||r.bottom>innerHeight) el.querySelector('.sc-er').scrollIntoView({block:'center'}); }
   $('#scob').onclick=()=>{ if(scDone()) scAgain(); scAudio(); $('#scobf').click(); }; $('#scobf').onchange=e=>{ const f=e.target.files[0]; if(f) scObFile(f); };
-  $('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); }; $('#scbw').onclick=()=>bwOpen(); }
+  $('#scopen').onclick=()=>{ if(scDone()) scAgain(); scSee(); }; $('#scbw').onclick=()=>bwOpen(); if($('#scbk')) $('#scbk').onclick=()=>bkOpen(); }
 /* まず1戦観る：用意したモノと本日の大物の試合を、予想してから観る。モノは日替わりで、みんな同じ。勝つ日と負ける日が半々になるように選ぶ */
 const BW_L=['ノートパソコン','自転車','自動販売機','ギター','椅子','時計','ラーメン','リモコン','スプーン','消火器','洗濯機','電子レンジ','鏡','手袋','電球','冷蔵庫','鉛筆','枕','扇風機','おにぎり','マグカップ','ぬいぐるみ'];
 let BWP=null; async function bwPair(){ const d=jstDay(); if(BWP&&BWP.d===d) return BWP; const b=await loadTitle(scBoss()); if(b<0) return null; const want=hash('bw/'+d)%2===1, sg=sgDay(); let one=null;
@@ -2263,14 +2264,23 @@ async function bwOpen(){ const my=++SCT, el=$('#scan'), m=el.querySelector('.sc-
   el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>go(+b.dataset.p)); $('#bwno').onclick=()=>go(null); $('#bwx').onclick=()=>scIdle(); el.scrollIntoView({block:'nearest'}); }
 function bwDone(c){ const d=c.orig.d, o=tdRaw(BW_K), me=o[d]||{p:null}, w=c.an.r.w, wi=w===null?null:w===c.ai?0:1; if(!me.done){ o[d]={p:me.p,w:wi,done:1,hit:me.p!==null&&me.p!==undefined&&me.p===wi}; tdSave(o,BW_K); achCheck(true); tdRec(); const b=$('#scbw'); if(b) b.textContent='もう一度観る'; }
   const y=o[d], st=d===jstDay()?tdStreak(tdAll()):0, res=$('#res .result'); if(!res||y.p===null||y.p===undefined) return; const n=document.createElement('div'); n.className='tdnote'; n.textContent='予想は'+(y.hit?'当たり！'+(st>1?'（'+(tdTitle(st)?'称号「'+tdTitle(st)+'」・':'')+st+'日連続）':''):'外れでした'); res.prepend(n); }
-const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0}); };
+const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0,bk:0}); };
+const scFd=()=>{ const o=scGet(); return [...(Array.isArray(o.fd)?o.fd:[]),...o.used.map(u=>u[0])]; };   // 今日の大物に、もう挑んだモノ
+const bkList=()=>{ const f=new Set([...scFd(),scBoss()]); return mnList().filter(e=>!f.has(e[0])); };
+const bkPic=t=>new Promise(ok=>{ const p=mnGet()[t]; if(!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p||'')) return ok(null); const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0); ok(c); }; im.onerror=()=>ok(null); im.src=p; });
+/* モノ図鑑のモノで、本日の大物に挑む */
+async function bkGo(t){ const x=wdGet()[t]; if(!Array.isArray(x)||!x[3]) return; scAudio(); scStop(); if(scDone()) scAgain(); scIdle(); const my=++SCT, pic=await bkPic(t), w={w:x[0],k:t,pic,proof:x[3],shelf:'',bk:1}; if(my!==SCT||await scPick(w,t,{_ph:true},my)||my!==SCT) return;
+  scIdle(); if(w.go==='again'&&bkList().length) bkOpen(); }
+function bkOpen(){ let dl=$('#bkdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='bkdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','図鑑から選ぶ'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const L=bkList(); dl.innerHTML=`<div class="dexh"><h2>図鑑から選ぶ</h2><button type="button" class="btn small" id="bkx">閉じる</button></div><div class="dexsum" style="margin-bottom:12px"><b>${L.length}</b>種類が挑める</div>${mnGrid(L)}`;
+  $('#bkx').onclick=()=>dl.close(); dl.querySelectorAll('[data-wd]').forEach(a=>{ a.removeAttribute('aria-pressed'); a.onclick=e=>{ e.preventDefault(); dl.close(); bkGo(a.dataset.wd); }; }); if(!dl.open) dl.showModal(); dl.scrollTop=0; mnFill(L); }
 /* モノを見分ける：まん中の正方形を1枚撮って画像AIに送り、返ってきた名前の記事で1戦する。写真はどこにも残さない */
 const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙に書いたものは呼び出せません\nモノを写してください',person:'人は呼び出せません\nモノを写してください',none:'何が写っているか分かりません\n明るい所で、モノを大きく写してください'};
 const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
 // 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
 async function scName(c,n){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),n?14000:7000);   // たまに返事が止まる（約100回に2回）ので、7秒で一度だけ頼み直す
   try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ if(!n&&ac.signal.aborted) return scName(c,1); return {say:'つながりませんでした\n通信の状態を確かめて、もう一度試してください'}; } finally{ clearTimeout(tm); }
-  if(st===429||d.error==='off') return {off:true,say:`今日はもう、モノを見分けられません\n「${bwLb()}」で対戦を楽しめます`}; if(st!==200) return {say:'見分けられませんでした\nもう一度試してください'};
+  if(st===429||d.error==='off') return {off:true,say:`今日はもう、モノを見分けられません\n${bkList().length?'「図鑑から選ぶ」で、集めたモノが挑めます':`「${bwLb()}」で対戦を楽しめます`}`}; if(st!==200) return {say:'見分けられませんでした\nもう一度試してください'};
   if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none}; const H=Array.isArray(d.hits)?d.hits:[], g=sgGot(), L=sgDay(), sg=H.find(h=>L.includes(h.title)&&!g.includes(h.title)), h=sg||H[0];
   return h?{...h,k:h.title,sg:!!sg||L.includes(h.title),shelf:h===H[0]&&MC.some(m=>m[0]===d.shelf)?d.shelf:''}:{say:`「${String(d.names[0]).replace(/\s+/g,' ')}」の記事が見つかりません\nほかのモノを写してください`}; }
 async function scSee(){ scAudio(); const el=$('#scan'), my=++SCT;
@@ -2303,7 +2313,7 @@ async function scObFile(f){ const my=++SCT, el=$('#scan'); let c=null;
   catch(_){ if(my===SCT) scIdle('見分けられませんでした\nもう一度試してください',c); } }
 // ピッ → 1戦 → カメラへ戻る。カメラは試合の画面の裏で開いたまま待つ。倒したときだけ true を返して、カメラの回を終える
 async function scPick(w,t,F,my){ const tx=$('#sctx')||$('#scan .sc-msg'), say=x=>{ if(F._ph){ scIdle(x,w.pic); return true; } if(tx) tx.innerHTML=scEr(x); scBuzz(); return false; };
-  const nx='ほかのモノを写してください'; if(t===scBoss()) return say('それは本日の相手です\n'+nx); if(scGet().used.some(u=>u[0]===t)) return say(`「${w.w}」はもう使いました\n${nx}`);
+  const nx=w.bk?'ほかのモノを選んでください':'ほかのモノを写してください'; if(t===scBoss()) return say('それは本日の相手です\n'+nx); if(scFd().includes(t)) return say(`「${w.w}」は、もうこの大物に挑みました\n${nx}`);
   scBeep(); if(tx) tx.textContent=w.w;
   let i=-1, b=-1; try{ [i,b]=await Promise.all([loadTitle(t),loadTitle(scBoss())]); }catch(_){}
   if(my!==SCT) return true; if(i<0||b<0||BLOCK.has(i)) return say(i>=0&&BLOCK.has(i)?`「${w.w}」は、いま使えません\n${nx}`:'読み込めませんでした\n通信の状態を確かめて、もう一度試してください');
@@ -2314,11 +2324,11 @@ function scPw(i){ const P=(POOL[i]||[]).filter(m=>m[3]), v=P.map(m=>m[4]).sort((
 /* 1戦：実際の試合をして削る量を決め、王座戦と同じ画面で見せる。倒したら true */
 async function scFight(t,i,b,my,w){ const o=scGet(), first=!o.max, max=o.max||scHp(b), h0=o.max?o.hp:max, p=scPw(i), r=analyze(i,b).r, win=r.w===i, name=F_name(i), up=w.sg?SG_UP:0;
   const base=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))), dmg=base+up, h1=Math.max(0,h0-dmg), dead=h1<=0;
-  o.max=max; o.hp=h1; o.used.push([t,name,dmg]); if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&wdAdd(t,name,w.proof,p,w.shelf); if(isNew) o.nw=(o.nw||0)+1; if(w.proof){ mnPut(t,w.pic); wdDraw(); } if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)});
-  const cam=!!$('#scan .sc-cam'), L={name,p,win,first,max,h0,h1,base,up,dmg,dead,isNew,t,o,proof:!!w.proof,nx:cam?'次を撮る':'スキャンに戻る',go:''};
+  o.max=max; o.hp=h1; o.fd=[...new Set([...scFd(),t])]; o.used.push([t,name,dmg]); if(w.bk) o.bk=1; if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&!w.bk&&wdAdd(t,name,w.proof,p,w.shelf); if(isNew) o.nw=(o.nw||0)+1; if(w.proof&&!w.bk) mnPut(t,w.pic); if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)}); if(w.proof) wdDraw();
+  const cam=!!$('#scan .sc-cam'), L={name,p,win,first,max,h0,h1,base,up,dmg,dead,isNew,t,o,proof:!!w.proof,nx:cam?'次を撮る':w.bk&&bkList().length?'次を選ぶ':'スキャンに戻る',go:''};
   await scCall(L,w.pic);
   await new Promise(done=>{ L.done=done; MODE=null; ORIG={k:'scan',live:L}; startBattle([i,b]); if(!ringOn()) done(); });
-  if(!dead||my!==SCT) return dead; scStop(); scIdle();
+  w.go=L.go; if(!dead||my!==SCT) return dead; scStop(); scIdle();
   if(L.go==='again'){ scAgain(); if(cam) scSee(); else $('#scan').scrollIntoView({block:'start'}); } else if(L.go==='words') $('#words').scrollIntoView({block:'start'}); return true; }
 /* 大物との試合の見せ方：試合の記録を、大物の残りの体力と戦闘力の大きさに直した写しを作る（元の記録は変えない） */
 function scView(r,L){ const m0=r.max[0], m1=r.max[1], lo=Math.min(m1,...r.log.map(l=>l.hp[1])), all=Math.min(L.base,L.h0), ra=L.p/m0, rb=lo<m1?all/(m1-lo):0; let H=L.h0; const log=[];

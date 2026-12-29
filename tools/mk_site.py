@@ -5038,6 +5038,37 @@ rep("<small>戦績・図鑑・称号</small>", "<small>戦績・技図鑑・称�
 rep("a=achGet(), now=new Date().toISOString().slice(0,10), nw=[];", "a=achGet(), now=jstDay(), nw=[];")   # 朝9時までに取った称号が、前の日の日付になっていた
 rep("if(!el||window.HK_ORIGIN) return; thPick(); const L=mnList(), n=L.length,", "if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length,")
 
+# ---- 227. モノ図鑑のモノで、替わった大物にもう一度挑めるようにする（2026-12-29。作者「1は、繰り返しやっても楽しくない。ただ、相手が変わってから再度同じ選手でチャレンジするのはありだね」）
+#   ・大物は日替わり。同じ大物に同じモノで挑めるのは1回だけ（撮って戦わせた分も、討伐したあとの挑み直しも合わせて数える。hk-scan4 の fd）
+#   ・スキャンの上限に達したときも、まだ挑めるモノがあれば、ここへ案内する
+#   ・さがしものの追い打ちと、討伐の腕前の称号（一撃必殺・総力戦・大金星・とどめの一刺し）は、撮って戦ったときだけ
+rep("const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0}); };", """const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0,bk:0}); };
+const scFd=()=>{ const o=scGet(); return [...(Array.isArray(o.fd)?o.fd:[]),...o.used.map(u=>u[0])]; };   // 今日の大物に、もう挑んだモノ
+const bkList=()=>{ const f=new Set([...scFd(),scBoss()]); return mnList().filter(e=>!f.has(e[0])); };
+const bkPic=t=>new Promise(ok=>{ const p=mnGet()[t]; if(!/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/=]+$/.test(p||'')) return ok(null); const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.width; c.height=im.height; c.getContext('2d').drawImage(im,0,0); ok(c); }; im.onerror=()=>ok(null); im.src=p; });
+/* モノ図鑑のモノで、本日の大物に挑む */
+async function bkGo(t){ const x=wdGet()[t]; if(!Array.isArray(x)||!x[3]) return; scAudio(); scStop(); if(scDone()) scAgain(); scIdle(); const my=++SCT, pic=await bkPic(t), w={w:x[0],k:t,pic,proof:x[3],shelf:'',bk:1}; if(my!==SCT||await scPick(w,t,{_ph:true},my)||my!==SCT) return;
+  scIdle(); if(w.go==='again'&&bkList().length) bkOpen(); }
+function bkOpen(){ let dl=$('#bkdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='bkdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','図鑑から選ぶ'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  const L=bkList(); dl.innerHTML=`<div class="dexh"><h2>図鑑から選ぶ</h2><button type="button" class="btn small" id="bkx">閉じる</button></div><div class="dexsum" style="margin-bottom:12px"><b>${L.length}</b>種類が挑める</div>${mnGrid(L)}`;
+  $('#bkx').onclick=()=>dl.close(); dl.querySelectorAll('[data-wd]').forEach(a=>{ a.removeAttribute('aria-pressed'); a.onclick=e=>{ e.preventDefault(); dl.close(); bkGo(a.dataset.wd); }; }); if(!dl.open) dl.showModal(); dl.scrollTop=0; mnFill(L); }""")
+rep("""id="scobf" accept="image/*" hidden></div>""", """id="scobf" accept="image/*" hidden>${bkList().length?'<button type="button" class="btn small" id="scbk">図鑑から選ぶ</button>':''}</div>""")
+rep("$('#scbw').onclick=()=>bwOpen();", "$('#scbw').onclick=()=>bwOpen(); if($('#scbk')) $('#scbk').onclick=()=>bkOpen();")
+rep("\\n「${bwLb()}」で対戦を楽しめます`", "\\n${bkList().length?'「図鑑から選ぶ」で、集めたモノが挑めます':`「${bwLb()}」で対戦を楽しめます`}`")
+rep("const nx='ほかのモノを写してください'; if(t===scBoss())", "const nx=w.bk?'ほかのモノを選んでください':'ほかのモノを写してください'; if(t===scBoss())")
+rep("if(scGet().used.some(u=>u[0]===t)) return say(`「${w.w}」はもう使いました\\n${nx}`);", "if(scFd().includes(t)) return say(`「${w.w}」は、もうこの大物に挑みました\\n${nx}`);")
+rep("o.used.push([t,name,dmg]); if(w.sg)", "o.fd=[...new Set([...scFd(),t])]; o.used.push([t,name,dmg]); if(w.bk) o.bk=1; if(w.sg)")
+rep("const isNew=!!w.proof&&wdAdd(", "const isNew=!!w.proof&&!w.bk&&wdAdd("); rep("if(w.proof){ mnPut(t,w.pic); wdDraw(); }", "if(w.proof&&!w.bk) mnPut(t,w.pic);")
+rep("scSet(o); mrScan(o,{p,win,q:scPw(b)});", "scSet(o); mrScan(o,{p,win,q:scPw(b)}); if(w.proof) wdDraw();")
+rep("nx:cam?'次を撮る':'スキャンに戻る'", "nx:cam?'次を撮る':w.bk&&bkList().length?'次を選ぶ':'スキャンに戻る'")
+rep("  if(!dead||my!==SCT) return dead; scStop(); scIdle();", "  w.go=L.go; if(!dead||my!==SCT) return dead; scStop(); scIdle();")
+rep("if(dead&&s.used.length===1) o.one=1; if(dead&&s.used.length>=10) o.many=1;", "if(dead&&!s.bk&&s.used.length===1) o.one=1; if(dead&&!s.bk&&s.used.length>=10) o.many=1;")
+rep("if(x){ if(dead&&x.p<1000)", "if(x&&!s.bk){ if(dead&&x.p<1000)")
+rep("ko','一撃必殺','1種類だけで大物を討伐した'", "ko','一撃必殺','撮ったその場で、1種類だけで大物を討伐した'"); rep("'10種類以上で大物を討伐した'", "'その日に撮った10種類以上で大物を討伐した'")
+# モノ図鑑で選んだモノから、そのまま挑む
+rep("""    <div class="two"><button type="button" class="btn" id="wdth">""", """    ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}<div class="two"><button type="button" class="btn" id="wdth">""")
+rep("  $('#wdth').onclick=()=>{ if(!THRONE)", "  if($('#wdbk')) $('#wdbk').onclick=()=>bkGo(t);\n  $('#wdth').onclick=()=>{ if(!THRONE)")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
