@@ -5211,6 +5211,34 @@ rep(":''}`; tdRec();", ":''}`;"); rep("renderRec(); tdRec();", "renderRec();"); 
 s = s.replace(':is(#today,#tdrec)', '#today')
 rep("<small>戦績・技図鑑・称号</small>", "<small>大物図鑑・技図鑑・称号</small>")
 
+# ---- 236. 自由対戦の入口を隠してみる（2026-12-29。作者「そもそも要るかどうかだね」→「進めてみよう」）
+#   入口と、自由対戦へ進むボタンを出さないだけ。中身は残してあるので、下の FREE を true にすれば全部元に戻る（トップの欄は #setupx の hidden を JS で外す）
+#   共有された対戦のURL（?a=&b=）・特集・推しの試合は今までどおり観られる。PLiCy 版は今までどおり
+rep('<details class="more" id="setupx">', '<details class="more" id="setupx" hidden>')
+rep("const LAND=(()=>{", "const FREE=!!window.HK_ORIGIN;   // 自由対戦の入口を出すか。戻すときは true にする\nconst LAND=(()=>{")
+rep("if(LAND==='pref') $('#prefx').hidden=false;\n", "if(LAND==='pref') $('#prefx').hidden=false; if(FREE) $('#setupx').hidden=false;\n")
+# 試合のあと：次の対戦を組むボタンの代わりに、大物へ
+rep("""<button type="button" class="btn" id="tofree">自由対戦へ</button>`:current.orig""", """${FREE?'<button type="button" class="btn" id="tofree">自由対戦へ</button>':''}`:current.orig""")
+rep("""      ${sh1?`<div class="sub" style="flex-basis:100%">""", """      ${!FREE?'<button type="button" class="btn big" id="toscan">大物に挑む</button>':`${sh1?`<div class="sub" style="flex-basis:100%">""")
+rep("""      ${sh1?'':'<button type="button" class="btn" id="back">選び直す</button>'}
+""", """      ${sh1?'':'<button type="button" class="btn" id="back">選び直す</button>'}`}
+""")
+rep("""id="toscan">大物に挑む</button><button type="button" class="btn" id="tofree">自由対戦で遊ぶ</button>';""", """id="toscan">大物に挑む</button>'+(FREE?'<button type="button" class="btn" id="tofree">自由対戦で遊ぶ</button>':'');""")
+rep("    $('#tofree').onclick=()=>{ $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); }; }\n  if($('#tofree')&&!M)", "    }\n  if($('#tofree'))")
+rep("${!TDY&&!M&&!(current.orig&&(current.orig.k==='pref'||", "${FREE&&!TDY&&!M&&!(current.orig&&(current.orig.k==='pref'||")
+rep(":'自由対戦')+'</div>';", ":FREE?'自由対戦':'対戦')+'</div>';")
+# モノ図鑑・推し・仲間さがし
+rep("""<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div>""", """${FREE?'<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div>':'<button type="button" class="btn" id="wdth">王座に挑む</button>'}""")
+rep("  $('#wdfr').onclick=", "  if($('#wdfr')) $('#wdfr').onclick=")
+rep("""<button type="button" class="btn" id="oshipick">相手を選ぶ</button>""", """${FREE?'<button type="button" class="btn" id="oshipick">相手を選ぶ</button>':''}""")
+rep("$('#oshipick').onclick=()=>oshiGo(true);", "if($('#oshipick')) $('#oshipick').onclick=()=>oshiGo(true);")
+rep("""<button type="button" class="btn" id="famset">選んで閉じる</button>""", """${FREE?'<button type="button" class="btn" id="famset">選んで閉じる</button>':''}""")
+rep("$('#famset').onclick=()=>famApply(false);", "if($('#famset')) $('#famset').onclick=()=>famApply(false);")
+rep("say('いまの王者が出る試合なので、自由対戦では観られません')", "say(FREE?'いまの王者が出る試合なので、自由対戦では観られません':'いまの王者が出る試合なので、いまは観られません')")
+rep("say('いまの王者なので、自由対戦には出られません')", "say(FREE?'いまの王者なので、自由対戦には出られません':'いまの王者なので、ここでは戦えません')")
+# 共有された対戦の記事が、もう収録されていないとき：自由対戦の欄の代わりに、スキャンの欄で知らせる
+rep("  if(!why[0]&&!why[1]){ const ch=", "  if(!FREE&&(why[0]||why[1])) scIdle(`「${why[0]?ta:tb}」の対戦は開けませんでした\\nかわりに、本日の大物に挑めます`);\n  if(!why[0]&&!why[1]){ const ch=")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
