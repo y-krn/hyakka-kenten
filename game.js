@@ -2304,7 +2304,7 @@ async function scSee(){ scAudio(); eyOn(); const el=$('#scan'), my=++SCT;
   try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
     if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
     v.srcObject=SCS; await v.play().catch(()=>{}); while(my===SCT&&!v.videoWidth) await scWait(50); }
-  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが許可されていません\nブラウザの設定で許可するか、写真を選んでください':'このブラウザではカメラが使えません\n写真を選ぶか、SafariやChromeで開いてください'); return; }
+  catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが許可されていません\nブラウザの設定で許可するか、写真を選んでください':e&&e.name==='NotFoundError'?'カメラが見つかりません\nスマホで開くか、撮った写真を選んでください':'このブラウザではカメラが使えません\n写真を選ぶか、SafariやChromeで開いてください'); return; }
   if(my!==SCT) return; loadTitle(scBoss()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false;
   b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; scAudio(); const c=scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); tx.textContent='見分けています…';
     const r=await scName(c); if(my!==SCT) return; cam.classList.remove('on');

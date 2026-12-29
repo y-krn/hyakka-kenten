@@ -5239,6 +5239,10 @@ rep("say('いまの王者なので、自由対戦には出られません')", "s
 # 共有された対戦の記事が、もう収録されていないとき：自由対戦の欄の代わりに、スキャンの欄で知らせる
 rep("  if(!why[0]&&!why[1]){ const ch=", "  if(!FREE&&(why[0]||why[1])) scIdle(`「${why[0]?ta:tb}」の対戦は開けませんでした\\nかわりに、本日の大物に挑めます`);\n  if(!why[0]&&!why[1]){ const ch=")
 
+# ---- 237. カメラのない端末（パソコンなど）での案内（2026-12-29。作者の感想待ち）
+#   カメラが見つからないときだけ文を変える。アプリの中のブラウザなど、カメラの機能がないときは今までどおり
+rep(":'このブラウザではカメラが使えません\\n写真を選ぶか、", ":e&&e.name==='NotFoundError'?'カメラが見つかりません\\nスマホで開くか、撮った写真を選んでください':'このブラウザではカメラが使えません\\n写真を選ぶか、")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
