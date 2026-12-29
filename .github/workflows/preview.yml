@@ -37,9 +37,10 @@ jobs:
           # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
           (cd .. && sh tools/getdata.sh worker/public/data)
           echo "配るファイル $(find public -type f | wc -l)"
-      - name: スマホの中でモノを見分ける部品を置く（計算の部品は onnxruntime-web、MIT）
+      - name: スマホの中でモノを見分ける部品と、リンクの行き先を置く（計算の部品は onnxruntime-web、MIT）
         run: |
           mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/
+          mkdir -p public/lib/road && cp ../lib/road/* public/lib/road/   # 「リンクで仲間を呼ぶ」の行き先（tools/road_build.py）
           (cd /tmp/ort && npm pack onnxruntime-web@1.31.1 --silent && tar -xzf onnxruntime-web-1.31.1.tgz)
           cp /tmp/ort/package/dist/ort.wasm.bundle.min.mjs /tmp/ort/package/dist/ort-wasm-simd-threaded.wasm public/lib/eye/; ls -la public/lib/eye
       - name: 「スキャン」の辞書を作る（重いので Git には入れない）
