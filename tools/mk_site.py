@@ -5200,6 +5200,14 @@ function fellSnd(hit,gold){ try{ if(!SCA||SCA.state!=='running') return ()=>{}; 
 rep("setTimeout(()=>achCheck(true),current&&current.orig&&current.orig.live&&current.orig.live.dead?4300:1800);", "setTimeout(()=>achCheck(true),1800);")
 rep("async function achCheck(loud){", "async function achCheck(loud){ if(loud&&document.querySelector('.fell')){ setTimeout(()=>achCheck(true),500); return; }")   # 称号の知らせは、討伐の演出が閉じてから（裏で消えてしまわないように）
 
+# ---- 232. 「あなたの記録」から、予想の戦績表を外す（2026-12-29。作者「戦績表が残ってるけど、これは不要では？」）
+#   「まず1戦観る」の予想・連続日数・予想の称号はそのまま。PLiCy 版は、今日の一戦の欄に今までどおり出す
+rep('<div id="tdrec"></div>', '')
+cut("function tdRec(){", "let TMR=null;", "")
+rep(":''}`; tdRec();", ":''}`;"); rep("renderRec(); tdRec();", "renderRec();"); rep("achCheck(true); tdRec();", "achCheck(true);")
+s = s.replace(':is(#today,#tdrec)', '#today')
+rep("<small>戦績・技図鑑・称号</small>", "<small>大物図鑑・技図鑑・称号</small>")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
@@ -5259,6 +5267,7 @@ open(dst, 'w', encoding='utf-8').write(html)
 pd = os.path.join(os.path.dirname(dst), 'plicy'); os.makedirs(pd, exist_ok=True)
 ph = html.replace('<script src="game.js?v=' + gv2 + '"></script>', '<script>window.HK_ORIGIN=\'https://hyakkakenten.com\';</script><script src="game.js?v=' + gv2 + '"></script>')
 ph = re.sub(r'<link rel="manifest"[^>]*>\n?', '', ph)
+ph = ph.replace('<small>大物図鑑・技図鑑・称号</small>', '<small>戦績・技図鑑・称号</small>')   # PLiCy 版の記録は、観戦の戦績のまま
 for a in ['favicon.ico', 'favicon-32.png', 'favicon-16.png', 'apple-touch-icon.png']: ph = ph.replace('href="' + a + '"', 'href="https://hyakkakenten.com/' + a + '"')
 open(os.path.join(pd, 'index.html'), 'w', encoding='utf-8').write(ph)
 open(os.path.join(pd, 'game.js'), 'w', encoding='utf-8').write(code)
