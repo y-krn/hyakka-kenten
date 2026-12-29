@@ -11,6 +11,7 @@ const MID = [-179,-110,-13,-230,-150,44,17,75,-63,-994,-178,-170,-102,-18,-21,-5
 const unit = v => { let s = 0; for (let d = 0; d < D; d++) s += v[d] * v[d]; s = Math.sqrt(s) || 1; return Float64Array.from({ length: D }, (_, d) => v[d] / s); };
 const VER = (() => { let a = 0x811c9dc5; for (const c of TITLES.join('|')) a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; return 'a' + a.toString(36); })();
 const shelfOf = i => { for (const [k, n] of SHELVES) { if (i < n) return k; i -= n; } return ''; };
+export const shelfT = t => shelfOf(TITLES.indexOf(t)), eyeHas = t => TITLES.includes(t);   // 記事名 → 棚／端末の目が答えてよい記事か
 // 写真のベクトル → { i, gap, text, near }
 export function look(v, B) {
   const u = unit(v); let text = FB; for (let d = 0; d < D; d++) text += u[d] * FW[d] / 100;

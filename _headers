@@ -6,3 +6,6 @@
 # 記事のデータは、よそのサイト（PLiCy に載せた版）からも読めるようにする（中身は公開のデータ）
 /data/*
   Access-Control-Allow-Origin: *
+# スマホの中でモノを見分ける部品（約10MB）。?v= が変わるまで読み直さない
+/lib/eye/*
+  Cache-Control: public, max-age=31536000, immutable

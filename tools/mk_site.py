@@ -5093,6 +5093,26 @@ rep("</style>", """.dexdlg li.got,.dexdlg li.got b{color:#111}.dexdlg li.got sma
 @media (max-height:520px){.fell .fko .gm{width:46px;height:46px;font-size:24px;top:-14px;right:-30px;border-width:3px}}
 </style>""")
 
+# ---- 230. スマホの中で先に見分ける（2026-12-29。作者「スキャンできる回数を増やしてから考えるよ」）
+#   ・カメラを開くか写真を選んだときに、裏で端末の目（lib/eye/ 約10MB。2回目からは端末に残ったものを使う）を読み込む。そろうまでは今までどおりサーバーに聞くので、待たせない
+#   ・端末の目に自信があれば、写真を送らず記事名だけを /api/see に届け、「撮った証し」をもらう。迷ったらサーバーの画像AIに聞く
+#   ・画像AIの1日の上限に来たあとも、よくあるモノは続けて撮れる（境目を少しゆるめる）
+#   ・通信量の節約を選んでいる端末と、PLiCy に載せた版では使わない。lib/eye/ を直したら EY_V を増やす
+rep("async function scName(c,n){", """const EY_V=1; let EYW=null, EYR=false, EYN=0; const EYQ=new Map();
+function eyOn(){ if(EYW!==null||window.HK_ORIGIN||navigator.connection&&navigator.connection.saveData) return; const off=()=>{ if(EYW) EYW.terminate(); EYW=false; EYR=false; EYQ.forEach(f=>f(null)); EYQ.clear(); };
+  try{ EYW=new Worker('lib/eye/worker.mjs?v='+EY_V,{type:'module'}); EYW.onerror=off; EYW.onmessage=e=>{ const d=e.data; if(d.ready) EYR=true; else if(d.dead) off(); else { const f=EYQ.get(d.id); EYQ.delete(d.id); if(f) f(d.r); } }; }catch(_){ EYW=false; } }
+// 写真 → {sure:自信がある, loose:たぶん合っている, titles:記事名}。使えないときと、3秒で終わらないときは null
+function eyLook(c){ if(!EYR) return Promise.resolve(null); const k=document.createElement('canvas'), x=k.getContext('2d',{willReadFrequently:true}), id=++EYN; k.width=k.height=224; x.imageSmoothingQuality='high'; x.drawImage(c,0,0,224,224); const px=x.getImageData(0,0,224,224).data;
+  return new Promise(f=>{ EYQ.set(id,f); setTimeout(()=>{ if(EYQ.delete(id)) f(null); },3000); EYW.postMessage({id,px},[px.buffer]); }); }
+async function scName(c){ const e=await eyLook(c).catch(()=>null); if(e&&e.sure){ const r=await scAskAI(c,0,e.titles); if(!r.say) return r; } const r=await scAskAI(c); if(!r.off||!e) return r; if(e.loose){ const q=await scAskAI(c,0,e.titles); if(!q.say) return q; } return {say:'見分けられませんでした\\nよくあるモノを、大きく写してください'}; }
+async function scAskAI(c,n,eye){""")
+rep("body:JSON.stringify({img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})", "body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})")
+rep("if(!n&&ac.signal.aborted) return scName(c,1);", "if(!n&&ac.signal.aborted) return scAskAI(c,1,eye);")
+rep("async function scSee(){ scAudio();", "async function scSee(){ scAudio(); eyOn();")
+rep("写真は画像AIに送って見分けます</div>`;", "端末で見分けられない写真は、画像AIに送ります</div>`;")
+rep("まん中の正方形を1枚撮って画像AIに送り、返ってきた名前の記事で1戦する。", "まん中の正方形を1枚撮り、端末の目か画像AIが答えた名前の記事で1戦する。")
+rep("async function scObFile(f){ const my=++SCT,", "async function scObFile(f){ eyOn(); const my=++SCT,")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

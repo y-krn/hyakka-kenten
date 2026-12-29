@@ -10,6 +10,7 @@
 //   POST /api/plays             … {n, k:{t,m,f,d}, client} 自由対戦などの対戦数（ブラウザでまとめて数えたもの）を足す。k は遊び方ごとの内訳
 //   GET  /og/c/番号.jpg          … 王座戦の試合ごとの共有画像
 //   POST /api/see               … {img, client} 写真1枚に写ったモノの名前を、画像AIに答えてもらい、記事と「撮った証し」を返す（スキャン）。写真は残さない
+//                                 {eye:[記事名], client} 端末の中で見分けられたときは、写真を送らずに記事名だけを届ける
 //   GET  /api/og/pending        … 画像がまだない挑戦の一覧（管理用。GitHub Actions が使う）
 //   GET  /api/throne/day?d=日付  … その日の王座戦のまとめ（交代の回数・挑戦の数・いちばん防衛した王者・いまの王者）
 //   PUT  /api/og/番号            … 作った画像を預ける（管理用）
@@ -24,7 +25,7 @@ import * as E from './engine.mjs';
 import { morningHour } from './holiday.mjs';
 import { thing, monoMap } from '../../lib/ocr/names.mjs';
 import { NAMES, TITLES } from './mono.mjs';
-import { eye } from './eye.mjs';
+import { eye, eyeHas, shelfT } from './eye.mjs';
 
 const SEED = '東京タワー';                 // 王者がいないときの初代
 const MAX_NAME = 16;
@@ -803,6 +804,7 @@ const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const SEE_MAX = 9000, SEE_RES = 5;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は、軽い目で決まれば約0.04、Gemma に聞くと約4.2。使った分がわかったら直す）
 const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
 const SEE_CL = 150, SEE_IP = 800;             // ブラウザ・回線ごとの1日の回数（携帯の回線は大勢で同じIPを使うので、ブラウザより多くする）
+const SEE_EYE = 1000;                         // 端末の目で決まった分の、ブラウザごとの1日の回数（画像AIは使わないので多め）
 const SEE_BYTES = 400000;                     // 写真（base64）の大きさの上限
 // 指示文は短く保つ（使う量の半分は、この文を読む分）。棚は、軽い目（eye.mjs）がいちばん近いとみた記事の棚を使う
 const SEE_ASK = `写真の主役のモノを1つ見分け、JSONだけを返す：{"kind":"thing","names":["箒","ほうき","掃除用具"]}
@@ -854,24 +856,40 @@ async function seeWarn(env, req, day, n) {
   // 頼めたら印に結果を残す。だめなら印を消し、次の1回でもう一度頼む
   await (st === 204 ? env.DB.prepare("UPDATE see_use SET n = 204 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
 }
+// 端末の目（lib/eye/）が見分けたモノ：写真は届かない。記事名を確かめて「撮った証し」を返すだけで、画像AIは使わない
+//   写真を見ていないので、端末の答えを信じることになる。答えられるのは身近なモノの約1,500記事だけに絞り、回数も数える
+async function seeEye(env, req, ctx, body) {
+  const T = [...new Set(body.eye.slice(0, 3).map(String))].filter(eyeHas); if (!T.length) return json(env, req, { error: 'bad' }, 400);
+  const day = now().slice(0, 10), who = 'e' + (pfCl(body.client) ? await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : await ipHash(env, req));
+  const q = () => seeAdd(env, day, who, 1).first(); let r; try { r = await q(); } catch (_) { await seeTable(env); r = await q(); }
+  if (r.n > SEE_EYE) return json(env, req, { error: 'many' }, 429);
+  seeKind(env, ctx, day, 'dev');
+  const hits = await Promise.all(T.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) })));
+  return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: shelfT(T[0]), hits });
+}
+const seeAdd = (env, day, who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
+// どの目で決まったかを、日ごとの合計だけ数える（dev＝端末、eye＝軽い目、gem＝Gemma）。無料枠であと何回できるかを見るため。だれのものかは残さない
+const seeKind = (env, ctx, day, k) => ctx.waitUntil(seeAdd(env, day, 'k:' + k, 1).run().catch(() => {}));
 async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
   if (+(req.headers.get('Content-Length') || 0) > SEE_BYTES + 1000) return json(env, req, { error: 'big' }, 413);
   let body; try { body = await req.json(); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+  if (Array.isArray(body.eye)) return seeEye(env, req, ctx, body);
   const img = String(body.img || ''); if (img.length > SEE_BYTES) return json(env, req, { error: 'big' }, 413);
   if (!/^\/9j\/[A-Za-z0-9+/]{200,}={0,2}$/.test(img)) return json(env, req, { error: 'bad' }, 400);   // JPEG だけ
   const day = now().slice(0, 10), ih = 'i' + await ipHash(env, req);   // 無料枠と同じ、世界標準時の日付
   const cl = /^[a-z0-9]{16,40}$/.test(String(body.client || '')) ? 'c' + await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : null;
-  const add = (who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
+  const add = (who, n) => seeAdd(env, day, who, n);
   const L = [add('all', SEE_RES), add(ih, 1)]; if (cl) L.push(add(cl, 1));
   let r; try { r = await env.DB.batch(L); } catch (_) { await seeTable(env); r = await env.DB.batch(L); }
-  if (r[0].results[0].n === SEE_RES) await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(day).run();   // その日の1回目：前の日の回数を消す
+  if (r[0].results[0].n === SEE_RES) await env.DB.prepare("DELETE FROM see_use WHERE day < ? AND who NOT LIKE 'k:%'").bind(day).run();   // その日の1回目：前の日の回数を消す
   const got = r.map(x => x.results[0].n), back = n => { const p = add('all', n).run().catch(() => {}); ctx.waitUntil(p); return p; };   // 数え直しは、答えを待たせずに裏で
   if (got[0] >= SEE_WARN) ctx.waitUntil(seeWarn(env, req, day, got[0]).catch(() => {}));
   if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }
   // まず軽い目で見る。自信がなければ（文字が写っているときも）Gemma に聞く。軽い目が使えなくても遊べる
   let e = null; try { e = await eye(env, ctx, img, back); } catch (_) {}
+  seeKind(env, ctx, day, e && e.sure ? 'eye' : 'gem');
   if (e && e.sure) { back(-SEE_RES); const hits = await Promise.all(e.titles.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) }))); return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: e.shelf, hits }); }
   let a; try {
     a = await env.AI.run(SEE_MODEL, { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }, { type: 'text', text: SEE_ASK }] }], max_completion_tokens: 200, temperature: 0, chat_template_kwargs: { enable_thinking: false } });
@@ -890,7 +908,7 @@ async function cleanup(env) {
     env.DB.prepare("DELETE FROM reports WHERE status <> 'new' AND at < ?").bind(ago(24 * 365)),
     env.DB.prepare("INSERT INTO stats (k, n) VALUES ('cleanup_at', ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n").bind(Date.now()),   // 最後に動いた時刻（止まっていないかを夜のまとめ通知で見る）
   ]);
-  try { await env.DB.prepare('DELETE FROM see_use WHERE day < ?').bind(now().slice(0, 10)).run(); } catch (_) {}   // スキャン：前の日の回数を消す
+  try { await env.DB.prepare("DELETE FROM see_use WHERE day < ? AND who NOT LIKE 'k:%'").bind(now().slice(0, 10)).run(); } catch (_) {}   // スキャン：前の日の回数を消す
   try { await dhTables(env); await env.DB.prepare('DELETE FROM dh_win WHERE week < ?').bind(dhPlus(dhWeek(), -14)).run(); } catch (_) {}   // 今週のダークホース：先週より前の分を消す
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
