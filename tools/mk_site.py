@@ -5208,56 +5208,27 @@ rep(":''}`; tdRec();", ":''}`;"); rep("renderRec(); tdRec();", "renderRec();"); 
 s = s.replace(':is(#today,#tdrec)', '#today')
 rep("<small>戦績・技図鑑・称号</small>", "<small>大物図鑑・技図鑑・称号</small>")
 
-# ---- 233. リンクで仲間を呼ぶ（試作。2026-12-29。作者「Wikipediaの記事を全く活かしきれていない」→ 記事どうしのつながりと記事の多さを生かす。「とりあえず進めて見て」）
-#   ・大物との1戦のあと、その記事の本文に出てくるリンク先から3つを、つながりの1文と一緒に出す。1つ選ぶと、その記事が仲間として大物に挑む
-#   ・選んだ記事から、もう1つ先までたどれる（先へ進むと、前の記事では挑めない）。仲間が挑むのは、1つのモノにつき1回
-#   ・戦闘力は選んだあとに見せる。強い順に選ぶ作業にせず、文を読んで選ぶ
-#   ・行き先は tools/road_build.py で前もって作った lib/road/（約3.7万記事に会える）。画像AIは使わない。作り直したら RD_V を増やす
-#   ・仲間は撮ったモノではないので、モノ図鑑の種類と王座戦には入らない。たどった道は hk-road に残し、モノ図鑑でそのモノを選ぶと出る。PLiCy 版にはスキャンがないので関わらない
-rep("const scAgain=()=>{", r"""/* リンクで仲間を呼ぶ */
-const RD_V=1, RD_KEY='hk-road', RD_MAX=300, RDF={};
-const rdGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(RD_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } }, rdNm=t=>t.replace(/ \(.*\)$/,'');
-const rdHtml=(t,s)=>{ const n=esc(rdNm(t)), x=esc(s); return x.includes(n)?x.replace(n,()=>`<mark>${n}</mark>`):x; };   // 文の中の名前に印を付ける
-// たどった道を残す：{記事名:[表示名, 日, 時刻, 道（モノから順の記事名）, つながりの1文]}
-function rdAdd(t,nm,road,s){ const o=rdGet(), nw=!Object.prototype.hasOwnProperty.call(o,t); o[t]=[nm,jstDay(),Date.now(),road,s]; const ks=Object.keys(o); if(ks.length>RD_MAX) ks.sort((a,b)=>o[a][2]-o[b][2]).slice(0,ks.length-RD_MAX).forEach(k=>delete o[k]); try{ localStorage.setItem(RD_KEY,JSON.stringify(o)); }catch(_){} return nw; }
-function rdFile(k){ if(!RDF[k]) RDF[k]=fetch('lib/road/'+k+'.json.gz?v='+RD_V).then(r=>{ if(!r.ok) throw 0; return r; }).catch(()=>scWait(1500).then(()=>fetch('lib/road/'+k+'.json.gz?v='+RD_V,{cache:'reload'}))).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete RDF[k]; throw e; }); return RDF[k]; }
-// 記事 t の行き先を3つ。良い行き先ほど出やすいくじで、なるべく違う種類（人・作品・歴史・場所・自然・ほか）を混ぜる
-async function rdPick(t,road){ const L=(await rdFile(fnv(t)%64))[t]||[], ng=new Set([...scFd(),...road,scBoss()]), Q=L.filter(x=>!ng.has(x[0])).map((x,k)=>[Math.random()**(1+k*.18),x]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]), out=[], kd=new Set();
-  const add=async x=>{ const i=await loadTitle(x[0]).catch(()=>-1); if(i>=0&&F[i][1]===x[0]&&!BLOCK.has(i)&&!NORAND.has(x[0])){ out.push({t:x[0],s:x[1],i}); kd.add(x[2]); return true; } return false; };
-  const rest=[]; for(const x of Q){ if(out.length>2) break; if(kd.has(x[2])||!await add(x)) rest.push(x); } for(const x of rest){ if(out.length>2) break; if(!out.some(y=>y.t===x[0])) await add(x); } return out; }
-const rdRows=L=>`<div class="rd-l">${L.map((x,k)=>`<a href="#scan" role="button" data-rd="${k}"><b>${esc(F[x.i][0])}</b><span>${rdHtml(x.t,x.s)}</span></a>`).join('')}</div>`, rdPath=P=>`<div class="rd-p">${P.map(t=>`<span>${esc(rdNm(t))}</span>`).join('<i>→</i>')}</div>`;
-// 試合の終わりの札に、3つの行き先を出す
-async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; let at=0;
-  const step=async(t,road,x)=>{ const my=++at, more=N=>{ if(!N.length) return; const d=document.createElement('div'); d.className='rd-m'; d.innerHTML=`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`; if(x) box.querySelector('.rd-s').before(d); else { box.innerHTML='<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>'; box.prepend(d); }
-      d.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); if(!x) e.scrollIntoView({block:'start'}); };
-    if(x){ box.innerHTML=`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button><div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>`;   // 選んだ記事はすぐ出し、その先の3つは読めてから足す
-      const nx=$('#scnx'); if(nx) nx.className='btn'; $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); }; box.scrollIntoView({block:'start'}); }
-    if(road.length>2) return; let N=[]; try{ N=await (x?rdPick(t,road):L.rd.catch(()=>rdPick(t,road))); }catch(_){} if(my===at&&box.isConnected) more(N); };
-  await step(L.t,[L.t],null); }
-const scAgain=()=>{""")
-rep("async function scFight(t,i,b,my,w){ const o=scGet(),", "async function scFight(t,i,b,my,w){ const RD=w.road, o=scGet(),")
-rep("if(w.proof) wdDraw();\n", "if(RD) rdAdd(t,name,RD,w.rs); if(w.proof||RD) wdDraw();\n")
-rep("dead,isNew,t,o,proof:!!w.proof,", "dead,isNew,t,o,road:RD,rd:RD||dead?null:rdPick(t,[t]),proof:!!w.proof,")
-rep("  await scCall(L,w.pic);\n", "  if(L.rd) L.rd.catch(()=>{}); await scCall(L,w.pic);\n")
-rep("  w.go=L.go; if(!dead||my!==SCT) return dead;", """  if(L.go==='road'&&my===SCT){ for(let k=0;k<40&&RINGIGN;k++) await scWait(50); await scWait(30); if(my!==SCT) return false; scHeadUp();   // 試合を閉じたときの「履歴を1つ戻る」が届くのを待ってから、次の試合を開く
-    const y=L.pick, W={w:F[y.i][0],k:y.t,pic:null,bk:w.bk,road:y.road,rs:y.s}, d=await scFight(y.t,y.i,b,my,W); w.go=W.go; return d; }
-  w.go=L.go; if(!dead||my!==SCT) return dead;""")
-rep("tg=L.up?'さがしもの発見！':", "tg=L.road?rdNm(L.road[L.road.length-2])+' からの助っ人':L.up?'さがしもの発見！':")
-rep("""</small><button type="button" class="btn big" id="scnx">${L.nx}</button>""", """</small>${L.road?rdPath(L.road):''}<button type="button" class="btn big" id="scnx">${L.nx}</button>""")
-rep("""<div><button type="button" class="btn small" id="scrs">結果を見る</button></div>`;""", """<div><button type="button" class="btn small" id="scrs">結果を見る</button></div>${L.rd?'<div class="rd"></div>':''}`;""")
-rep("  rs.before(e); $('#scnx').onclick", "  rs.before(e); if(L.rd&&!L.dead) rdDraw(L,e); $('#scnx').onclick")
-# モノ図鑑：選んだモノからたどった道
-rep("""<div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}""",
-    """<div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div>${rdLog(one[0])}</div>`:''}""")
-rep("function wdBind(el,after){", """const rdLog=t=>{ const L=Object.entries(rdGet()).filter(e=>Array.isArray(e[1])&&Array.isArray(e[1][3])&&e[1][3][0]===t).sort((a,b)=>b[1][2]-a[1][2]); return L.length?`<div class="rd-g"><h4>ここから出会った記事<small>${L.length}</small></h4>${L.map(([k,x])=>`<div>${rdPath(x[3])}<p>${rdHtml(k,String(x[4]))}</p><div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(k)}" target="_blank" rel="noopener">${esc(x[0])} ↗</a></div></div>`).join('')}<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div></div>`:''; };
-function wdBind(el,after){""")
+# ---- 233. 撮った瞬間に、全記事の中での順位を出す（2026-12-29。作者「芯はバーコードバトラーのWikipedia版」「進めて」。先に試したリンクの3択は「無理矢理感を感じる」ので外した）
+#   ・呼び出しの演出で、戦闘力のすぐ下に「1,409,872記事中 6,190位」と出す。順位は記事の総数から一気に駆け上がる。モノ図鑑で選んだモノにも出す
+#   ・順位の表は tools/rank_build.mjs で前もって作った lib/rank/（約12KB）。記事データの束か戦闘力の計算を変えたら、作り直して RK_V を増やす
+#   ・表を読めなかったときは、順位を出さずに今までどおり進む。PLiCy 版にはスキャンがないので関わらない
+rep("function scCall(L,pic){", r"""const RK_V=1; let RKT=null, RKP=null;
+function rkLoad(){ return RKP||(RKP=fetch('lib/rank/rank.json.gz?v='+RK_V).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
+// 戦闘力 p の順位（自分より戦闘力が高い記事の数＋1）
+function rkOf(p){ if(!RKT||!(p>0)) return 0; const V=RKT.v; let lo=0, hi=V.length; while(lo<hi){ const m=lo+hi>>1; if(V[m][0]>p) lo=m+1; else hi=m; } return lo<V.length?V[lo][1]:RKT.n; }
+function scCall(L,pic){""")
+rep("  await scCall(L,w.pic);\n", "  await Promise.race([rkLoad(),scWait(1500)]); L.rk=rkOf(p); await scCall(L,w.pic);\n")
+rep("""戦闘力 <i>${still?scNum(L.p):'0'}</i></div></div><div class="cfl">""", """戦闘力 <i>${still?scNum(L.p):'0'}</i></div>${L.rk?`<div class="crk"><small>${scNum(RKT.n)}記事中</small><span><b>${scNum(still?L.rk:RKT.n)}</b>位</span></div>`:''}</div><div class="cfl">""")
+rep("setTimeout(()=>{ n.textContent=scNum(L.p); },1500)];", """setTimeout(()=>{ n.textContent=scNum(L.p); },1500)], K=L.rk&&e.querySelector('.crk b'), ex=K?1500:0;
+  if(K&&!still){ const g=()=>{ if(!e.isConnected) return; const k=Math.max(0,Math.min(1,(performance.now()-t0-1650)/850)); K.textContent=scNum(Math.round(Math.exp(Math.log(RKT.n)+(Math.log(L.rk)-Math.log(RKT.n))*(1-(1-k)**2)))); if(k<1) requestAnimationFrame(g); }; g(); T.push(setTimeout(()=>{ K.textContent=scNum(L.rk); e.querySelector('.crk').classList.add('on'); scTone([[0,L.rk<=RKT.n/100?1568:1047,.22]],.07); },2520)); }""")
+rep("T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650));", "T.push(setTimeout(ok,2350+ex),setTimeout(()=>e.remove(),2650+ex));")
+rep("async function scSee(){ scAudio(); eyOn();", "async function scSee(){ scAudio(); eyOn(); rkLoad();")
+rep("async function scObFile(f){ eyOn();", "async function scObFile(f){ eyOn(); rkLoad();")
+rep("""戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>""", """戦闘力 <b>${scNum(one[1][4])}</b></span>${RKT?`<small>${scNum(RKT.n)}記事中 ${scNum(rkOf(one[1][4]))}位</small>`:''}`:''}</div></div>""")
+rep("  wdBind(el); mnFill(top);", "  if(one&&!RKT) rkLoad().then(t=>{ if(t) wdDraw(); }); wdBind(el); mnFill(top);")
 rep("\n</style>\n</head>", """
-.sc-end,.rd{scroll-margin-top:56px}.rd-m{display:flex;flex-direction:column;gap:10px}.rd{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rd h4,.rd-g h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:18px}.rd-g h4 small{margin-left:8px;font-size:13px;color:var(--muted)}
-.rd-l{display:flex;flex-direction:column;gap:8px;text-align:left}.rd-l a{display:block;border:1px solid var(--line);border-radius:6px;padding:10px 12px;color:inherit;text-decoration:none;background:var(--bg)}.rd-l a:active{border-color:var(--ink)}.rd-l b{display:block;font-size:16px;overflow-wrap:anywhere}.rd-l span{display:block;margin-top:2px;font-size:13px;line-height:1.55;color:var(--muted)}
-.rd mark,.rd-g mark{background:linear-gradient(transparent 62%,#ffe27a 62%);color:inherit;font-weight:700}
-.rd-p{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px;font-size:13px}.rd-p i{font-style:normal;color:var(--muted)}.rd-p span:last-child{font-weight:700}
-.rd-c b{font-family:var(--f-display);font-weight:400;font-size:25px;line-height:1.35;overflow-wrap:anywhere}.rd-c p,.rd-g p{margin:4px 0 8px;font-size:14px;line-height:1.6;text-align:left}.rd:empty{display:none}.rd-s{font-size:11px;color:var(--muted);text-align:right}
-.rd-g{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px}.rd-g .rd-p{justify-content:flex-start}.rd-g p{margin:4px 0;font-size:13px}
+.call:has(.crk){animation-delay:3.85s}
+.call .crk{display:flex;flex-direction:column;align-items:center;color:#fff;font-weight:700;animation:fellPop .28s 1.6s cubic-bezier(.3,1.5,.5,1) both;text-shadow:0 2px 0 #111,0 0 6px rgba(0,0,0,.6)}.call .crk small{font-size:14px}.call .crk span{font-size:22px;white-space:nowrap}.call .crk b{display:inline-block;animation:none;-webkit-text-stroke-width:8px;font-size:44px;line-height:1.15;margin-right:4px;font-variant-numeric:tabular-nums}.call .crk.on b{color:var(--hl)}
 </style>
 </head>""")
 
