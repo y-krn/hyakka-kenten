@@ -5210,10 +5210,11 @@ rep("<small>戦績・技図鑑・称号</small>", "<small>大物図鑑・技図�
 
 # ---- 233. 撮った瞬間に、全記事の中での順位を出す（2026-12-29。作者「芯はバーコードバトラーのWikipedia版」「進めて」。先に試したリンクの3択は「無理矢理感を感じる」ので外した）
 #   ・呼び出しの演出で、戦闘力のすぐ下に「1,409,872記事中 6,190位」と出す。順位は記事の総数から一気に駆け上がる。モノ図鑑で選んだモノにも出す
-#   ・順位の表は tools/rank_build.mjs で前もって作った lib/rank/（約12KB）。記事データの束か戦闘力の計算を変えたら、作り直して RK_V を増やす
+#   ・順位の表 data/rank.json.gz（約12KB）は Git に入れず、公開のたびに、その時の束（data.lock）から tools/rank_build.mjs で計算する（約30秒）。束を切り替えると、記事の数も順位も一緒に変わる（作者「記事の数が変動したらどうするの」）
+#   ・端末には順位を残さない。モノ図鑑の順位は、いつも今の束での値
 #   ・表を読めなかったときは、順位を出さずに今までどおり進む。PLiCy 版にはスキャンがないので関わらない
-rep("function scCall(L,pic){", r"""const RK_V=1; let RKT=null, RKP=null;
-function rkLoad(){ return RKP||(RKP=fetch('lib/rank/rank.json.gz?v='+RK_V).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
+rep("function scCall(L,pic){", r"""let RKT=null, RKP=null;
+function rkLoad(){ return RKP||(RKP=fetch('data/rank.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
 // 戦闘力 p の順位（自分より戦闘力が高い記事の数＋1）
 function rkOf(p){ if(!RKT||!(p>0)) return 0; const V=RKT.v; let lo=0, hi=V.length; while(lo<hi){ const m=lo+hi>>1; if(V[m][0]>p) lo=m+1; else hi=m; } return lo<V.length?V[lo][1]:RKT.n; }
 function scCall(L,pic){""")

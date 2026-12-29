@@ -1,9 +1,8 @@
 // 「全記事の中での順位」の表を作る：対戦に出せる記事すべての戦闘力を、画面と同じ計算で出して数える
-//   使い方（リポジトリの一番上で。mk_site.py で組み立てたあと）: node tools/rank_build.mjs <配布データの data> lib/rank/rank.json.gz
+//   使い方（リポジトリの一番上で）: node tools/rank_build.mjs <配布データの data> <書き出す先 rank.json.gz>。公開のとき（preview.yml）に毎回動く
 //   ・記事の読み込みは worker/src/engine.mjs、戦闘力の計算（scPw・SC_W）は game.js から取り出して使う。別に書き写さない
 //   ・対戦に出せない記事（保留・除外）は数えない
 //   ・出力：{n:記事の数, v:[戦闘力。大きい順の差分], c:[その戦闘力の記事の数]}。順位 = 自分より戦闘力が高い記事の数 + 1
-//   記事データの束（data.lock）か戦闘力の計算を変えたら、作り直して mk_site.py の RK_V を増やす
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

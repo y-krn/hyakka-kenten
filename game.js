@@ -2354,8 +2354,8 @@ function scView(r,L){ const m0=r.max[0], m1=r.max[1], lo=Math.min(m1,...r.log.ma
 /* 音：名前が出るときの上がる3音と、エラーの低い2音。カメラを開いたときに用意した音の出口を使う */
 function scTone(L,v){ try{ const t0=SCA.currentTime; for(const [d,f,n,ty] of L){ const o=SCA.createOscillator(), g=SCA.createGain(), t=t0+d; o.type=ty||'square'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.linearRampToValueAtTime(0,t+n); o.connect(g).connect(SCA.destination); o.start(t); o.stop(t+n+.02); } }catch(_){} }
 /* モノを呼び出す演出。終わるか、押されたら次へ進む */
-const RK_V=1; let RKT=null, RKP=null;
-function rkLoad(){ return RKP||(RKP=fetch('lib/rank/rank.json.gz?v='+RK_V).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
+let RKT=null, RKP=null;
+function rkLoad(){ return RKP||(RKP=fetch(HKD+'data/rank.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
 // 戦闘力 p の順位（自分より戦闘力が高い記事の数＋1）
 function rkOf(p){ if(!RKT||!(p>0)) return 0; const V=RKT.v; let lo=0, hi=V.length; while(lo<hi){ const m=lo+hi>>1; if(V[m][0]>p) lo=m+1; else hi=m; } return lo<V.length?V[lo][1]:RKT.n; }
 function scCall(L,pic){ document.querySelectorAll('.call').forEach(e=>e.remove()); let still=false; try{ still=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
