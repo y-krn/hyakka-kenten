@@ -2,7 +2,7 @@
    ・自信があるときだけ答え、少しでも迷ったら null を返して Gemma に任せる
    ・文字が写った写真には必ず迷う。軽い目は、紙に「バナナ」と書くとバナナに見えてしまうため（2026-12-28 に確かめた）。FW・FB は、文字の写った写真を見つける重み
    ・記事名のベクトルは、サーバーが100件ずつ作ってDB（see_vec）に置く。そろうまでは Gemma だけで動く。shelf.txt の記事を変えると作り直す */
-import { TITLES, SHELVES } from './mono.mjs';
+import { TITLES, SHELVES, FINE } from './mono.mjs';
 export const EYE = '@cf/google/embeddinggemma-2';
 const D = 256, N = TITLES.length, STEP = 100, PARTS = Math.ceil(N / STEP);
 const GAP = 0.025, SAME = 0.9, NEAR = 0.02, TEXT = -2;   // 2番目との差・同じ仲間とみなす近さ・仲間も答えに添える差・文字らしさの上限（実写511枚と文字の写真532枚で決めた）
@@ -11,7 +11,9 @@ const MID = [-179,-110,-13,-230,-150,44,17,75,-63,-994,-178,-170,-102,-18,-21,-5
 const unit = v => { let s = 0; for (let d = 0; d < D; d++) s += v[d] * v[d]; s = Math.sqrt(s) || 1; return Float64Array.from({ length: D }, (_, d) => v[d] / s); };
 const VER = (() => { let a = 0x811c9dc5; for (const c of TITLES.join('|')) a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; return 'a' + a.toString(36); })();
 const shelfOf = i => { for (const [k, n] of SHELVES) { if (i < n) return k; i -= n; } return ''; };
-export const shelfT = t => shelfOf(TITLES.indexOf(t)), eyeHas = t => TITLES.includes(t);   // 記事名 → 棚／端末の目が答えてよい記事か
+// 記事名 → 棚／端末の目が答えてよい記事か。端末の目だけが知っている細かい種類（柴犬に対するパグなど。tools/fine.txt）は、大きな名前の棚に入れる。軽い目の記事名には足さない
+const UP = new Map(FINE.flatMap(([b, l]) => l.split('|').map(t => [t, b])));
+export const shelfT = t => shelfOf(TITLES.indexOf(UP.get(t) || t)), eyeHas = t => UP.has(t) || TITLES.includes(t);
 // 写真のベクトル → { i, gap, text, near }
 export function look(v, B) {
   const u = unit(v); let text = FB; for (let d = 0; d < D; d++) text += u[d] * FW[d] / 100;

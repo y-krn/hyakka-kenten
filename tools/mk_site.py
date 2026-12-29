@@ -4786,7 +4786,9 @@ mct = [t for x in MC for t in x[2].split('|')]; assert len(mct) == len(set(mct))
 # 撮ったモノの名前 → 記事名（サーバー用）。tools/mono_names.txt と棚の表から作る。組み立てたら worker/src/mono.mjs に写す
 MN = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mono_names.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert all(len(x) == 2 for x in MN)
-open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\nexport const SHELVES = " + json.dumps([[x[0], len(x[2].split('|'))] for x in MC]) + ";   // 棚の印と、上の記事名が前から何件ずつその棚か\n")
+MF = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fine.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
+assert all(len(x) == 2 and x[0] in mct for x in MF) and not set(mct) & {t for x in MF for t in x[1].split('|')}
+open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\nexport const SHELVES = " + json.dumps([[x[0], len(x[2].split('|'))] for x in MC]) + ";   // 棚の印と、上の記事名が前から何件ずつその棚か\nexport const FINE = " + json.dumps(MF, ensure_ascii=False, separators=(',', ':')) + ";   // 端末の目だけが知っている細かい種類：[大きな名前, 細かい種類|…]（tools/fine.txt）\n")
 rep("\n</style>\n</head>", r"""
 .mc{margin-top:18px}.mc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:inherit;text-decoration:none;border-bottom:2px solid var(--ink);padding:6px 0;margin-bottom:10px;cursor:pointer}
 .mc-h b{font-family:var(--f-display);font-weight:400;font-size:18px;line-height:1.3}.mc-h span{flex:none;font-size:13px;color:var(--muted)}
@@ -5098,7 +5100,8 @@ rep("</style>", """.dexdlg li.got,.dexdlg li.got b{color:#111}.dexdlg li.got sma
 #   ・端末の目に自信があれば、写真を送らず記事名だけを /api/see に届け、「撮った証し」をもらう。迷ったらサーバーの画像AIに聞く
 #   ・画像AIの1日の上限に来たあとも、よくあるモノは続けて撮れる（境目を少しゆるめる）
 #   ・通信量の節約を選んでいる端末と、PLiCy に載せた版では使わない。lib/eye/ を直したら EY_V を増やす
-rep("async function scName(c,n){", """const EY_V=1; let EYW=null, EYR=false, EYN=0; const EYQ=new Map();
+#   ・2：犬種や和傘など、細かい種類（tools/fine.txt）も答える。自信がなければ「傘」のような大きな名前で答える（2026-12-29。作者「傘の種類を分けるのはわかりやすいけど、無料枠を消費するよね」）。サーバーに送る写真は増えない
+rep("async function scName(c,n){", """const EY_V=2; let EYW=null, EYR=false, EYN=0; const EYQ=new Map();
 function eyOn(){ if(EYW!==null||window.HK_ORIGIN||navigator.connection&&navigator.connection.saveData) return; const off=()=>{ if(EYW) EYW.terminate(); EYW=false; EYR=false; EYQ.forEach(f=>f(null)); EYQ.clear(); };
   try{ EYW=new Worker('lib/eye/worker.mjs?v='+EY_V,{type:'module'}); EYW.onerror=off; EYW.onmessage=e=>{ const d=e.data; if(d.ready) EYR=true; else if(d.dead) off(); else { const f=EYQ.get(d.id); EYQ.delete(d.id); if(f) f(d.r); } }; }catch(_){ EYW=false; } }
 // 写真 → {sure:自信がある, loose:たぶん合っている, titles:記事名}。使えないときと、3秒で終わらないときは null

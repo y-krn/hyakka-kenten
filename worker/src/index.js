@@ -857,7 +857,7 @@ async function seeWarn(env, req, day, n) {
   await (st === 204 ? env.DB.prepare("UPDATE see_use SET n = 204 WHERE day = ? AND who = 'w80'") : env.DB.prepare("DELETE FROM see_use WHERE day = ? AND who = 'w80'")).bind(day).run();
 }
 // 端末の目（lib/eye/）が見分けたモノ：写真は届かない。記事名を確かめて「撮った証し」を返すだけで、画像AIは使わない
-//   写真を見ていないので、端末の答えを信じることになる。答えられるのは身近なモノの約1,500記事だけに絞り、回数も数える
+//   写真を見ていないので、端末の答えを信じることになる。答えられるのは身近なモノの約1,500記事と、端末の目が知っている細かい種類（tools/fine.txt）だけに絞り、回数も数える
 async function seeEye(env, req, ctx, body) {
   const T = [...new Set(body.eye.slice(0, 3).map(String))].filter(eyeHas); if (!T.length) return json(env, req, { error: 'bad' }, 400);
   const day = now().slice(0, 10), who = 'e' + (pfCl(body.client) ? await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : await ipHash(env, req));
