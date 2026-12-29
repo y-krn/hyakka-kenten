@@ -9,6 +9,6 @@
 # スマホの中でモノを見分ける部品（約10MB）。?v= が変わるまで読み直さない
 /lib/eye/*
   Cache-Control: public, max-age=31536000, immutable
-# 「リンクで仲間を呼ぶ」の行き先（約5MB、64個）。?v= が変わるまで読み直さない
+# 「リンクで仲間を呼ぶ」の行き先（約5MB、64個）。公開の直後に「まだない」という返事を長く覚え込まないよう、1日だけ覚える
 /lib/road/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400

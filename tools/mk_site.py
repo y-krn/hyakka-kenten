@@ -5220,7 +5220,7 @@ const rdGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(RD_KEY)||'{}'); r
 const rdHtml=(t,s)=>{ const n=esc(rdNm(t)), x=esc(s); return x.includes(n)?x.replace(n,()=>`<mark>${n}</mark>`):x; };   // 文の中の名前に印を付ける
 // たどった道を残す：{記事名:[表示名, 日, 時刻, 道（モノから順の記事名）, つながりの1文]}
 function rdAdd(t,nm,road,s){ const o=rdGet(), nw=!Object.prototype.hasOwnProperty.call(o,t); o[t]=[nm,jstDay(),Date.now(),road,s]; const ks=Object.keys(o); if(ks.length>RD_MAX) ks.sort((a,b)=>o[a][2]-o[b][2]).slice(0,ks.length-RD_MAX).forEach(k=>delete o[k]); try{ localStorage.setItem(RD_KEY,JSON.stringify(o)); }catch(_){} return nw; }
-function rdFile(k){ if(!RDF[k]) RDF[k]=fetch('lib/road/'+k+'.json.gz?v='+RD_V).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete RDF[k]; throw e; }); return RDF[k]; }
+function rdFile(k){ if(!RDF[k]) RDF[k]=fetch('lib/road/'+k+'.json.gz?v='+RD_V).then(r=>{ if(!r.ok) throw 0; return r; }).catch(()=>scWait(1500).then(()=>fetch('lib/road/'+k+'.json.gz?v='+RD_V,{cache:'reload'}))).then(async r=>{ if(!r.ok) throw new Error(r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e=>{ delete RDF[k]; throw e; }); return RDF[k]; }
 // 記事 t の行き先を3つ。良い行き先ほど出やすいくじで、なるべく違う種類（人・作品・歴史・場所・自然・ほか）を混ぜる
 async function rdPick(t,road){ const L=(await rdFile(fnv(t)%64))[t]||[], ng=new Set([...scFd(),...road,scBoss()]), Q=L.filter(x=>!ng.has(x[0])).map((x,k)=>[Math.random()**(1+k*.18),x]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]), out=[], kd=new Set();
   const add=async x=>{ const i=await loadTitle(x[0]).catch(()=>-1); if(i>=0&&F[i][1]===x[0]&&!BLOCK.has(i)&&!NORAND.has(x[0])){ out.push({t:x[0],s:x[1],i}); kd.add(x[2]); return true; } return false; };
@@ -5228,7 +5228,7 @@ async function rdPick(t,road){ const L=(await rdFile(fnv(t)%64))[t]||[], ng=new 
 const rdRows=L=>`<div class="rd-l">${L.map((x,k)=>`<a href="#scan" role="button" data-rd="${k}"><b>${esc(F[x.i][0])}</b><span>${rdHtml(x.t,x.s)}</span></a>`).join('')}</div>`, rdPath=P=>`<div class="rd-p">${P.map(t=>`<span>${esc(rdNm(t))}</span>`).join('<i>→</i>')}</div>`;
 // 試合の終わりの札に、3つの行き先を出す
 async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; const root=L.t;
-  const step=async(t,road,x)=>{ let N=[]; if(road.length<3) try{ N=await (road.length===1&&L.rd||rdPick(t,road)); }catch(_){} if(!box.isConnected||!N.length&&!x) return;
+  const step=async(t,road,x)=>{ let N=[]; if(road.length<3) try{ N=await (road.length===1&&!x&&L.rd?L.rd.catch(()=>rdPick(t,road)):rdPick(t,road)); }catch(_){} if(!box.isConnected||!N.length&&!x) return;
     box.innerHTML=(x?`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button>`:'')+(N.length?`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`:'')+'<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>';
     const nx=$('#scnx'); if(x&&nx) nx.className='btn'; if(x) $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); };
     box.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); (x?box:e).scrollIntoView({block:'start'}); };
