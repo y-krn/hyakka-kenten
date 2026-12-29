@@ -5208,31 +5208,6 @@ rep(":''}`; tdRec();", ":''}`;"); rep("renderRec(); tdRec();", "renderRec();"); 
 s = s.replace(':is(#today,#tdrec)', '#today')
 rep("<small>戦績・技図鑑・称号</small>", "<small>大物図鑑・技図鑑・称号</small>")
 
-# ---- 233. 撮った瞬間に、全記事の中での順位を出す（2026-12-29。作者「芯はバーコードバトラーのWikipedia版」「進めて」。先に試したリンクの3択は「無理矢理感を感じる」ので外した）
-#   ・呼び出しの演出で、戦闘力のすぐ下に「1,409,872記事中 6,190位」と出す。順位は記事の総数から一気に駆け上がる。モノ図鑑で選んだモノにも出す
-#   ・順位の表 data/rank.json.gz（約12KB）は Git に入れず、公開のたびに、その時の束（data.lock）から tools/rank_build.mjs で計算する（約30秒）。束を切り替えると、記事の数も順位も一緒に変わる（作者「記事の数が変動したらどうするの」）
-#   ・端末には順位を残さない。モノ図鑑の順位は、いつも今の束での値
-#   ・表を読めなかったときは、順位を出さずに今までどおり進む。PLiCy 版にはスキャンがないので関わらない
-rep("function scCall(L,pic){", r"""let RKT=null, RKP=null;
-function rkLoad(){ return RKP||(RKP=fetch('data/rank.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
-// 戦闘力 p の順位（自分より戦闘力が高い記事の数＋1）
-function rkOf(p){ if(!RKT||!(p>0)) return 0; const V=RKT.v; let lo=0, hi=V.length; while(lo<hi){ const m=lo+hi>>1; if(V[m][0]>p) lo=m+1; else hi=m; } return lo<V.length?V[lo][1]:RKT.n; }
-function scCall(L,pic){""")
-rep("  await scCall(L,w.pic);\n", "  await Promise.race([rkLoad(),scWait(1500)]); L.rk=rkOf(p); await scCall(L,w.pic);\n")
-rep("""戦闘力 <i>${still?scNum(L.p):'0'}</i></div></div><div class="cfl">""", """戦闘力 <i>${still?scNum(L.p):'0'}</i></div>${L.rk?`<div class="crk"><small>${scNum(RKT.n)}記事中</small><span><b>${scNum(still?L.rk:RKT.n)}</b>位</span></div>`:''}</div><div class="cfl">""")
-rep("setTimeout(()=>{ n.textContent=scNum(L.p); },1500)];", """setTimeout(()=>{ n.textContent=scNum(L.p); },1500)], K=L.rk&&e.querySelector('.crk b'), ex=K?1500:0;
-  if(K&&!still){ const g=()=>{ if(!e.isConnected) return; const k=Math.max(0,Math.min(1,(performance.now()-t0-1650)/850)); K.textContent=scNum(Math.round(Math.exp(Math.log(RKT.n)+(Math.log(L.rk)-Math.log(RKT.n))*(1-(1-k)**2)))); if(k<1) requestAnimationFrame(g); }; g(); T.push(setTimeout(()=>{ K.textContent=scNum(L.rk); e.querySelector('.crk').classList.add('on'); scTone([[0,L.rk<=RKT.n/100?1568:1047,.22]],.07); },2520)); }""")
-rep("T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650));", "T.push(setTimeout(ok,2350+ex),setTimeout(()=>e.remove(),2650+ex));")
-rep("async function scSee(){ scAudio(); eyOn();", "async function scSee(){ scAudio(); eyOn(); rkLoad();")
-rep("async function scObFile(f){ eyOn();", "async function scObFile(f){ eyOn(); rkLoad();")
-rep("""戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>""", """戦闘力 <b>${scNum(one[1][4])}</b></span>${RKT?`<small>${scNum(RKT.n)}記事中 ${scNum(rkOf(one[1][4]))}位</small>`:''}`:''}</div></div>""")
-rep("  wdBind(el); mnFill(top);", "  if(one&&!RKT) rkLoad().then(t=>{ if(t) wdDraw(); }); wdBind(el); mnFill(top);")
-rep("\n</style>\n</head>", """
-.call:has(.crk){animation-delay:3.85s}
-.call .crk{display:flex;flex-direction:column;align-items:center;color:#fff;font-weight:700;animation:fellPop .28s 1.6s cubic-bezier(.3,1.5,.5,1) both;text-shadow:0 2px 0 #111,0 0 6px rgba(0,0,0,.6)}.call .crk small{font-size:14px}.call .crk span{font-size:22px;white-space:nowrap}.call .crk b{display:inline-block;animation:none;-webkit-text-stroke-width:8px;font-size:44px;line-height:1.15;margin-right:4px;font-variant-numeric:tabular-nums}.call .crk.on b{color:var(--hl)}
-</style>
-</head>""")
-
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

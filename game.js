@@ -2207,10 +2207,10 @@ function mcRule(t,g){ g=g||{}; const m=t.match(/^(.+) \((.+)\)$/), b=m?m[1]:t, c
   for(const x of [c,...C,m?m[2]:'']) if(x) for(const [k,r] of MC_R) if(k!=='x'&&r.test(x)) return k; return 'x'; }
 const mnGrid=(L,on)=>{ const P=mnGet(); return `<div class="mn-g">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===on}">${mnPic(P,t,x[0])}<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`).join('')}</div>`; };
 function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
-  el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small>${one[1][4]>0?`<span class="pwt">戦闘力 <b>${scNum(one[1][4])}</b></span>${RKT?`<small>${scNum(RKT.n)}記事中 ${scNum(rkOf(one[1][4]))}位</small>`:''}`:''}</div></div>
+  el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small>${one[1][4]>0?`<span class="pwt">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>
     ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div><div class="fsub" id="wdmsg" aria-live="polite"></div>
     <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n?`<div><button type="button" class="btn small" id="wdall">すべて見る</button></div>`:''}`;
-  if(one&&!RKT) rkLoad().then(t=>{ if(t) wdDraw(); }); wdBind(el); mnFill(top); if($('#wdall')) $('#wdall').onclick=()=>{ MCSEL=''; wdOpen(); }; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
+  wdBind(el); mnFill(top); if($('#wdall')) $('#wdall').onclick=()=>{ MCSEL=''; wdOpen(); }; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
   const use=async f=>{ say('読み込んでいます…'); let i=-1; try{ i=await loadTitle(t); }catch(_){ return say('読み込めませんでした。もう一度押してください'); } if(i<0||BLOCK.has(i)) return say('この記事は、いまは出せません'); say(''); f(i); };
   $('#wdfr').onclick=()=>use(async i=>{ if(isChamp(i)) return say('いまの王者なので、自由対戦には出せません'); sel[0]=i; streak={idx:null,n:0}; if(!pickOK(1)||sel[1]===i) sel[1]=await rnd([i]); renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); });
   if($('#wdbk')) $('#wdbk').onclick=()=>bkGo(t);
@@ -2296,7 +2296,7 @@ async function scAskAI(c,n,eye){ let d, st=0; const ac=new AbortController(), tm
   if(st===429||d.error==='off') return {off:true,say:`今日はもう、モノを見分けられません\n${bkList().length?'「図鑑から選ぶ」で、集めたモノが挑めます':`「${bwLb()}」で対戦を楽しめます`}`}; if(st!==200) return {say:'見分けられませんでした\nもう一度試してください'};
   if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none}; const H=Array.isArray(d.hits)?d.hits:[], g=sgGot(), L=sgDay(), sg=H.find(h=>L.includes(h.title)&&!g.includes(h.title)), h=sg||H[0];
   return h?{...h,k:h.title,sg:!!sg||L.includes(h.title),shelf:h===H[0]&&MC.some(m=>m[0]===d.shelf)?d.shelf:''}:{say:`「${String(d.names[0]).replace(/\s+/g,' ')}」の記事が見つかりません\nほかのモノを写してください`}; }
-async function scSee(){ scAudio(); eyOn(); rkLoad(); const el=$('#scan'), my=++SCT;
+async function scSee(){ scAudio(); eyOn(); const el=$('#scan'), my=++SCT;
   el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video></div><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
   $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), cam=el.querySelector('.sc-cam'), tx=$('#sctx'), b=$('#scsh'); el.scrollIntoView({block:'start'});
   try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
@@ -2318,7 +2318,7 @@ async function scShot(f){ const b=new Uint8Array(await f.arrayBuffer()), v=new D
   if(b[0]===0xff&&b[1]===0xd8){ for(let p=2;p+4<n&&b[p]===0xff;){ const k=b[p+1]; if(k===0xda) break; const z=v.getUint16(p+2); if(k===0xe1&&id(p+4,'Exif\0\0')) return read(p+10); p+=2+z; } return false; }
   for(let p=b.indexOf(0x45);p>=0&&p<n-14;p=b.indexOf(0x45,p+1)) if(id(p,'Exif\0\0')&&read(p+6)||id(p,'EXIF')&&(read(p+8)||id(p+8,'Exif\0\0')&&read(p+14))) return true;   // HEIC・WebP など
   return false; }
-async function scObFile(f){ eyOn(); rkLoad(); const my=++SCT, el=$('#scan'); let c=null;
+async function scObFile(f){ eyOn(); const my=++SCT, el=$('#scan'); let c=null;
   try{ const im=await createImageBitmap(f); c=scSq(im,im.width,im.height); c._ph=true; if(my!==SCT) return; }catch(_){ if(my===SCT) scIdle('写真を開けませんでした\n別の写真を選んでください'); return; }
   try{ if(!await scShot(f).catch(()=>false)){ if(my===SCT) scIdle('保存した画像は呼び出せません\n自分で撮った、元の写真を選んでください',c); return; } if(my!==SCT) return;
     el.innerHTML=scHead()+'<div class="sc-pv"></div><div class="sc-txt" id="sctx" aria-live="polite">見分けています…</div>'; el.querySelector('.sc-pv').append(c); el.querySelector('.sc-pv').scrollIntoView({block:'center'});
@@ -2339,7 +2339,7 @@ async function scFight(t,i,b,my,w){ const o=scGet(), first=!o.max, max=o.max||sc
   const base=Math.max(1,Math.round(p*(win?2:Math.max(.2,Math.min(1,1-r.hp[1]/r.max[1]))))), dmg=base+up, h1=Math.max(0,h0-dmg), dead=h1<=0;
   o.max=max; o.hp=h1; o.fd=[...new Set([...scFd(),t])]; o.used.push([t,name,dmg]); if(w.bk) o.bk=1; if(w.sg) o.sg=[...new Set([...(Array.isArray(o.sg)?o.sg:[]),t])]; const isNew=!!w.proof&&!w.bk&&wdAdd(t,name,w.proof,p,w.shelf); if(isNew) o.nw=(o.nw||0)+1; if(w.proof&&!w.bk) mnPut(t,w.pic); if(dead&&(!o.best||o.used.length<o.best)) o.best=o.used.length; scSet(o); mrScan(o,{p,win,q:scPw(b)}); if(w.proof) wdDraw();
   const cam=!!$('#scan .sc-cam'), L={name,p,win,first,max,h0,h1,base,up,dmg,dead,isNew,t,o,proof:!!w.proof,nx:cam?'次を撮る':w.bk&&bkList().length?'次を選ぶ':'スキャンに戻る',go:''};
-  await Promise.race([rkLoad(),scWait(1500)]); L.rk=rkOf(p); await scCall(L,w.pic);
+  await scCall(L,w.pic);
   await new Promise(done=>{ L.done=done; MODE=null; ORIG={k:'scan',live:L}; startBattle([i,b]); if(!ringOn()) done(); });
   w.go=L.go; if(!dead||my!==SCT) return dead; scStop(); scIdle();
   if(L.go==='again'){ scAgain(); if(cam) scSee(); else $('#scan').scrollIntoView({block:'start'}); } else if(L.go==='words') $('#words').scrollIntoView({block:'start'}); return true; }
@@ -2354,18 +2354,13 @@ function scView(r,L){ const m0=r.max[0], m1=r.max[1], lo=Math.min(m1,...r.log.ma
 /* 音：名前が出るときの上がる3音と、エラーの低い2音。カメラを開いたときに用意した音の出口を使う */
 function scTone(L,v){ try{ const t0=SCA.currentTime; for(const [d,f,n,ty] of L){ const o=SCA.createOscillator(), g=SCA.createGain(), t=t0+d; o.type=ty||'square'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.linearRampToValueAtTime(0,t+n); o.connect(g).connect(SCA.destination); o.start(t); o.stop(t+n+.02); } }catch(_){} }
 /* モノを呼び出す演出。終わるか、押されたら次へ進む */
-let RKT=null, RKP=null;
-function rkLoad(){ return RKP||(RKP=fetch(HKD+'data/rank.json.gz?v='+VER).then(async r=>{ if(!r.ok) throw new Error(r.status); const j=JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); let p=0, a=1; RKT={n:j.n,v:j.v.map((d,k)=>{ p=k?p-d:d; const x=[p,a]; a+=j.c[k]; return x; })}; return RKT; }).catch(()=>{ RKP=null; return null; })); }
-// 戦闘力 p の順位（自分より戦闘力が高い記事の数＋1）
-function rkOf(p){ if(!RKT||!(p>0)) return 0; const V=RKT.v; let lo=0, hi=V.length; while(lo<hi){ const m=lo+hi>>1; if(V[m][0]>p) lo=m+1; else hi=m; } return lo<V.length?V[lo][1]:RKT.n; }
 function scCall(L,pic){ document.querySelectorAll('.call').forEach(e=>e.remove()); let still=false; try{ still=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
   const N=L.name.length<9?[L.name]:fellNm(L.name), top=Math.max(...N.map(x=>x.length)), e=document.createElement('div'), tg=L.up?'さがしもの発見！':L.isNew?'はじめて！':''; e.className='call'+(L.p>=8000?' t3':L.p>=2500?' t2':''); e.setAttribute('aria-hidden','true');
-  const g=tg?`<span class="ctg">${tg}</span>`:''; e.innerHTML=`<div class="cbg"></div><div class="cbx">${pic?`<div class="cph">${g}</div>`:g}<b style="font-size:min(${Math.floor(86/top)}vw,76px)">${N.map(esc).join('<br>')}</b><div class="cpw">戦闘力 <i>${still?scNum(L.p):'0'}</i></div>${L.rk?`<div class="crk"><small>${scNum(RKT.n)}記事中</small><span><b>${scNum(still?L.rk:RKT.n)}</b>位</span></div>`:''}</div><div class="cfl"></div>`;
+  const g=tg?`<span class="ctg">${tg}</span>`:''; e.innerHTML=`<div class="cbg"></div><div class="cbx">${pic?`<div class="cph">${g}</div>`:g}<b style="font-size:min(${Math.floor(86/top)}vw,76px)">${N.map(esc).join('<br>')}</b><div class="cpw">戦闘力 <i>${still?scNum(L.p):'0'}</i></div></div><div class="cfl"></div>`;
   if(pic){ const c=document.createElement('canvas'); c.width=pic.width; c.height=pic.height; c.getContext('2d').drawImage(pic,0,0); e.querySelector('.cph').prepend(c); }
   document.body.append(e); const n=e.querySelector('.cpw i'), t0=performance.now(); if(!still){ n.style.minWidth=(scNum(L.p).length*.66)+'em'; n.style.textAlign='right'; const up=()=>{ if(!e.isConnected) return; const k=Math.max(0,Math.min(1,(performance.now()-t0-850)/600)); n.textContent=scNum(Math.round(L.p*(1-(1-k)**3))); if(k<1) requestAnimationFrame(up); }; up(); }
-  scTone([[.55,523,.12],[.67,659,.12],[.79,L.p>=2500?1047:784,.3]],.07); const T=[setTimeout(()=>{ if(e.isConnected&&L.p>=8000) oshiTape(); },700),setTimeout(()=>{ n.textContent=scNum(L.p); },1500)], K=L.rk&&e.querySelector('.crk b'), ex=K?1500:0;
-  if(K&&!still){ const g=()=>{ if(!e.isConnected) return; const k=Math.max(0,Math.min(1,(performance.now()-t0-1650)/850)); K.textContent=scNum(Math.round(Math.exp(Math.log(RKT.n)+(Math.log(L.rk)-Math.log(RKT.n))*(1-(1-k)**2)))); if(k<1) requestAnimationFrame(g); }; g(); T.push(setTimeout(()=>{ K.textContent=scNum(L.rk); e.querySelector('.crk').classList.add('on'); scTone([[0,L.rk<=RKT.n/100?1568:1047,.22]],.07); },2520)); }   // 描画が間引かれる端末でも、数字は必ず出し切る
-  return new Promise(ok=>{ T.push(setTimeout(ok,2350+ex),setTimeout(()=>e.remove(),2650+ex)); e.onclick=()=>{ T.forEach(clearTimeout); e.remove(); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); ok(); }; }); }
+  scTone([[.55,523,.12],[.67,659,.12],[.79,L.p>=2500?1047:784,.3]],.07); const T=[setTimeout(()=>{ if(e.isConnected&&L.p>=8000) oshiTape(); },700),setTimeout(()=>{ n.textContent=scNum(L.p); },1500)];   // 描画が間引かれる端末でも、数字は必ず出し切る
+  return new Promise(ok=>{ T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650)); e.onclick=()=>{ T.forEach(clearTimeout); e.remove(); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); ok(); }; }); }
 /* エラーの札。x は「理由\n次にすること」。pic があれば、どの写真のことかも出す */
 const scEr=(x,pic)=>{ const [a,b]=String(x).split('\n'); return `<div class="sc-er${pic?' p':''}" role="alert">${pic?`<img src="${pic.toDataURL('image/jpeg',.7)}" alt="">`:''}<span><b>${esc(a)}</b>${esc(b||'')}</span></div>`; };
 const scBuzz=()=>{ scTone([[0,196,.12,'sawtooth'],[.15,147,.22,'sawtooth']],.06); try{ navigator.vibrate&&navigator.vibrate([60,60,60]); }catch(_){} };
