@@ -5243,6 +5243,20 @@ rep("  if(!why[0]&&!why[1]){ const ch=", "  if(!FREE&&(why[0]||why[1])) scIdle(`
 #   カメラが見つからないときだけ文を変える。アプリの中のブラウザなど、カメラの機能がないときは今までどおり
 rep(":'このブラウザではカメラが使えません\\n写真を選ぶか、", ":e&&e.name==='NotFoundError'?'カメラが見つかりません\\nスマホで開くか、撮った写真を選んでください':'このブラウザではカメラが使えません\\n写真を選ぶか、")
 
+# ---- 238. 金の印の条件を「初めて撮ったモノで、とどめを刺す」に変える（2026-12-29。作者「進めて」）
+#   強いモノを毎日撮り直すより、新しいモノを探すほうが印に近づくように。強さや削る量は変えない。228番の条件（撮ったモノだけで倒す）で付いた印は残す
+#   「初めて」は、とどめのモノがその1戦でモノ図鑑に加わったとき。今日の記録（hk-scan4）の gn に残す
+#   図鑑は500種類で古いモノから消えていて、消えたモノがまた「初めて」になってしまうので、3,000種類まで残す。消すときは、撮った証しのない昔の言葉から
+rep("if(dead&&!s.bk) o.g[s.b]=1;", "if(dead&&s.gn) o.g[s.b]=1;")
+rep("if(isNew) o.nw=(o.nw||0)+1;", "if(isNew) o.nw=(o.nw||0)+1; if(dead&&isNew) o.gn=1;")
+rep("used:[],nw:0,bk:0});", "used:[],nw:0,bk:0,gn:0});")
+rep("<b>伐</b>${L.o.bk?'':'<i class=\"gm\">金</i>'}", "<b>伐</b>${L.isNew?'<i class=\"gm\">金</i>':''}")
+rep("mute=fellSnd(hit,!L.o.bk); try{ fellFx(e,N,hit,!L.o.bk); }", "mute=fellSnd(hit,L.isNew); try{ fellFx(e,N,hit,L.isNew); }")
+rep("${o.bk?'':`<small>${gmTx()} 撮ったモノだけで討伐</small>`}", "${L.isNew?`<small>${gmTx()} 初めて撮ったモノで、とどめ</small>`:''}")
+rep("その日に撮ったモノだけで倒すと、金の印", "初めて撮ったモノでとどめを刺すと、金の印")
+rep("WD_MAX=500;", "WD_MAX=3000;")
+rep("ks.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0));", "ks.sort((a,b)=>(o[a][3]?1:0)-(o[b][3]?1:0)||(o[a][2]||0)-(o[b][2]||0));")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
