@@ -5071,6 +5071,28 @@ rep("ko','一撃必殺','1種類だけで大物を討伐した'", "ko','一撃�
 rep("""    <div class="two"><button type="button" class="btn" id="wdth">""", """    ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}<div class="two"><button type="button" class="btn" id="wdth">""")
 rep("  $('#wdth').onclick=()=>{ if(!THRONE)", "  if($('#wdbk')) $('#wdbk').onclick=()=>bkGo(t);\n  $('#wdth').onclick=()=>{ if(!THRONE)")
 
+# ---- 228. 撮ったモノだけで倒した大物に、金の印（2026-12-29。作者の感想待ち）
+#   その日に撮ったモノだけで（モノ図鑑のモノを使わずに）倒した大物に付く。強さや勝敗には関わらない。記録は hk-mrec の g（{大物:1}）。大物の一覧は「大物図鑑」
+rep("o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&!s.bk&&s.used.length===1)", "o.b[s.b]=(+o.b[s.b]||0)+1; } if(dead&&!s.bk) o.g[s.b]=1; if(dead&&!s.bk&&s.used.length===1)")
+rep("if(!o.b||typeof o.b!=='object') o.b={}; if(o.th===undefined)", "if(!o.b||typeof o.b!=='object') o.b={}; if(!o.g||typeof o.g!=='object'){ o.g={}; const n=lsJ('hk-scan4')||{}; for(const t in o.b) if(!(n.bk&&n.b===t)) o.g[t]=1; } if(o.th===undefined)")   # g がまだない端末：モノ図鑑から挑めるようになる前の討伐は、どれも撮ったモノだけ
+rep("const mrState=()=>{ if(window.HK_ORIGIN)", r"""const gmTx=()=>'<i class="gm" role="img" aria-label="金の印">金</i>';
+function bsBind(){ const b=$('#bsbtn'); if(b) b.onclick=bsOpen; }
+function bsOpen(){ const o=mrGet(), n=SC_BOSS.filter(t=>o.b[t]>0).length, g=SC_BOSS.filter(t=>o.g[t]).length; let dl=$('#bsdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='bsdlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','大物図鑑'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  dl.innerHTML=`<div class="dexh"><h2>大物図鑑</h2><button type="button" class="btn small" id="bsx">閉じる</button></div><div class="dexsum"><b>${n}</b>／${SC_BOSS.length}<span>${gmTx()} ${g}</span></div><div class="dexbar"><i style="width:${(n/SC_BOSS.length*100).toFixed(1)}%"></i></div><div class="fsub" style="margin-bottom:10px">その日に撮ったモノだけで倒すと、金の印</div><ul>${SC_BOSS.map(t=>o.b[t]>0?`<li class="got${o.g[t]?' t2':''}"><b>${esc(t)}${o.g[t]?gmTx():''}</b></li>`:'<li><b>？？？</b></li>').join('')}</ul>`;
+  $('#bsx').onclick=()=>dl.close(); if(!dl.open) dl.showModal(); dl.scrollTop=0; }
+const mrState=()=>{ if(window.HK_ORIGIN)""")
+rep("put('#mr2',mrKill(o));", "put('#mr2',mrKill(o)); { const p=$('#bsp'); if(p){ p.textContent=SC_BOSS.filter(t=>o.b[t]>0).length+'／'+SC_BOSS.length; colP(p); } }")
+rep("${[['dexbtn','技図鑑','dexp'],['achbtn','称号','achp']].map(", "${[['bsbtn','大物図鑑','bsp'],['dexbtn','技図鑑','dexp'],['achbtn','称号','achp']].map(")
+rep("setTimeout(mrDraw,0); dexBind(); achBind(); return; }", "setTimeout(mrDraw,0); bsBind(); dexBind(); achBind(); return; }")
+rep('<b>${esc(scBn())}</b><div class="sc-hp"', '<b>${esc(scBn())}${mrGet().g[scBoss()]?gmTx():\'\'}</b><div class="sc-hp"')
+rep("種類で討伐</h3>${o.nw?", "種類で討伐</h3>${o.bk?'':`<small>${gmTx()} 撮ったモノだけで討伐</small>`}${o.nw?")
+rep('<div class="fko">討伐</div>', '<div class="fko">討伐${L.o.bk?\'\':\'<i class="gm">金</i>\'}</div>')
+rep("</style>", """.dexdlg li.got,.dexdlg li.got b{color:#111}.dexdlg li.got small{color:#555}
+.gm{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;margin-left:6px;vertical-align:middle;border:2px solid #7a5a00;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0 0,#ffd400 45%,#d79a00 100%);color:#4a3500;font-family:var(--f-display);font-style:normal;font-weight:400;font-size:12px;line-height:1}.sc-end small .gm,.dexsum .gm{margin-left:0}.dexsum .gm{margin-right:2px}
+.fell .fko{position:relative}.fell .fko .gm{position:absolute;right:-26px;top:-34px;width:84px;height:84px;margin:0;border-width:5px;font-size:44px;-webkit-text-stroke:0;text-shadow:none;transform:rotate(12deg);animation:fellGm .3s 1.75s cubic-bezier(.5,0,.8,.6) both}@keyframes fellGm{from{opacity:0;transform:rotate(-20deg) scale(3)}to{opacity:1;transform:rotate(12deg)}}
+@media (max-height:520px){.fell .fko .gm{width:46px;height:46px;font-size:24px;top:-14px;right:-30px;border-width:3px}}
+</style>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
