@@ -5227,12 +5227,13 @@ async function rdPick(t,road){ const L=(await rdFile(fnv(t)%64))[t]||[], ng=new 
   const rest=[]; for(const x of Q){ if(out.length>2) break; if(kd.has(x[2])||!await add(x)) rest.push(x); } for(const x of rest){ if(out.length>2) break; if(!out.some(y=>y.t===x[0])) await add(x); } return out; }
 const rdRows=L=>`<div class="rd-l">${L.map((x,k)=>`<a href="#scan" role="button" data-rd="${k}"><b>${esc(F[x.i][0])}</b><span>${rdHtml(x.t,x.s)}</span></a>`).join('')}</div>`, rdPath=P=>`<div class="rd-p">${P.map(t=>`<span>${esc(rdNm(t))}</span>`).join('<i>→</i>')}</div>`;
 // 試合の終わりの札に、3つの行き先を出す
-async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; const root=L.t;
-  const step=async(t,road,x)=>{ let N=[]; if(road.length<3) try{ N=await (road.length===1&&!x&&L.rd?L.rd.catch(()=>rdPick(t,road)):rdPick(t,road)); }catch(_){} if(!box.isConnected||!N.length&&!x) return;
-    box.innerHTML=(x?`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button>`:'')+(N.length?`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`:'')+'<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>';
-    const nx=$('#scnx'); if(x&&nx) nx.className='btn'; if(x) $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); };
-    box.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); (x?box:e).scrollIntoView({block:'start'}); };
-  await step(root,[root],null); }
+async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; let at=0;
+  const step=async(t,road,x)=>{ const my=++at, more=N=>{ if(!N.length) return; const d=document.createElement('div'); d.className='rd-m'; d.innerHTML=`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`; if(x) box.querySelector('.rd-s').before(d); else { box.innerHTML='<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>'; box.prepend(d); }
+      d.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); if(!x) e.scrollIntoView({block:'start'}); };
+    if(x){ box.innerHTML=`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button><div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>`;   // 選んだ記事はすぐ出し、その先の3つは読めてから足す
+      const nx=$('#scnx'); if(nx) nx.className='btn'; $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); }; box.scrollIntoView({block:'start'}); }
+    if(road.length>2) return; let N=[]; try{ N=await (x?rdPick(t,road):L.rd.catch(()=>rdPick(t,road))); }catch(_){} if(my===at&&box.isConnected) more(N); };
+  await step(L.t,[L.t],null); }
 const scAgain=()=>{""")
 rep("async function scFight(t,i,b,my,w){ const o=scGet(),", "async function scFight(t,i,b,my,w){ const RD=w.road, o=scGet(),")
 rep("if(w.proof) wdDraw();\n", "if(RD) rdAdd(t,name,RD,w.rs); if(w.proof||RD) wdDraw();\n")
@@ -5251,7 +5252,7 @@ rep("""<div class="reads"><span>記事を読む</span><a href="https://ja.wikipe
 rep("function wdBind(el,after){", """const rdLog=t=>{ const L=Object.entries(rdGet()).filter(e=>Array.isArray(e[1])&&Array.isArray(e[1][3])&&e[1][3][0]===t).sort((a,b)=>b[1][2]-a[1][2]); return L.length?`<div class="rd-g"><h4>ここから出会った記事<small>${L.length}</small></h4>${L.map(([k,x])=>`<div>${rdPath(x[3])}<p>${rdHtml(k,String(x[4]))}</p><div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(k)}" target="_blank" rel="noopener">${esc(x[0])} ↗</a></div></div>`).join('')}<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div></div>`:''; };
 function wdBind(el,after){""")
 rep("\n</style>\n</head>", """
-.sc-end,.rd{scroll-margin-top:56px}.rd{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rd h4,.rd-g h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:18px}.rd-g h4 small{margin-left:8px;font-size:13px;color:var(--muted)}
+.sc-end,.rd{scroll-margin-top:56px}.rd-m{display:flex;flex-direction:column;gap:10px}.rd{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rd h4,.rd-g h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:18px}.rd-g h4 small{margin-left:8px;font-size:13px;color:var(--muted)}
 .rd-l{display:flex;flex-direction:column;gap:8px;text-align:left}.rd-l a{display:block;border:1px solid var(--line);border-radius:6px;padding:10px 12px;color:inherit;text-decoration:none;background:var(--bg)}.rd-l a:active{border-color:var(--ink)}.rd-l b{display:block;font-size:16px;overflow-wrap:anywhere}.rd-l span{display:block;margin-top:2px;font-size:13px;line-height:1.55;color:var(--muted)}
 .rd mark,.rd-g mark{background:linear-gradient(transparent 62%,#ffe27a 62%);color:inherit;font-weight:700}
 .rd-p{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 8px;font-size:13px}.rd-p i{font-style:normal;color:var(--muted)}.rd-p span:last-child{font-weight:700}

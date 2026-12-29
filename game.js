@@ -2282,12 +2282,13 @@ async function rdPick(t,road){ const L=(await rdFile(fnv(t)%64))[t]||[], ng=new 
   const rest=[]; for(const x of Q){ if(out.length>2) break; if(kd.has(x[2])||!await add(x)) rest.push(x); } for(const x of rest){ if(out.length>2) break; if(!out.some(y=>y.t===x[0])) await add(x); } return out; }
 const rdRows=L=>`<div class="rd-l">${L.map((x,k)=>`<a href="#scan" role="button" data-rd="${k}"><b>${esc(F[x.i][0])}</b><span>${rdHtml(x.t,x.s)}</span></a>`).join('')}</div>`, rdPath=P=>`<div class="rd-p">${P.map(t=>`<span>${esc(rdNm(t))}</span>`).join('<i>→</i>')}</div>`;
 // 試合の終わりの札に、3つの行き先を出す
-async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; const root=L.t;
-  const step=async(t,road,x)=>{ let N=[]; if(road.length<3) try{ N=await (road.length===1&&!x&&L.rd?L.rd.catch(()=>rdPick(t,road)):rdPick(t,road)); }catch(_){} if(!box.isConnected||!N.length&&!x) return;
-    box.innerHTML=(x?`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button>`:'')+(N.length?`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`:'')+'<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>';
-    const nx=$('#scnx'); if(x&&nx) nx.className='btn'; if(x) $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); };
-    box.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); (x?box:e).scrollIntoView({block:'start'}); };
-  await step(root,[root],null); }
+async function rdDraw(L,e){ const box=e.querySelector('.rd'); if(!box) return; let at=0;
+  const step=async(t,road,x)=>{ const my=++at, more=N=>{ if(!N.length) return; const d=document.createElement('div'); d.className='rd-m'; d.innerHTML=`<h4>${x?'さらに先へ':'リンクをたどって仲間を呼ぶ'}</h4>${rdRows(N)}`; if(x) box.querySelector('.rd-s').before(d); else { box.innerHTML='<div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>'; box.prepend(d); }
+      d.querySelectorAll('[data-rd]').forEach(a=>a.onclick=ev=>{ ev.preventDefault(); const y=N[+a.dataset.rd]; scTone([[0,784,.07],[.08,1047,.12]],.05); step(y.t,[...road,y.t],y); }); if(!x) e.scrollIntoView({block:'start'}); };
+    if(x){ box.innerHTML=`${rdPath(road)}<div class="rd-c"><b>${esc(F[x.i][0])}</b><p>${rdHtml(x.t,x.s)}</p>${pwTx(x.i)}</div><button type="button" class="btn big" id="rdgo">仲間に呼ぶ</button><div class="rd-s">文：Wikipedia（CC BY-SA 4.0）</div>`;   // 選んだ記事はすぐ出し、その先の3つは読めてから足す
+      const nx=$('#scnx'); if(nx) nx.className='btn'; $('#rdgo').onclick=()=>{ L.go='road'; L.pick={...x,road}; ringClose(); }; box.scrollIntoView({block:'start'}); }
+    if(road.length>2) return; let N=[]; try{ N=await (x?rdPick(t,road):L.rd.catch(()=>rdPick(t,road))); }catch(_){} if(my===at&&box.isConnected) more(N); };
+  await step(L.t,[L.t],null); }
 const scAgain=()=>{ const o=scGet(); scSet({...o,max:0,hp:0,used:[],nw:0,bk:0}); };
 const scFd=()=>{ const o=scGet(); return [...(Array.isArray(o.fd)?o.fd:[]),...o.used.map(u=>u[0])]; };   // 今日の大物に、もう挑んだモノ
 const bkList=()=>{ const f=new Set([...scFd(),scBoss()]); return mnList().filter(e=>!f.has(e[0])); };
