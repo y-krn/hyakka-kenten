@@ -638,10 +638,10 @@ async function preFor(env, ctx, u) {
   return preLines(env, ctx, q.get('a'), q.get('b'));
 }
 const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// 本文に書き込む形：見出し（記事名 vs 記事名）と、実況の数行。王座戦の記録は、共有カードと同じ結果の1行を見出しの横に添える
+// 本文に書き込む形：見出し（記事名 vs 記事名）と、実況の数行。実況は、プログラムが動くブラウザでは画面に出さない（index.html の .js .prelog。代わりに .prewait を出す）。王座戦の記録は、共有カードと同じ結果の1行を見出しの横に添える
 function preHTML(pre, sub) {
-  return '<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div class="sechead"><h2>' + escH(pre.a) + ' vs ' + escH(pre.b) + '</h2>' + (sub ? '<span>' + escH(sub) + '</span>' : '') + '</div>' +
-    '<ol class="prelog">' + pre.lines.map(s => '<li>' + escH(s).replace(/【(.+?)】/g, '<b>$1</b>') + '</li>').join('') + '</ol></div>';
+  return '<div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px"><div class="sechead"><h2>' + escH(pre.a) + ' vs ' + escH(pre.b) + '</h2>' + (sub ? '<span class="presub">' + escH(sub) + '</span>' : '') + '</div>' +
+    '<p class="prewait" aria-hidden="true">試合を準備しています…</p><ol class="prelog">' + pre.lines.map(s => '<li>' + escH(s).replace(/【(.+?)】/g, '<b>$1</b>') + '</li>').join('') + '</ol></div>';
 }
 // 共有カード・検索結果の説明文：実況の最初の2行（技の行だけ）。記事ごとに違う中身にする
 function preDesc(pre) {

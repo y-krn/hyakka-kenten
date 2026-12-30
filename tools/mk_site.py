@@ -4055,6 +4055,16 @@ rep("function flushPlays(beacon){", """/* 王座戦の挑戦に添える、端�
 function statTag(){ if(NOSTAT) return {}; let s='other', mob=0; try{ s=sessionStorage.getItem('hk-src')||'other'; }catch(_){} try{ mob=matchMedia('(pointer: coarse)').matches?1:0; }catch(_){} return {s,mob}; }
 function flushPlays(beacon){""")
 
+# ---- 241. 試合のリンクを開いた直後に、実況の文が一瞬映るのをなくす（2026-12-30。作者「一瞬だけ文字の羅列が映るのは何？」）
+#   正体は、検索エンジン向けにサーバーが本文へ書き込む「試合のはじまり」（worker/src/index.js の preHTML）。文は HTML に残し、
+#   プログラムが動くブラウザでは画面にだけ出さず、「試合を準備しています…」を出す。動かないとき・game.js を読めなかったときは、今までどおり文を出す
+#   目印の script は、プログラム本体より前に置くので <script> とは書かない（下の書き出しが、最初の <script> を本体とみなすため）
+rep('<link rel="manifest" href="manifest.webmanifest">', """<link rel="manifest" href="manifest.webmanifest">
+<script id="jsmark">document.documentElement.classList.add('js'); addEventListener('error',e=>{ if(/\\/game\\.js/.test(e.target&&e.target.src||'')) document.documentElement.classList.remove('js'); },true);</script>""")
+rep('.prelog{margin:0;', """.prewait{display:none}.js .prewait{display:flex;align-items:center;justify-content:center;min-height:60vh;margin:0}
+.js .prelog,.js .presub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.prelog{margin:0;""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
