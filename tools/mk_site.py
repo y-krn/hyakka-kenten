@@ -5358,6 +5358,35 @@ rep("\n</style>\n</head>", """
 # PLiCy 版では使わない
 rep("if(window.HK_ORIGIN){ $('#offs').before($('#recx'));", "if(window.HK_ORIGIN){ $('#shnews').remove(); $('#offs').before($('#recx'));")
 
+# ---- 240. 記事単体の新しい能力と技（2026-12-30 試作。preview だけ。本番は 12/31 まで試合の結果を変えない）
+#   作者の判断：能力値は「記事そのもの」で決める（体力＝本文の長さ、攻撃＝読まれた数、防御＝記事の古さ、速さ＝名前の短さ）。装備のように2つを組み合わせる形にはしない
+#   能力値・事実の珍しさ・技の合計は、配布データに tools/stat_build.mjs が書き込む（f[3]・sr・sb）。ここでは技の側を合わせる
+#   ・事実の技は、同じことが書かれた記事が少ないほど強い（sr）
+#   ・1試合で使う4つの技の合計（sb）を、どの記事も近い大きさにそろえる。書かれている量が多いだけでは強くならない
+#   ・技の値打ちの偏りを直す（docs/balance.md）：召喚の「＋5」をやめる、縛る・鈍らせるの遅らせる量を2倍、連打を0.45→0.5倍、守り・回復のときの痛手を0.5→0.75倍
+repall("POOL[i]=mvName(makePool(i));", "SB[i]=rec.sb||0; POOL[i]=mvName(makePool(i)).map(m=>{ const t=(rec.sr||{})[m[1]]; if(t===undefined) return m; const c=[...m]; c[4]=t; return c; });")
+rep("const PICK={};", """const PICK={}, SB=[];   // SB：1試合で使う技の段階の合計（配布データの sb）
+// 技の段階を、合計が sb になるように配り直す。事実の技を厚く、記事データの技は薄く。1つの上限は5で、あふれたぶんはほかの技へ回す
+const pgMv=m=>m[7]==='meta'||m[7]==='wp'||m[1]==='分身の術'||m[1]==='外部リンク渡り';
+function dealT(i,l){ if(!SB[i]) return l; const w=l.map(m=>m[0]==='SENIORITY'||m[0]==='NAME'?0:(pgMv(m)?.4:1)*Math.max(.5,m[4])), t=w.map(()=>0); let left=SB[i], act=w.map((x,k)=>x>0?k:-1).filter(k=>k>=0);
+  while(act.length&&left>1e-6){ const s=act.reduce((a,k)=>a+w[k],0), over=act.filter(k=>left*w[k]/s>=5); if(!over.length){ act.forEach(k=>t[k]=left*w[k]/s); break; } over.forEach(k=>{ t[k]=5; left-=5; }); act=act.filter(k=>!over.includes(k)); }
+  return l.map((m,k)=>{ if(!w[k]) return m; const c=[...m]; c[4]=+t[k].toFixed(2); return c; }); }""")
+rep("return PICK[key]=bonus?out.map(m=>{ const c=[...m]; c[4]=Math.min(5,+(m[4]+bonus).toFixed(2)); return c; }):out;", "return PICK[key]=dealT(i,bonus?out.map(m=>{ const c=[...m]; c[4]=Math.min(5,+(m[4]+bonus).toFixed(2)); return c; }):out);")
+rep("m[0]==='SUMMON'?b0*1.5+5:", "m[0]==='SUMMON'?b0*1.5:")
+rep("d=Math.round(b0*1.5)+5;", "d=Math.round(b0*1.5);")
+rep("*Math.max(1,Math.round(b0*0.45))", "*Math.max(1,Math.round(b0*0.5))", 2)
+rep("y.g-=Math.round(10*T);", "y.g-=Math.round(20*T);")
+rep("y.g-=Math.round(12*T);", "y.g-=Math.round(24*T);")
+rep("x.gnew=Math.min(0.6,0.1*T+0.1); d=Math.round(b0*0.5);", "x.gnew=Math.min(0.6,0.1*T+0.1); d=Math.round(b0*0.75);")
+rep("x.hp=Math.min(x.maxhp,x.hp+h); d=Math.round(b0*0.5);", "x.hp=Math.min(x.maxhp,x.hp+h); d=Math.round(b0*0.75);")
+
+# 戦闘力：重みを、新しい能力と技での試合（撮れるモノ×分野の王座の記事・大物、モノどうし。約9万試合）に合わせて測り直した。並びの散らばりは今までと同じにしたので、大物の体力（10,000＋戦闘力）はそのまま（討伐までの中央値は6種類→5種類）
+rep("const SC_W=[0.00791,0.03413,0.01582,0.01985,0.01312,-0.01076,0.04483,-0.00419,0.04158,-0.01267,-0.01536,0.0,0.01614,-0.03224];", "const SC_W=[0.0739,0.30922,0.18374,0.15569,0.02149,-0.02647,0.12775,-0.13017,0.03754,-0.00858,-0.09792,-0.02867,-0.07421,0.04692,0.09842];   // 最後の1つは技の合計（SB）")
+rep("'HASTE','SLOW'].map(k)], s=x.reduce((a,b,j)=>a+b*SC_W[j],0); return Math.max(100,Math.round(10**(2.3+(s-2.2)*3.1))); }", "'HASTE','SLOW'].map(k),SB[i]||0], s=x.reduce((a,b,j)=>a+b*SC_W[j],0); return Math.max(100,Math.round(10**(s-19.1985))); }")
+
+# さがしもの：1種類だけで大物を倒せてしまうことの多い歯ブラシを、候補から外す
+rep("'炊飯器','歯ブラシ','タオル'", "'炊飯器','タオル'")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
