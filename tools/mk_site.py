@@ -5397,6 +5397,32 @@ rep('.prelog{margin:0;', """.prewait{display:none}.js .prewait{display:flex;alig
 .js .prelog,.js .presub{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .prelog{margin:0;""")
 
+# ---- 242. 必殺技：その記事のいちばん珍しい事実の技に、力を集める（2026-12-30 試作。preview だけ）
+#   どの技が必殺技かと、その珍しさ（0〜5）は、tools/stat_build.mjs が配布データに書き込む（sk）。事実のない記事は、記事データの技でいちばん強いもの
+#   必ず4つの技に入り、3番目に出す。威力は基本の 1.6＋0.2×珍しさ 倍。縛る・回復などの効き目も残す。残りの3つの技の段階の合計は sb
+rep("const PICK={}, SB=[];", "const PICK={}, SB=[], SK=[];   // SK：必殺技 [技の名前, 珍しさ]\nconst skX=v=>1.6+0.2*v;\nconst")
+s=s.replace("const   // SB：1試合で", "// SB：1試合で",1)
+rep("SB[i]=rec.sb||0; POOL[i]=", "SB[i]=rec.sb||0; SK[i]=rec.sk||null; POOL[i]=")
+rep("  cand.sort((a,b)=>b.s-a.s);\n", "  if(SK[i]) cand.forEach(c=>{ if(c.m[1]===SK[i][0]) c.s+=100; });\n  cand.sort((a,b)=>b.s-a.s);\n")
+rep("function dealT(i,l){ if(!SB[i]) return l; const w=l.map(m=>m[0]==='SENIORITY'||m[0]==='NAME'?0:", """function dealT(i,l){ if(!SB[i]||!l.length) return l; let h=SK[i]?l.findIndex(m=>m[1]===SK[i][0]):-1; if(h<0) h=Math.max(0,l.findIndex(m=>m[0]!=='SENIORITY'));
+  const top=[...l[h]]; top[4]=3; top[9]=SK[i]?SK[i][1]:2.5; const o=dealO(i,l.filter((_,k)=>k!==h)); o.splice(2,0,top); return o; }
+function dealO(i,l){ const w=l.map(m=>m[0]==='SENIORITY'||m[0]==='NAME'?0:""")
+rep("const BIG=m=>m&&(", "const BIG=m=>m&&(m[9]!==undefined||")
+rep("const b0=baseDmg(x,y), T=m[4]; return m[0]==='STRIKE'?", "const b0=baseDmg(x,y), T=m[4]; return m[9]!==undefined?b0*skX(m[9]):m[0]==='STRIKE'?")
+rep("      const ck=CLASH[mv[1]];\n", "      if(mv[9]!==undefined){ d=Math.round(b0*skX(mv[9])); line='必殺！ '+line; }\n      const ck=CLASH[mv[1]];\n")
+
+# 戦闘力：重みを、必殺技を入れた試合で測り直した（並びの散らばりは今までと同じ）。最後の1つは必殺技の珍しさ（SK）
+import re as _re
+_m=_re.search(r"const SC_W=\[[^\]]*\];[^\n]*", s); rep(_m.group(0), "const SC_W=[0.05167,0.28021,0.14178,0.10507,0.0178,-0.11094,0.00638,-0.24221,0.01428,0.00133,-0.03462,0.02038,-0.04857,0.07397,0.205];   // 最後の1つは必殺技の珍しさ（SK）")
+rep("'HASTE','SLOW'].map(k),SB[i]||0]", "'HASTE','SLOW'].map(k),SK[i]?SK[i][1]:2.5]")
+rep("Math.round(10**(s-19.1985))", "Math.round(10**(s-12.75))")
+
+# さがしもの：必殺技を入れると、1種類だけで大物を倒せてしまうことの多いモノを、候補から外す
+_l=_re.search(r"SG_L=\[[^\]]*\]", s).group(0); _n=_l
+for _t in ['フライパン','マグカップ','電子レンジ','スリッパ','電球']:
+    assert _n.count("'"+_t+"'")==1, _t; _n=_n.replace("'"+_t+"',",'').replace(",'"+_t+"'",'')
+rep(_l,_n)
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
