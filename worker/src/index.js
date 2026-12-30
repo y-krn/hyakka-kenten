@@ -2,8 +2,9 @@
 //   GET  /api/throne            … いまの王者・最近の挑戦
 //   GET  /api/hall              … 王者の殿堂：全部の王者と記録（王者キラー・最も挑まれた王者）
 //   POST /api/challenge         … {title, name, client, proof} で王者に挑む。proof は /api/see が返した「撮った証し」。勝敗はサーバーで計算し直して決める
-//   GET  /api/shelf            … 棚ごとの王座：12の棚の、今週のいまの王者（/api/shelf/one?k=棚 は1つの棚の詳しい中身、/api/shelf/reigns?ids=番号 は王者だったモノのその後）
-//   POST /api/shelf/challenge  … {title, shelf, champ, name, client, proof} でその棚の王者に挑む（src/shelf.mjs）
+//   GET  /api/field            … 分野の王座：分野ごとのいまの王者（/api/field/one?k=分野 は詳しい中身、/api/field/reigns?ids=番号 は王者だったモノのその後）
+//   POST /api/field/challenge  … {title, field, champ, name, client, proof} でその分野の王者に挑む（src/field.mjs）
+//   POST /api/field/tick       … {k} 分野の記事が王座を取り返しに来る試合を、たまっていれば1つ進める
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
 //   POST /api/visit             … {client, ref, mob, fresh} ページを開いたブラウザを1日1回数える（どこから来たか・スマホか・初めてか）
@@ -28,7 +29,7 @@ import { morningHour } from './holiday.mjs';
 import { thing, monoMap } from '../../lib/ocr/names.mjs';
 import { NAMES, TITLES } from './mono.mjs';
 import { eye, eyeHas, shelfT } from './eye.mjs';
-import * as SH from './shelf.mjs';
+import * as FL from './field.mjs';
 
 const SEED = '東京タワー';                 // 王者がいないときの初代
 const MAX_NAME = 16;
@@ -76,9 +77,9 @@ async function ipHash(env, req) {
 }
 
 const clHash = async (env, c) => /^[a-z0-9]{16,40}$/.test(String(c || '')) ? ipHash(env, { headers: { get: () => 'client:' + c } }) : null;   // ブラウザの番号も、元に戻せない形にする
-// 棚ごとの王座（shelf.mjs）に渡す道具
-const SHX = { E, json, now, meta, cleanName, ipHash, clHash, week: () => dhWeek(), proofOk: (...a) => proofOk(...a),
-  count: (env, result, b) => SRCS.includes(b.s) ? bumpAll(env, [bump(env, 'shelf', result, b.mob ? 'm' : 'd', b.s, '', 1)]) : null };
+// 分野の王座（field.mjs）に渡す道具
+const FDX = { E, json, now, meta, cleanName, ipHash, clHash, proofOk: (...a) => proofOk(...a),
+  count: (env, result, b) => SRCS.includes(b.s) ? bumpAll(env, [bump(env, 'field', result, b.mob ? 'm' : 'd', b.s, '', 1)]) : null };
 
 async function current(env) {
   let c = await env.DB.prepare('SELECT * FROM reigns WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1').first();
@@ -527,7 +528,7 @@ async function hide(env, req) {
   const b = await req.json();
   if (b.challenge) await env.DB.prepare("UPDATE challenges SET name = '（非表示）' WHERE id = ?").bind(b.challenge).run();
   if (b.reign) await env.DB.prepare("UPDATE reigns SET holder = '（非表示）' WHERE id = ?").bind(b.reign).run();
-  await SH.hide(env, b);
+  await FL.hide(env, b);
   if (b.dh && b.dh.week && b.dh.w) await env.DB.prepare("UPDATE dh_win SET name = '（非表示）' WHERE week = ? AND w = ?").bind(String(b.dh.week), String(b.dh.w)).run();   // 今週のダークホースの「見つけた人」
   await env.DB.prepare("INSERT INTO stats (k, n) VALUES ('hall_v', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1").run();   // 王者の殿堂の使い回しを作り直させる
   return json(env, req, { ok: true });
@@ -579,8 +580,8 @@ async function spImg(env, u, id, k) {
 async function cardFor(env, u, pre) {
   const q = u.searchParams, clip = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
   const c = q.get('c');
-  if (c && /^s\d{1,9}$/.test(c)) {   // 棚ごとの王座の試合
-    const x = await SH.row(env, +c.slice(1));
+  if (c && /^f\d{1,9}$/.test(c)) {   // 分野の王座の試合
+    const x = await FL.row(env, +c.slice(1));
     if (x) return { title: `${clip(x.display, 40)} vs ${clip(x.cdisplay, 40)} ― 百科拳典 王座戦`, desc: (RESULT_TXT[x.result] || (() => ''))(x) + (x.how ? `（${x.how}）` : '') + ' 試合の一部始終はこちら。', url: SITE + '/?c=' + c };
   }
   if (c && /^\d{1,9}$/.test(c)) {
@@ -644,7 +645,7 @@ async function preLines(env, ctx, ta, tb) {
 }
 async function preFor(env, ctx, u) {
   const q = u.searchParams, c = q.get('c');
-  if (c && /^s\d{1,9}$/.test(c)) { const x = await SH.row(env, +c.slice(1)); return x ? preLines(env, ctx, x.title, x.ctitle) : null; }
+  if (c && /^f\d{1,9}$/.test(c)) { const x = await FL.row(env, +c.slice(1)); return x ? preLines(env, ctx, x.title, x.ctitle) : null; }
   if (c && /^\d{1,9}$/.test(c)) {
     const x = await env.DB.prepare('SELECT c.title, r.title AS ctitle FROM challenges c JOIN reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(+c).first();
     return x ? preLines(env, ctx, x.title, x.ctitle) : null;
@@ -923,7 +924,7 @@ async function cleanup(env) {
     env.DB.prepare("INSERT INTO stats (k, n) VALUES ('cleanup_at', ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n").bind(Date.now()),   // 最後に動いた時刻（止まっていないかを夜のまとめ通知で見る）
   ]);
   try { await env.DB.prepare("DELETE FROM see_use WHERE day < ? AND who NOT LIKE 'k:%'").bind(now().slice(0, 10)).run(); } catch (_) {}   // スキャン：前の日の回数を消す
-  try { await SH.clean(env, ago(25)); } catch (_) {}   // 棚ごとの王座
+  try { await FL.clean(env, ago(25)); } catch (_) {}   // 分野の王座
   try { await dhTables(env); await env.DB.prepare('DELETE FROM dh_win WHERE week < ?').bind(dhPlus(dhWeek(), -14)).run(); } catch (_) {}   // 今週のダークホース：先週より前の分を消す
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
@@ -945,11 +946,12 @@ export default {
       if (u.pathname === '/api/hall' && req.method === 'GET') return await hall(env, req, ctx);
       if (u.pathname === '/api/today' && req.method === 'GET') return await todayGet(env, req, ctx);
       if (u.pathname === '/api/challenge' && req.method === 'POST') return await challenge(env, req, ctx);
-      if (u.pathname === '/api/shelf' && req.method === 'GET') return await SH.all(SHX, env, req, ctx);
-      if (u.pathname === '/api/shelf/one' && req.method === 'GET') return await SH.one(SHX, env, req, u.searchParams.get('k'));
-      if (u.pathname === '/api/shelf/reigns' && req.method === 'GET') return await SH.reigns(SHX, env, req, u.searchParams.get('ids'));
-      if (u.pathname === '/api/shelf/challenge' && req.method === 'POST') return await SH.challenge(SHX, env, req, ctx);
-      const sm = u.pathname.match(/^\/api\/challenge\/s(\d{1,9})$/); if (sm && req.method === 'GET') return await SH.get(SHX, env, req, +sm[1]);
+      if (u.pathname === '/api/field' && req.method === 'GET') return await FL.all(FDX, env, req, ctx);
+      if (u.pathname === '/api/field/one' && req.method === 'GET') return await FL.one(FDX, env, req, u.searchParams.get('k'));
+      if (u.pathname === '/api/field/reigns' && req.method === 'GET') return await FL.reigns(FDX, env, req, u.searchParams.get('ids'));
+      if (u.pathname === '/api/field/tick' && req.method === 'POST') return await FL.tick(FDX, env, req);
+      if (u.pathname === '/api/field/challenge' && req.method === 'POST') return await FL.challenge(FDX, env, req, ctx);
+      const sm = u.pathname.match(/^\/api\/challenge\/f(\d{1,9})$/); if (sm && req.method === 'GET') return await FL.get(FDX, env, req, +sm[1]);
       if (u.pathname === '/api/og/pending' && req.method === 'GET') return await ogPending(env, req);
       if (u.pathname === '/api/og/ask' && req.method === 'POST') return isAdmin(env, req) ? json(env, req, { status: await askImage(env, { id: 'test' }) }) : json(env, req, { error: 'forbidden' }, 403);
       const op = u.pathname.match(/^\/api\/og\/(\d{1,9})$/); if (op && req.method === 'PUT') return await ogPut(env, req, +op[1]);
