@@ -62,3 +62,9 @@ CREATE TABLE IF NOT EXISTS today_og (day TEXT PRIMARY KEY, a TEXT NOT NULL, b TE
 CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, ev TEXT NOT NULL, k TEXT NOT NULL, dev TEXT NOT NULL DEFAULT '', src TEXT NOT NULL DEFAULT '', x TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL, PRIMARY KEY (day, ev, k, dev, src, x));
 -- 今週のダークホース：あまり読まれていない記事が、10倍以上読まれている記事に勝った組み合わせ（week は日本時間の週の月曜。name は最初に届けた人が名乗った名前）。worker も表がなければ作る
 CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT NOT NULL, wpv INTEGER NOT NULL, l TEXT NOT NULL, ld TEXT NOT NULL, lpv INTEGER NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (week, w, l));
+-- 棚ごとの王座：12の棚それぞれの、週ごとの王者と挑戦（week は日本時間の週の月曜。変換したIPとブラウザの番号は25時間で消す）。worker も表がなければ作る（src/shelf.mjs）
+CREATE TABLE IF NOT EXISTS shelf_reigns (id INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT NOT NULL, shelf TEXT NOT NULL, no INTEGER NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, holder TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, ended_by TEXT, ended_ch INTEGER, defenses INTEGER NOT NULL DEFAULT 0, UNIQUE(week, shelf, no));
+CREATE TABLE IF NOT EXISTS shelf_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, week TEXT NOT NULL, shelf TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, UNIQUE(reign_id, title));
+CREATE INDEX IF NOT EXISTS shc_week ON shelf_challenges(week, shelf, id);
+CREATE INDEX IF NOT EXISTS shc_ip ON shelf_challenges(iphash, at);
+CREATE INDEX IF NOT EXISTS shc_cl ON shelf_challenges(client, at);

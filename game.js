@@ -922,7 +922,7 @@ prefDraw();
 /* ---------- 対戦 ---------- */
 let timer=null, current=null, MODE=null;   // MODE：王座戦の挑戦なら {res, no}
 function ringHead(m,c){ if(!m) return '<div class="ringhead">'+(c&&c.today?'今日の一戦':c&&c.orig&&c.orig.k==='fam'?'仲間さがしから':c&&c.orig&&c.orig.k==='mine'?'あなたの代表戦':c&&c.orig&&(c.orig.k==='scan'||c.orig.k==='watch')?'本日の大物に挑戦':c&&c.orig&&c.orig.k==='dg'?'百科ダンジョン':c&&c.orig&&c.orig.k==='pref'&&c.orig.derby?'今日の県ダービー ／ '+esc(c.orig.p)+' 対 '+esc(c.orig.q)+' ／ '+esc(c.orig.c)+'対決':c&&c.orig&&c.orig.k==='pref'?esc(c.orig.p)+'の応援試合 ／ '+esc(c.orig.c)+'対決'+(c.orig.rev?'（仇討ち）':c.orig.n?'（'+(c.orig.n+1)+'戦目）':''):FREE?'自由対戦':'対戦')+'</div>';
-  return `<div class="ringhead th">${m.replay?'王座戦の記録（'+esc(dt(m.res.at))+'）':'王座戦'} ／ 第${m.no}代王者 ${esc(m.res.champ.display)} に ${esc(m.res.challenger.display)} が挑む</div>`; }
+  return `<div class="ringhead th">${m.replay?'王座戦の記録（'+esc(dt(m.res.at))+'）':'王座戦'} ／ ${m.res.shelf?mcNm(m.res.shelf)+'の':'第'+m.no+'代'}王者 ${esc(m.res.champ.display)} に ${esc(m.res.challenger.display)} が挑む</div>`; }
 /* 入場の演出を消す。アニメを止めて中身を空にし、0.8秒は透明の覆いとして残して連打を受け止めてから取り除く */
 function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.dataset.gone) return; o.dataset.gone='1'; [o,...o.querySelectorAll('*')].forEach(x=>{ x.style.animation='none'; }); o.innerHTML=''; o.style.opacity='0'; o.style.background='transparent'; setTimeout(()=>o.remove(),800); }); }
 function startBattle(pair){
@@ -1111,11 +1111,11 @@ function showResult(){ try{ if(current&&window.HK_ORIGIN) plRec([current.ai,curr
   const fxa=f=>API&&f.rp?' data-fi="'+facts.indexOf(f)+'"':'';
   const ASOF=((document.querySelector('footer')||{}).textContent||'').match(/(\d{4}年\d+月\d+日)時点/);
   let title=w===null?'引き分け':`${F[w][0]}の勝ち`;
-  if(M){ const x=M.res; title=x.result==='win'?`新王者誕生！ 第${M.no+1}代王者 ${x.challenger.display}`:x.result==='late'?`${x.challenger.display}の勝ち。ただし王座はすでに${x.now?x.now.display:'別の記事'}へ`:x.gone?`${x.result==='draw'?'引き分け':x.champ.display+'の勝ち'}。ただし王座はすでに${x.now?x.now.display:'別の記事'}へ`:x.result==='draw'?`引き分け。王者${x.champ.display}の防衛`:`王者${x.champ.display}、${x.champ.defenses}度目の防衛`; if(M.replay) title='【記録】'+title; }
+  if(M){ const x=M.res; title=x.result==='win'?`新王者誕生！ ${x.shelf?mcNm(x.shelf)+'の':'第'+(M.no+1)+'代'}王者 ${x.challenger.display}`:x.result==='late'?`${x.challenger.display}の勝ち。ただし王座はすでに${x.now?x.now.display:'別の記事'}へ`:x.gone?`${x.result==='draw'?'引き分け':x.champ.display+'の勝ち'}。ただし王座はすでに${x.now?x.now.display:'別の記事'}へ`:x.result==='draw'?`引き分け。王者${x.champ.display}の防衛`:`王者${x.champ.display}、${x.champ.defenses}度目の防衛`; if(M.replay) title='【記録】'+title; }
   const how=r.how||(r.kind==='KO'?`${r.tick}カウントでKO勝ち`:r.kind==='判定'?'判定勝ち':'相打ち');
   let share=w===null?`【百科拳典】${F[ai][0]}と${F[bi][0]}は${r.kind==='相打ち'?'相打ち':'引き分け'}。`:
     `【百科拳典】${F[w][0]}が${F[l][0]}に${how}。${an.tail?an.tail:key?`決め手は【${key.move}】。`:lm?`最後は【${lm}】。`:'最後は普通に殴って決着。'}${upset?'下馬評を覆す番狂わせ。':''}`;
-  if(M){ const x=M.res; share=share.replace('【百科拳典】','【百科拳典 王座戦】')+(x.result==='win'?`第${M.no+1}代王者に。`:(x.result==='lose'||x.result==='draw')&&!x.gone?`王者は${x.champ.defenses}度目の防衛。`:''); }
+  if(M){ const x=M.res; share=share.replace('【百科拳典】','【百科拳典 王座戦】')+(x.result==='win'?(x.shelf?`「${mcNm(x.shelf)}」の王者に。`:`第${M.no+1}代王者に。`):(x.result==='lose'||x.result==='draw')&&!x.gone?`王者は${x.champ.defenses}度目の防衛。`:''); }
   const TDY=current.today&&TD&&current.today.day===TD.day;
   if(TDY){ const me=tdLoad()[TD.day]||{}; const wi=w===null?null:(w===TD.a?0:1); const hit=(me.p===0||me.p===1)&&me.p===wi; const st=TD.day!==jstDay()?0:tdStreak({...tdAll(),[TD.day]:{...me,done:1,hit}});
     share=`【百科拳典 今日の一戦 ${mdJ(TD.day)}】${F[TD.a][0]} vs ${F[TD.b][0]}`+(me.p===0||me.p===1?`\n予想は${hit?'当たり！'+(st>1?`（${tdTitle(st)?tdTitle(st)+'・':''}${st}日連続）`:''):'外れ…'}`:'')+'\nあなたはどっちが勝つと思う？'; }
@@ -1158,7 +1158,7 @@ function showResult(){ try{ if(current&&window.HK_ORIGIN) plRec([current.ai,curr
     <div class="next">${TDY?`
       <button type="button" class="btn small" id="tdback">今日の一戦に戻る</button>`:M?`
       ${M.replay?`<div class="sub" style="flex-basis:100%">${esc(dt(M.res.at))}の試合の再生です。${THRONE&&THRONE.champ?'いまの王者は'+esc(THRONE.champ.display)+'。':''}</div>`:''}
-      <button type="button" class="btn big" id="thr">${M.replay?'いまの王者に挑む':M.res.result==='win'?'新王者に挑む':window.HK_ORIGIN?'別の記事で挑む':'別のモノで挑む'}</button>
+      ${M.res.shelf&&!M.replay?(M.res.result==='win'?'<button type="button" class="btn big" id="shsc">スキャンに戻る</button><button type="button" class="btn" id="thr">王座を見る</button>':'<button type="button" class="btn big" id="thr">別のモノで挑む</button><button type="button" class="btn" id="shsc">スキャンに戻る</button>'):`<button type="button" class="btn big" id="thr">${M.replay?'いまの王者に挑む':M.res.result==='win'?'新王者に挑む':window.HK_ORIGIN?'別の記事で挑む':'別のモノで挑む'}</button>`}
       ${FREE?'<button type="button" class="btn" id="tofree">自由対戦へ</button>':''}`:current.orig&&current.orig.k==='pref'?(current.orig.derby?'<button type="button" class="btn big" id="todby">ダービーに戻る</button>':prefBtns(w===null?null:w===ai)):current.orig&&current.orig.k==='dg'?'<button type="button" class="btn big" id="todg">ダンジョンに戻る</button>':current.orig&&current.orig.k==='watch'?'<button type="button" class="btn big" id="bwcam">カメラを開く</button><button type="button" class="btn" id="toorig">スキャンに戻る</button>':current.orig&&current.orig.k==='scan'?'<button type="button" class="btn" id="toorig">スキャンに戻る</button>':`
       ${!FREE?'<button type="button" class="btn big" id="toscan">大物に挑む</button>':`${sh1?`<div class="sub" style="flex-basis:100%">${esc(F[w!==null?w:bi][0])}に、好きな記事で挑もう</div><button type="button" class="btn big" id="mychal">記事を選ぶ</button>`:w!==null?`<button type="button" class="btn big" id="cont">${esc(F[w][0])}に次の挑戦者</button>`:''}
       <button type="button" class="btn" id="again">別の組み合わせ</button>
@@ -1212,7 +1212,8 @@ function showResult(){ try{ if(current&&window.HK_ORIGIN) plRec([current.ai,curr
         box.insertAdjacentHTML('beforeend',ok.map(c=>`<div><a href="?a=${encodeURIComponent(F[me][1])}&b=${encodeURIComponent(c.t)}" data-t="${esc(c.t)}">${esc(c.t)}</a>${c.r?`<small>（${esc(c.r)}）</small>`:''}</div>`).join('')); box.hidden=false;
         box.querySelectorAll('a[data-t]').forEach(a=>a.onclick=async e=>{ e.preventDefault(); const j=await loadTitle(a.dataset.t); if(j<0) return; const side=me===ai?0:1; sel[side]=me; sel[1-side]=j; renderPick(0); renderPick(1); updateFight(); startBattle(); }); })(); } }
   if($('#cont')) $('#cont').onclick=async()=>{ const keep=w; const side=keep===ai?0:1; sel[side]=keep; sel[1-side]=await rnd([keep]); renderPick(0); renderPick(1); updateFight(); startBattle(); };
-  if(M){ $('#thr').onclick=()=>{ $('#throne').scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>{ const t=$('#chT'); if(t) t.focus({preventScroll:true}); },400); };
+  if(M&&!window.HK_ORIGIN){ const x=M.res; $('#thr').onclick=()=>{ ringClose(); if(x.shelf) shOpen(x.shelf); else shGo(''); }; if($('#shsc')) $('#shsc').onclick=()=>{ ringClose(); $('#scan').scrollIntoView({block:'start'}); }; }
+  else if(M){ $('#thr').onclick=()=>{ $('#throne').scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>{ const t=$('#chT'); if(t) t.focus({preventScroll:true}); },400); };
     }
   if($('#tofree')) $('#tofree').onclick=()=>{ $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); };
   if($('#tothr')) $('#tothr').onclick=()=>goThrone(F[w][1]);
@@ -1651,7 +1652,7 @@ const isChamp=i=>!!(THRONE&&i!==null&&i>=0&&F[i]&&F[i][1]===THRONE.champ.title);
 async function fixChamp(){ for(const s of [0,1]){ if(isChamp(sel[s])){ sel[s]=await rnd([sel[1-s]]); renderPick(s); const n=$(s===0?'#pickA':'#pickB').querySelector('.pmsg'); if(n) n.textContent='いまの王者は自由対戦に出せないので、入れ替えました'; } } updateFight(); }
 const dt=s=>{ try{ const d=new Date(s); return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(_){ return ''; } };
 const RES={win:'<span class="r-win">王座奪取</span>',lose:'防衛',draw:'引き分け（防衛）',late:'ひと足遅れ'};
-function goThrone(t){ try{ thTick(true); }catch(_){} const th=$('#throne'); if(!th) return; th.scrollIntoView({behavior:'smooth',block:'start'});
+function goThrone(t){ if(!window.HK_ORIGIN) return shGo(t); try{ thTick(true); }catch(_){} const th=$('#throne'); if(!th) return; th.scrollIntoView({behavior:'smooth',block:'start'});
   const inp=$('#chT'); if(!inp) return; if(t&&t!==champTitle()){ inp.value=t; CHOPT=new Set([t]); inp.dispatchEvent(new Event('change')); }
   if(!window.HK_ORIGIN){ const a=$('#chp [aria-pressed=true]'), p=a&&a.parentNode; if(p) p.scrollLeft=a.offsetLeft-p.offsetLeft-8; return; }
   setTimeout(()=>{ (t&&$('#chf button')&&!$('#chf button').disabled?$('#chN'):inp).focus({preventScroll:true}); },400); }
@@ -1724,7 +1725,7 @@ function renderKeep(d,msg){ const t=$('#chT'), n=$('#chN'); const prev={t:t?t.va
     const below=ring&&!ring.hidden&&(el.compareDocumentPosition(ring)&Node.DOCUMENT_POSITION_FOLLOWING); const r0=below?ring.getBoundingClientRect().top:null;
     base(d,msg);
     if(r0!==null&&r0<innerHeight&&r0>-ring.offsetHeight){ const dy=ring.getBoundingClientRect().top-r0; if(Math.abs(dy)>1) scrollBy(0,dy); } }; }
-async function loadThrone(msg,keep){ if(!API) return; try{ const d=await fetch(API+'/api/throne').then(r=>r.json()); setAll(d); if(d&&d.champ){ keep?renderKeep(d,msg):renderThrone(d,msg); fixChamp(); } }catch(_){} }
+async function loadThrone(msg,keep){ if(!window.HK_ORIGIN) return shLoad(); if(!API) return; try{ const d=await fetch(API+'/api/throne').then(r=>r.json()); setAll(d); if(d&&d.champ){ keep?renderKeep(d,msg):renderThrone(d,msg); fixChamp(); } }catch(_){} }
 // 王者が変わっていたら、王座戦欄を新しくする（30秒ごと・タブに戻ったとき）
 async function refreshThrone(){ if(!API||document.hidden||!THRONE) return; if(TH_HOLD&&Date.now()-TH_HOLD.at<300000) return; /* 試合中は王座の欄を変えない（5分たったら戻す） */ try{ const d=await fetch(API+'/api/throne').then(r=>r.json()); setAll(d); if(!d||!d.champ) return;
   const o=THRONE.champ; if(d.champ.id===o.id&&d.champ.defenses===o.defenses) return;
@@ -2210,21 +2211,22 @@ function mcRule(t,g){ g=g||{}; const m=t.match(/^(.+) \((.+)\)$/), b=m?m[1]:t, c
 const mnGrid=(L,on)=>{ const P=mnGet(); return `<div class="mn-g">${L.map(([t,x])=>`<a href="#words" role="button" data-wd="${esc(t)}" aria-pressed="${t===on}">${mnPic(P,t,x[0])}<span class="t">${esc(x[0])}</span>${mnPw(x)}</a>`).join('')}</div>`; };
 function wdDraw(){ const el=$('#wdbox'); if(!el||window.HK_ORIGIN) return; thPick(); mrDraw(); const L=mnList(), n=L.length, one=L.find(e=>e[0]===WDSEL), top=L.slice(0,8), g=MN_GOAL.find(x=>x>n); if(one&&!top.includes(one)) top.splice(top.length-1,1,one);
   el.innerHTML=`<div class="sechead"><h2>モノ図鑑</h2><span>${n?`${n}種類${g?`　${g}種類まで、あと${g-n}`:''}`:'撮ったモノが、写真つきでここに残る'}</span></div>${n&&g?`<div class="mn-bar" aria-hidden="true"><i style="width:${n/g*100}%"></i></div>`:''}${n?mnGrid(top,WDSEL):''}${one?`<div class="wd-act"><div class="wd-top">${mnPic(mnGet(),one[0],one[1][0])}<div><b>${esc(one[1][0])}</b><small>${mcNm(mcOf(one[0],one[1]))}<br>${esc(String(one[1][1]).replace(/^(\d+)-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))} に見つけた</small>${one[1][4]>0?`<span class="pwt">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>
-    ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}${FREE?'<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div>':'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg" aria-live="polite"></div>
+    ${one[0]===scBoss()?'':scFd().includes(one[0])?'<button type="button" class="btn big" disabled>大物に挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">大物に挑む</button>'}${FREE?'<div class="two"><button type="button" class="btn" id="wdth">王座に挑む</button><button type="button" class="btn" id="wdfr">自由対戦に出す</button></div>':mcOf(one[0],one[1])==='x'?'':'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg" aria-live="polite"></div>
     <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(one[0])}" target="_blank" rel="noopener">${esc(one[1][0])} ↗</a></div></div>`:''}${n?`<div><button type="button" class="btn small" id="wdall">すべて見る</button></div>`:''}`;
   wdBind(el); mnFill(top); if($('#wdall')) $('#wdall').onclick=()=>{ MCSEL=''; wdOpen(); }; if(!one) return; const t=one[0], say=x=>{ const m=$('#wdmsg'); if(m) m.textContent=x; };
   const use=async f=>{ say('読み込んでいます…'); let i=-1; try{ i=await loadTitle(t); }catch(_){ return say('読み込めませんでした。もう一度押してください'); } if(i<0||BLOCK.has(i)) return say('この記事は、いまは出せません'); say(''); f(i); };
   if($('#wdfr')) $('#wdfr').onclick=()=>use(async i=>{ if(isChamp(i)) return say('いまの王者なので、自由対戦には出せません'); sel[0]=i; streak={idx:null,n:0}; if(!pickOK(1)||sel[1]===i) sel[1]=await rnd([i]); renderPick(0); renderPick(1); updateFight(); $('#setup').scrollIntoView({behavior:'smooth',block:'start'}); });
   if($('#wdbk')) $('#wdbk').onclick=()=>bkGo(t);
-  $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込めていません。少し待ってから押してください'); if(champTitle()===t) return say('いまの王者です'); say(''); goThrone(t); }; }
+  if($('#wdth')) $('#wdth').onclick=()=>goThrone(t); }
 function wdBind(el,after){ el.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); WDSEL=after||WDSEL!==a.dataset.wd?a.dataset.wd:''; wdDraw(); if(after) after(); }); }
 function wdOpen(){ let dl=$('#wddlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='wddlg'; dl.className='dexdlg'; dl.setAttribute('aria-label','モノ図鑑'); document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
   const L=mnList(), G={}; for(const e of L) (G[mcOf(e[0],e[1])]=G[mcOf(e[0],e[1])]||[]).push(e); if(MCSEL&&!G[MCSEL]) MCSEL='';
   const V=MCSEL?G[MCSEL]:L, K=[...MC.map(m=>m[0]),'x'].filter(k=>G[k]), no=MC.filter(m=>!G[m[0]]), one=V.find(e=>e[0]===WDSEL), y=dl.scrollTop, x='<button type="button" class="btn small" id="wdx">閉じる</button>';
-  dl.innerHTML=(MCSEL?`<div class="dexh"><h2>${mcNm(MCSEL)}</h2><div class="mc-b"><button type="button" class="btn small" id="mcb">戻る</button>${x}</div></div><div class="dexsum" style="margin-bottom:12px"><b>${V.length}</b>種類</div>${mnGrid(V,WDSEL)}`
-    :`<div class="dexh"><h2>モノ図鑑</h2>${x}</div><div class="dexsum"><b>${L.length}</b>種類</div>${K.map(k=>`<section class="mc"><a class="mc-h" href="#words" role="button" data-mc="${k}"><b>${mcNm(k)}</b><span>${G[k].length}種類 ›</span></a>${mnGrid(G[k].slice(0,4),WDSEL)}</section>`).join('')}${no.length?`<div class="mc-no"><b>まだ空の棚</b>${no.map(m=>`<span>${m[1]}</span>`).join('')}</div>`:''}`)
+  dl.innerHTML=(MCSEL?`<div class="dexh"><h2>${mcNm(MCSEL)}</h2><div class="mc-b"><button type="button" class="btn small" id="mcb">戻る</button>${x}</div></div><div class="dexsum" style="margin-bottom:12px"><b>${V.length}</b>種類</div>${shLine(MCSEL)}${mnGrid(V,WDSEL)}`
+    :`<div class="dexh"><h2>モノ図鑑</h2>${x}</div><div class="dexsum"><b>${L.length}</b>種類</div>${K.map(k=>`<section class="mc"><a class="mc-h" href="#words" role="button" data-mc="${k}"><b>${mcNm(k)}</b><span>${G[k].length}種類 ›</span></a>${shLine(k)}${mnGrid(G[k].slice(0,4),WDSEL)}</section>`).join('')}${no.length?`<div class="mc-no"><b>まだ空の棚</b>${no.map(m=>`<span>${m[1]}</span>`).join('')}</div>`:''}`)
     +`<div class="wd-f" style="margin-top:20px">${one?`<button type="button" class="btn small" id="wd1">選んだモノを消す</button>`:''}${MCSEL?'':`<button type="button" class="btn small" id="wdcl">${WDCLR?'本当にすべて消す':'すべて消す'}</button>`}</div>`; dl.scrollTop=y;
   const go=k=>{ const from=MCSEL; MCSEL=k; WDCLR=false; wdOpen(); dl.scrollTop=0; const h=k?$('#mcb'):dl.querySelector(`[data-mc="${from}"]`); if(h){ if(!k) h.scrollIntoView({block:'center'}); h.focus({preventScroll:true}); } };
+  dl.querySelectorAll('[data-sh]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shOpen(a.dataset.sh); });
   dl.querySelectorAll('[data-mc]').forEach(a=>a.onclick=e=>{ e.preventDefault(); go(a.dataset.mc); }); if($('#mcb')) $('#mcb').onclick=()=>go(''); mnFill(MCSEL?V:L.filter(([t,x])=>mcNeed(t,x)||G[mcOf(t,x)].slice(0,4).some(e=>e[0]===t)));
   wdBind(dl,()=>{ WDCLR=false; dl.close(); $('#words').scrollIntoView({block:'start'}); }); $('#wdx').onclick=()=>{ WDCLR=false; dl.close(); };
   if($('#wd1')) $('#wd1').onclick=()=>{ const o=wdGet(); delete o[WDSEL]; WDSEL=''; wdPut(o); mnSave(mnGet()); wdDraw(); mnList().length?wdOpen():dl.close(); };
@@ -2234,6 +2236,58 @@ function thPick(){ const b=$('#chp'), f=$('#chT'); if(!b||!f) return; const L=mn
   const go=$('#chgo'), n=$('#chN'), k=$('#chf button[type=submit]'); go.hidden=!!L.length; n.hidden=k.hidden=!L.length; k.disabled=!f.value;
   b.innerHTML=L.length?mnGrid(L,f.value):''; if(b.firstElementChild) b.firstElementChild.scrollLeft=x;
   b.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); f.value=a.dataset.wd; thPick(); }); }
+/* 棚ごとの王座。SH = {week, by:{棚の印:いまの王者}}。hk-shk = [{r:王者の番号, k:棚, t:記事名, n:表示名, df:最後に見た防衛の回数, d:最後に知らせた日}] この端末から送り出した王者 */
+const SH_KEY='hk-shk'; let SH=null, SHAT=0, SHN=[], SHS=null;
+const shMy=()=>{ const L=lsJ(SH_KEY); return Array.isArray(L)?L.filter(x=>x&&x.r>0&&MC.some(m=>m[0]===x.k)):[]; }, shPut=L=>lsJ(SH_KEY,L.slice(-24)), shMine=k=>{ const c=SH&&SH.by[k]; return !!(c&&c.id&&shMy().some(x=>x.r===c.id)); };
+const shSet=c=>{ if(SH&&c&&c.k) SH.by[c.k]=c; };
+async function shLoad(){ if(!API) return; try{ const d=await fetch(API+'/api/shelf').then(r=>r.json()); if(!Array.isArray(d.list)) return; SH={week:d.week,by:Object.fromEntries(d.list.map(c=>[c.k,c]))}; SHAT=Date.now(); }catch(_){ return; } shDraw(); shNews(); }
+// 撮ったモノの棚の王者を、スキャンの試合のすぐあとに見せる
+const shAsk=t=>{ const x=wdGet()[t], c=x&&x[3]&&SH&&SH.by[mcOf(t,x)]; return c?c.title===t?`<small>${mcNm(c.k)}の、いまの王者と同じ</small>`:`<div class="sh-ask"><small>${mcNm(c.k)}の王者</small><b>${esc(c.display)}</b></div><button type="button" class="btn" id="scth">王者に挑む</button>`:''; };
+const shLine=k=>{ const c=SH&&SH.by[k]; return c?`<a class="sh-l" href="#throne" role="button" data-sh="${k}"><span>王者</span><b>${esc(c.display)}</b><i aria-hidden="true">›</i></a>`:''; };
+function shDraw(){ const el=$('#throne'); if(!el||!SH||window.HK_ORIGIN) return; const P=mnGet(); el.hidden=false;
+  el.innerHTML=`<div class="sechead"><h2>王座戦</h2><span>月曜に、新しい王者が並ぶ</span></div><div class="sh-g">${MC.map(([k,n])=>{ const c=SH.by[k], my=shMine(k); return `<a href="#throne" role="button" data-sh="${k}"${my?' class="my"':''}>${my?mnPic(P,c.title,c.display):''}<span><small>${n}</small><b>${esc(c.display)}</b>${my||c.defenses?`<small>${my?'あなたのモノ':''}${my&&c.defenses?'・':''}${c.defenses?`防衛${c.defenses}回`:''}</small>`:''}</span></a>`; }).join('')}</div>`;
+  el.querySelectorAll('[data-sh]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shOpen(a.dataset.sh); }); }
+/* 自分のモノのその後。守った・敗れた・週の終わりまで守りきった、を1回ずつ知らせる。何も起きていないときは、1日1回だけ「いまも王者」 */
+async function shNews(){ if(shNews.on) return; const L=shMy(); if(!L.length) return; shNews.on=true;
+  try{ const d=await fetch(API+'/api/shelf/reigns?ids='+L.map(x=>x.r).join(',')).then(r=>r.json()), by=new Map((d.list||[]).map(r=>[r.id,r])), day=jstDay(), N=[], keep=[];
+    if(!Array.isArray(d.list)) return;
+    for(const x of shMy()){ const r=by.get(x.r); if(!r){ if(!L.some(y=>y.r===x.r)) keep.push(x); continue; } const up=r.defenses-(x.df||0);   // 読んでいる間に取った王座は、そのまま残す
+      if(r.st==='on'){ if(up>0||x.d!==day) N.push({...x,st:up>0?'def':'on',up,df:r.defenses}); keep.push({...x,df:r.defenses,d:day}); } else N.push({...x,st:r.st,up,df:r.defenses,by:r.by,ch:r.ch}); }
+    shPut(keep); if(N.length){ const o={lost:0,kept:1,def:2,on:3}; SHN=[...N,...SHN.filter(x=>!N.some(y=>y.r===x.r))].sort((a,b)=>o[a.st]-o[b.st]); shNewsDraw(); } }catch(_){} finally{ shNews.on=false; } }
+function shNewsDraw(){ const el=$('#shnews'); if(!el) return; el.hidden=!SHN.length; if(!SHN.length) return; const P=mnGet(), df=x=>x.df?`・防衛${x.df}回`:'', T={lost:x=>[`${esc(x.by)}に敗れた`,mcNm(x.k)+'の王座'+df(x)],kept:x=>['王座を守りきった',`先週の${mcNm(x.k)}の王者`+df(x)],def:x=>[`挑戦を${x.up}回しりぞけた`,`${mcNm(x.k)}の王者・防衛${x.df}回`],on:x=>['いまも王者',mcNm(x.k)+'の王者'+df(x)]};
+  el.innerHTML=`<div class="sechead"><h2>あなたのモノ</h2></div>${SHN.slice(0,4).map((x,j)=>{ const [a,b]=T[x.st](x); return `<div class="sh-n ${x.st}">${mnPic(P,x.t,x.n)}<div><small>${esc(x.n)}</small><b>${a}</b><small>${b}</small>${x.st==='lost'?`<div class="sh-b"><button type="button" class="btn small" data-sn="${j}">取り返す</button>${x.ch?`<button type="button" class="btn small" data-sr="${esc(x.ch)}">試合を見る</button>`:''}</div>`:''}</div></div>`; }).join('')}${SHN.length>4?`<div class="fsub">ほか${SHN.length-4}件</div>`:''}<div><button type="button" class="btn small" id="shnx">閉じる</button></div>`;
+  $('#shnx').onclick=()=>{ SHN=[]; el.hidden=true; }; el.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>shOpen(SHN[+b.dataset.sn].k)); el.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>shReplay(b.dataset.sr)); }
+async function shReplay(id){ try{ const x=await fetch(API+'/api/challenge/'+id).then(r=>r.json()); if(x.error) return; const a=await loadTitle(x.challenger.title), b=await loadTitle(x.champ.title); if(a<0||b<0) return; const d=$('#shdlg'); if(d&&d.open) d.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); MODE={res:x,no:x.reignNo,replay:true}; startBattle([a,b]); }catch(_){} }
+function shGo(t){ const x=t&&wdGet()[t], k=x&&x[3]?mcOf(t,x):''; if(SH&&SH.by[k]) return shOpen(k,t); $('#throne').scrollIntoView({behavior:'smooth',block:'start'}); }
+/* 1つの棚の王座：王者・挑むモノ・最近の挑戦。k：棚、t：はじめから選んでおくモノ */
+async function shOpen(k,t,msg){ for(let j=0;j<40&&RINGIGN;j++) await new Promise(r=>setTimeout(r,50));   // 試合を閉じたときの「履歴を1つ戻る」を待つ
+  let dl=$('#shdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='shdlg'; dl.className='dexdlg'; document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  if(!SH) return; SHS={k,t:t||'',msg:msg||'',one:null}; const my=SHS; shSheet(); if(!dl.open) dl.showModal(); dl.scrollTop=0;
+  try{ const d=await fetch(API+'/api/shelf/one?k='+k).then(r=>r.json()); if(SHS!==my||!d.champ) return; const o=SH.by[k]; my.one=d; shSet(d.champ); if(o.title!==d.champ.title||o.defenses!==d.champ.defenses) shDraw(); shSheet(); }catch(_){} }
+function shSheet(){ const dl=$('#shdlg'), S=SHS, k=S.k, c=SH.by[k], P=mnGet(), me=shMine(k), met=new Set([c.title,...(S.one?S.one.met:[])]), all=mnList().filter(e=>mcOf(e[0],e[1])===k), L=all.filter(e=>!met.has(e[0])), old=dl.querySelector('.sh-p .mn-g'), x0=old?old.scrollLeft:-1; if(!L.some(e=>e[0]===S.t)) S.t='';
+  const nm=$('#shN')?$('#shN').value:(()=>{ try{ return localStorage.getItem('hk-name')||''; }catch(_){ return ''; } })(); dl.setAttribute('aria-label',mcNm(k)+'の王座');
+  dl.innerHTML=`<div class="dexh"><h2>${mcNm(k)}の王座</h2><button type="button" class="btn small" id="shx">閉じる</button></div>
+  <div class="wd-top sh-c">${mnPic(me?P:{},c.title,c.display)}<div><small>${me?'王者・あなたのモノ':'王者'}</small><b>${esc(c.display)}</b><span id="shpw"></span><small>${[c.defenses?`防衛${c.defenses}回`:'',c.holder&&!me?`${esc(c.holder)}のモノ`:''].filter(Boolean).join('・')}</small></div></div>
+  ${L.length?`<form id="shf"><b>挑むモノを選ぶ</b><div class="sh-p">${mnGrid(L.slice(0,60),S.t)}</div><input id="shN" maxlength="16" placeholder="名前（任意）" value="${esc(nm)}" aria-label="名前"><button type="submit" class="btn big"${S.t?'':' disabled'}>挑戦する</button></form>`:`<div class="sh-e"><p>${all.length?'まだ戦っていないモノを撮ると挑める':'この棚のモノを撮ると挑める'}</p><button type="button" class="btn big" id="shcam">モノを撮る</button></div>`}
+  <div class="msg${S.msg?' err':''}" id="shM" role="status">${S.msg}</div>
+  ${S.one&&S.one.recent.length?`<div class="sh-r"><b>最近の挑戦</b>${S.one.recent.map(x=>`<p><a class="rp" href="?c=${x.id}" data-c="${x.id}">${esc(x.display)} 対 ${esc(x.cdisplay)}</a><small>${RES[x.result]||''}　${esc(x.name)}・${esc(dt(x.at))}</small></p>`).join('')}</div>`:''}
+  <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(c.title)}" target="_blank" rel="noopener">${esc(c.display)} ↗</a></div>`;
+  $('#shx').onclick=()=>dl.close(); loadTitle(c.title).then(i=>{ const e=$('#shpw'); if(e&&SHS===S&&SH.by[k].title===c.title) e.innerHTML=pwTx(i); }).catch(()=>{});
+  const g=dl.querySelector('.sh-p .mn-g'); if(g){ const a=g.querySelector('[aria-pressed=true]'); g.scrollLeft=x0>=0?x0:a?a.offsetLeft-g.offsetLeft-8:0;
+    g.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); S.t=a.dataset.wd; S.msg=''; $('#shM').textContent=''; g.querySelectorAll('[data-wd]').forEach(b=>b.setAttribute('aria-pressed',b===a)); $('#shf button').disabled=false; }); mnFill(L.slice(0,60)); $('#shf').onsubmit=e=>{ e.preventDefault(); shFight(); }; }
+  if($('#shcam')) $('#shcam').onclick=()=>{ dl.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); $('#scan').scrollIntoView({block:'start'}); if($('#scopen')) $('#scopen').click(); };
+  dl.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shReplay(a.dataset.c); }); }
+async function shFight(){ const S=SHS, k=S.k, t=S.t, c=SH.by[k], name=$('#shN').value.trim(), m=$('#shM'), b=$('#shf button'), err=x=>{ if(SHS!==S) return; b.disabled=false; m.className='msg err'; m.textContent=x; }; if(!t||b.disabled) return; try{ localStorage.setItem('hk-name',name); }catch(_){}
+  b.disabled=true; m.className='msg'; m.textContent='挑戦しています…'; let d;
+  try{ d=await fetch(API+'/api/shelf/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,shelf:k,champ:{no:c.no,title:c.title},name,client:clientId(),proof:mnProof(t),...statTag()})}).then(r=>r.json()); }catch(_){ return err('送れませんでした。通信の状態を確かめてください'); }
+  if(d.changed&&d.champ){ shSet(d.champ); shDraw(); if(SHS===S) shOpen(k,t,esc(d.error)); return; }
+  if(d.shelf&&d.error){ const o=wdGet(); if(o[t]){ o[t][6]=d.shelf; wdPut(o); wdDraw(); } if(SHS===S) shOpen(d.shelf,t); return; }   // 棚の表が新しくなっていたとき：正しい棚で挑み直す
+  if(d.error){ err(d.error); if(d.known&&SHS===S){ const a=document.createElement('a'); a.href='?c='+d.known.id; a.className='rp'; a.textContent='その試合を見る'; a.onclick=e=>{ e.preventDefault(); shReplay(d.known.id); }; m.append(' ',a); } return; }
+  const L=shMy(), w=L.find(x=>x.r===d.champ.id); if(w){ if(d.result==='win') L.splice(L.indexOf(w),1); else w.df=Math.max(w.df||0,(w.df||0)+(d.gone?0:1)); }   // 自分のモノどうしの試合は、あとで知らせない
+  if(d.result==='win'){ if(d.reign) L.push({r:d.reign,k,t:d.challenger.title,n:d.challenger.display,df:0,d:jstDay()}); const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); } shPut(L); if(d.cur) shSet(d.cur);
+  try{ const a=await loadTitle(d.challenger.title), z=await loadTitle(d.champ.title); if(a<0||z<0) throw 0; try{ document.activeElement.blur(); }catch(_){} await kbClosed(); const dl=$('#shdlg'), wd=$('#wddlg'); if(dl.open) dl.close(); if(wd&&wd.open) wd.close(); MODE={res:d,no:d.reignNo}; startBattle([a,z]); shDraw(); }
+  catch(_){ shDraw(); shOpen(k,'',esc(d.result==='win'?`${d.challenger.display}が新しい王者に`:`${d.challenger.display}は届かず`)); } }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!window.HK_ORIGIN&&SH&&Date.now()-SHAT>60000&&!ringOn()) shLoad(); });
 /* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。見つけると SG_UP だけ余分に削る（大物の体力は1.4万前後なので、3つで半分あまり）。それだけで倒せる強いモノは候補に入れない */
 const SG_UP=3000, SG_L=['箸','やかん','フライパン','茶碗','包丁','マグカップ','皿','電子レンジ','冷蔵庫','炊飯器','歯ブラシ','タオル','靴下','スリッパ','帽子','手袋','傘','財布','鍵','腕時計','眼鏡','枕','はさみ','鉛筆','ボールペン','消しゴム','時計','電球','乾電池','ハンガー','ペットボトル','段ボール','ティッシュペーパー','ぬいぐるみ','鏡','蛇口','バナナ'];
 const sgDay=()=>{ const d=jstDay(); return [...SG_L].sort((a,b)=>hash('sg/'+d+'/'+a)-hash('sg/'+d+'/'+b)).slice(0,3); }, sgGot=()=>{ const g=scGet().sg; return Array.isArray(g)?g:[]; };
@@ -2241,7 +2295,7 @@ const sgHtml=()=>{ const g=sgGot(), L=sgDay(), all=L.every(t=>g.includes(t)); re
 const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){} };
 // PLiCy の版：スキャンが動かないので、記録だけを今までどおりページの下に出す
 if(LAND==='pref') $('#prefx').hidden=false; if(FREE) $('#setupx').hidden=false;
-if(window.HK_ORIGIN){ $('#offs').before($('#recx')); $('#recb').className='card'; $('#recb').style.padding='16px'; $('#oshi').className='card'; for(const q of ['.moreh','#prefx','#dhx']) $(q).hidden=false; const w=$('#words'), f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
+if(window.HK_ORIGIN){ $('#shnews').remove(); $('#offs').before($('#recx')); $('#recb').className='card'; $('#recb').style.padding='16px'; $('#oshi').className='card'; for(const q of ['.moreh','#prefx','#dhx']) $(q).hidden=false; const w=$('#words'), f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
 let SCS=null, SCA=null, SCT=0;   // カメラの映像・音・撮影の回（閉じたら進めて、前の回を止める）
 const scGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(SC_KEY)||'null'); }catch(_){} return o&&o.d===jstDay()&&o.b===scBoss()?o:{d:jstDay(),b:scBoss(),max:0,hp:0,used:[],best:0}; };
 const scSet=o=>{ try{ localStorage.setItem(SC_KEY,JSON.stringify(o)); }catch(_){} };
@@ -2418,10 +2472,10 @@ function fellSnd(hit,gold){ try{ if(!SCA||SCA.state!=='running') return ()=>{}; 
     return ()=>{ try{ m.gain.cancelScheduledValues(0); m.gain.value=0; m.disconnect(); }catch(_){} }; }catch(_){ return ()=>{}; } }
 function scEnd(L){ const rs=$('#res'), fl=$('#fnl'); if(!rs) return; rs.hidden=true; if(fl) fl.hidden=true; const o=L.o, n=o.used.length, e=document.createElement('div'); e.className='reshold sc-end card';
   if(L.dead){ const A=$('#sb .sb.A'), B=$('#sb .sb.B'); if(A&&B){ A.classList.remove('lost'); A.classList.add('won'); B.classList.remove('won'); B.classList.add('lost'); } }
-  e.innerHTML=L.dead?`<h3>${esc(scBn())}を、${n}種類で討伐</h3>${L.isNew?`<small>${gmTx()} 初めて撮ったモノで、とどめ</small>`:''}${o.nw?`<small>モノ図鑑に、新しく${o.nw}種類</small>`:''}<ul class="sc-ls">${o.used.map((u,k)=>`<li><a href="#scan" data-k="${k}">${esc(u[1])}</a><span>${scNum(u[2])}</span></li>`).join('')}</ul><button type="button" class="btn big" id="scnx">もう一度挑む</button><button type="button" class="btn" id="scwd">モノ図鑑を見る</button>`
-    :`<h3>${L.win?'会心！　':''}${scNum(L.dmg)} 削った</h3><small>${esc(scBn())}の体力　残り ${scNum(L.h1)}${L.isNew?`<br>モノ図鑑の「${mcNm(mcOf(L.t,wdGet()[L.t]))}」に追加`:''}</small><button type="button" class="btn big" id="scnx">${L.nx}</button>${L.proof&&THRONE&&champTitle()!==L.t?'<button type="button" class="btn" id="scth">王座に挑む</button>':''}<div><button type="button" class="btn small" id="scrs">結果を見る</button></div>`;
+  e.innerHTML=L.dead?`<h3>${esc(scBn())}を、${n}種類で討伐</h3>${L.isNew?`<small>${gmTx()} 初めて撮ったモノで、とどめ</small>`:''}${o.nw?`<small>モノ図鑑に、新しく${o.nw}種類</small>`:''}<ul class="sc-ls">${o.used.map((u,k)=>`<li><a href="#scan" data-k="${k}">${esc(u[1])}</a><span>${scNum(u[2])}</span></li>`).join('')}</ul><button type="button" class="btn big" id="scnx">もう一度挑む</button>${shAsk(L.t)}<button type="button" class="btn" id="scwd">モノ図鑑を見る</button>`
+    :`<h3>${L.win?'会心！　':''}${scNum(L.dmg)} 削った</h3><small>${esc(scBn())}の体力　残り ${scNum(L.h1)}${L.isNew?`<br>モノ図鑑の「${mcNm(mcOf(L.t,wdGet()[L.t]))}」に追加`:''}</small><button type="button" class="btn big" id="scnx">${L.nx}</button>${shAsk(L.t)}<div><button type="button" class="btn small" id="scrs">結果を見る</button></div>`;
   rs.before(e); $('#scnx').onclick=()=>{ L.go='again'; ringClose(); }; if($('#scwd')) $('#scwd').onclick=()=>{ L.go='words'; ringClose(); };
-  if($('#scth')) $('#scth').onclick=()=>{ ringClose(); scStop(); scIdle(); goThrone(L.t); };
+  if($('#scth')) $('#scth').onclick=()=>{ L.go='shelf'; ringClose(); scStop(); scIdle(); goThrone(L.t); };
   if($('#scrs')) $('#scrs').onclick=()=>{ $('#scrs').parentNode.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
   e.querySelectorAll('[data-k]').forEach(a=>a.onclick=async ev=>{ ev.preventDefault(); const k=await loadTitle(o.used[+a.dataset.k][0]).catch(()=>-1), b=await loadTitle(scBoss()).catch(()=>-1); if(k<0||b<0) return; ringClose(); setTimeout(()=>{ MODE=null; ORIG={k:'scan'}; startBattle([k,b]); },350); });
   e.scrollIntoView({block:'center'}); if(L.dead&&!L.fell){ L.fell=true; scFell(L); } }

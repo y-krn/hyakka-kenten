@@ -5257,6 +5257,98 @@ rep("その日に撮ったモノだけで倒すと、金の印", "初めて撮�
 rep("WD_MAX=500;", "WD_MAX=3000;")
 rep("ks.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0));", "ks.sort((a,b)=>(o[a][3]?1:0)-(o[b][3]?1:0)||(o[a][2]||0)-(o[b][2]||0));")
 
+# ---- 239. 棚ごとの王座（2026-12-30 試作。作者「前者かなあ（見せたり戦わせたりしたい）」「遊べる相手が居ないんだよね」→ 棚ごとの王座の案に「開きたくなるかもね」）
+#   ・モノ図鑑の12の棚それぞれに王者がいて、撮ったモノで、そのモノの棚の王者に挑む。勝てば次の王者。月曜0時に、どの棚も新しい初代の王者に入れ替わる（worker/src/shelf.mjs）
+#   ・また開いたとき、自分のモノが王座を守ったか・敗れたかを、いちばん上に出す。自分のモノの番号は、この端末だけが覚える（hk-shk）
+#   ・今までの1つの王座は、画面から隠すだけ（記録も /api/throne も残す）。THRONE は空のままになるので、王者を避ける仕組みも働かない。PLiCy 版は今までどおりの1つの王座
+rep('  <section id="scan" class="card"></section>', '  <section id="shnews" class="card" hidden aria-live="polite"></section>\n\n  <section id="scan" class="card"></section>')
+rep("async function loadThrone(msg,keep){ if(!API) return;", "async function loadThrone(msg,keep){ if(!window.HK_ORIGIN) return shLoad(); if(!API) return;")
+rep("function goThrone(t){ try{", "function goThrone(t){ if(!window.HK_ORIGIN) return shGo(t); try{")
+# 試合の画面の言い方：「第○代王者」の代わりに、棚の名前を出す
+rep("} ／ 第${m.no}代王者 ${esc(m.res.champ.display)} に", "} ／ ${m.res.shelf?mcNm(m.res.shelf)+'の':'第'+m.no+'代'}王者 ${esc(m.res.champ.display)} に")
+rep("`新王者誕生！ 第${M.no+1}代王者 ${x.challenger.display}`", "`新王者誕生！ ${x.shelf?mcNm(x.shelf)+'の':'第'+(M.no+1)+'代'}王者 ${x.challenger.display}`")
+rep("(x.result==='win'?`第${M.no+1}代王者に。`:", "(x.result==='win'?(x.shelf?`「${mcNm(x.shelf)}」の王者に。`:`第${M.no+1}代王者に。`):")
+rep("""      <button type="button" class="btn big" id="thr">${M.replay?""", """      ${M.res.shelf&&!M.replay?(M.res.result==='win'?'<button type="button" class="btn big" id="shsc">スキャンに戻る</button><button type="button" class="btn" id="thr">王座を見る</button>':'<button type="button" class="btn big" id="thr">別のモノで挑む</button><button type="button" class="btn" id="shsc">スキャンに戻る</button>'):`<button type="button" class="btn big" id="thr">${M.replay?""")
+rep("window.HK_ORIGIN?'別の記事で挑む':'別のモノで挑む'}</button>", "window.HK_ORIGIN?'別の記事で挑む':'別のモノで挑む'}</button>`}")
+rep("  if(M){ $('#thr').onclick=", "  if(M&&!window.HK_ORIGIN){ const x=M.res; $('#thr').onclick=()=>{ ringClose(); if(x.shelf) shOpen(x.shelf); else shGo(''); }; if($('#shsc')) $('#shsc').onclick=()=>{ ringClose(); $('#scan').scrollIntoView({block:'start'}); }; }\n  else if(M){ $('#thr').onclick=")
+# スキャンのあと・モノ図鑑から
+rep("${L.proof&&THRONE&&champTitle()!==L.t?'<button type=\"button\" class=\"btn\" id=\"scth\">王座に挑む</button>':''}", "${shAsk(L.t)}")
+rep("id=\"scnx\">もう一度挑む</button><button type=\"button\" class=\"btn\" id=\"scwd\">", "id=\"scnx\">もう一度挑む</button>${shAsk(L.t)}<button type=\"button\" class=\"btn\" id=\"scwd\">")
+rep("$('#scth').onclick=()=>{ ringClose(); scStop(); scIdle(); goThrone(L.t); };", "$('#scth').onclick=()=>{ L.go='shelf'; ringClose(); scStop(); scIdle(); goThrone(L.t); };")
+rep("  $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込めていません。少し待ってから押してください'); if(champTitle()===t) return say('いまの王者です'); say(''); goThrone(t); }; }",
+    "  if($('#wdth')) $('#wdth').onclick=()=>goThrone(t); }")
+rep(""":'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg\"""", """:mcOf(one[0],one[1])==='x'?'':'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg\"""")
+rep("<span>${G[k].length}種類 ›</span></a>${mnGrid(", "<span>${G[k].length}種類 ›</span></a>${shLine(k)}${mnGrid(")
+rep("""<b>${V.length}</b>種類</div>${mnGrid(V,WDSEL)}`""", """<b>${V.length}</b>種類</div>${shLine(MCSEL)}${mnGrid(V,WDSEL)}`""")
+rep("  dl.querySelectorAll('[data-mc]').forEach(", "  dl.querySelectorAll('[data-sh]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shOpen(a.dataset.sh); });\n  dl.querySelectorAll('[data-mc]').forEach(")
+rep("/* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。", r"""/* 棚ごとの王座。SH = {week, by:{棚の印:いまの王者}}。hk-shk = [{r:王者の番号, k:棚, t:記事名, n:表示名, df:最後に見た防衛の回数, d:最後に知らせた日}] この端末から送り出した王者 */
+const SH_KEY='hk-shk'; let SH=null, SHAT=0, SHN=[], SHS=null;
+const shMy=()=>{ const L=lsJ(SH_KEY); return Array.isArray(L)?L.filter(x=>x&&x.r>0&&MC.some(m=>m[0]===x.k)):[]; }, shPut=L=>lsJ(SH_KEY,L.slice(-24)), shMine=k=>{ const c=SH&&SH.by[k]; return !!(c&&c.id&&shMy().some(x=>x.r===c.id)); };
+const shSet=c=>{ if(SH&&c&&c.k) SH.by[c.k]=c; };
+async function shLoad(){ if(!API) return; try{ const d=await fetch(API+'/api/shelf').then(r=>r.json()); if(!Array.isArray(d.list)) return; SH={week:d.week,by:Object.fromEntries(d.list.map(c=>[c.k,c]))}; SHAT=Date.now(); }catch(_){ return; } shDraw(); shNews(); }
+// 撮ったモノの棚の王者を、スキャンの試合のすぐあとに見せる
+const shAsk=t=>{ const x=wdGet()[t], c=x&&x[3]&&SH&&SH.by[mcOf(t,x)]; return c?c.title===t?`<small>${mcNm(c.k)}の、いまの王者と同じ</small>`:`<div class="sh-ask"><small>${mcNm(c.k)}の王者</small><b>${esc(c.display)}</b></div><button type="button" class="btn" id="scth">王者に挑む</button>`:''; };
+const shLine=k=>{ const c=SH&&SH.by[k]; return c?`<a class="sh-l" href="#throne" role="button" data-sh="${k}"><span>王者</span><b>${esc(c.display)}</b><i aria-hidden="true">›</i></a>`:''; };
+function shDraw(){ const el=$('#throne'); if(!el||!SH||window.HK_ORIGIN) return; const P=mnGet(); el.hidden=false;
+  el.innerHTML=`<div class="sechead"><h2>王座戦</h2><span>月曜に、新しい王者が並ぶ</span></div><div class="sh-g">${MC.map(([k,n])=>{ const c=SH.by[k], my=shMine(k); return `<a href="#throne" role="button" data-sh="${k}"${my?' class="my"':''}>${my?mnPic(P,c.title,c.display):''}<span><small>${n}</small><b>${esc(c.display)}</b>${my||c.defenses?`<small>${my?'あなたのモノ':''}${my&&c.defenses?'・':''}${c.defenses?`防衛${c.defenses}回`:''}</small>`:''}</span></a>`; }).join('')}</div>`;
+  el.querySelectorAll('[data-sh]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shOpen(a.dataset.sh); }); }
+/* 自分のモノのその後。守った・敗れた・週の終わりまで守りきった、を1回ずつ知らせる。何も起きていないときは、1日1回だけ「いまも王者」 */
+async function shNews(){ if(shNews.on) return; const L=shMy(); if(!L.length) return; shNews.on=true;
+  try{ const d=await fetch(API+'/api/shelf/reigns?ids='+L.map(x=>x.r).join(',')).then(r=>r.json()), by=new Map((d.list||[]).map(r=>[r.id,r])), day=jstDay(), N=[], keep=[];
+    if(!Array.isArray(d.list)) return;
+    for(const x of shMy()){ const r=by.get(x.r); if(!r){ if(!L.some(y=>y.r===x.r)) keep.push(x); continue; } const up=r.defenses-(x.df||0);   // 読んでいる間に取った王座は、そのまま残す
+      if(r.st==='on'){ if(up>0||x.d!==day) N.push({...x,st:up>0?'def':'on',up,df:r.defenses}); keep.push({...x,df:r.defenses,d:day}); } else N.push({...x,st:r.st,up,df:r.defenses,by:r.by,ch:r.ch}); }
+    shPut(keep); if(N.length){ const o={lost:0,kept:1,def:2,on:3}; SHN=[...N,...SHN.filter(x=>!N.some(y=>y.r===x.r))].sort((a,b)=>o[a.st]-o[b.st]); shNewsDraw(); } }catch(_){} finally{ shNews.on=false; } }
+function shNewsDraw(){ const el=$('#shnews'); if(!el) return; el.hidden=!SHN.length; if(!SHN.length) return; const P=mnGet(), df=x=>x.df?`・防衛${x.df}回`:'', T={lost:x=>[`${esc(x.by)}に敗れた`,mcNm(x.k)+'の王座'+df(x)],kept:x=>['王座を守りきった',`先週の${mcNm(x.k)}の王者`+df(x)],def:x=>[`挑戦を${x.up}回しりぞけた`,`${mcNm(x.k)}の王者・防衛${x.df}回`],on:x=>['いまも王者',mcNm(x.k)+'の王者'+df(x)]};
+  el.innerHTML=`<div class="sechead"><h2>あなたのモノ</h2></div>${SHN.slice(0,4).map((x,j)=>{ const [a,b]=T[x.st](x); return `<div class="sh-n ${x.st}">${mnPic(P,x.t,x.n)}<div><small>${esc(x.n)}</small><b>${a}</b><small>${b}</small>${x.st==='lost'?`<div class="sh-b"><button type="button" class="btn small" data-sn="${j}">取り返す</button>${x.ch?`<button type="button" class="btn small" data-sr="${esc(x.ch)}">試合を見る</button>`:''}</div>`:''}</div></div>`; }).join('')}${SHN.length>4?`<div class="fsub">ほか${SHN.length-4}件</div>`:''}<div><button type="button" class="btn small" id="shnx">閉じる</button></div>`;
+  $('#shnx').onclick=()=>{ SHN=[]; el.hidden=true; }; el.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>shOpen(SHN[+b.dataset.sn].k)); el.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>shReplay(b.dataset.sr)); }
+async function shReplay(id){ try{ const x=await fetch(API+'/api/challenge/'+id).then(r=>r.json()); if(x.error) return; const a=await loadTitle(x.challenger.title), b=await loadTitle(x.champ.title); if(a<0||b<0) return; const d=$('#shdlg'); if(d&&d.open) d.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); MODE={res:x,no:x.reignNo,replay:true}; startBattle([a,b]); }catch(_){} }
+function shGo(t){ const x=t&&wdGet()[t], k=x&&x[3]?mcOf(t,x):''; if(SH&&SH.by[k]) return shOpen(k,t); $('#throne').scrollIntoView({behavior:'smooth',block:'start'}); }
+/* 1つの棚の王座：王者・挑むモノ・最近の挑戦。k：棚、t：はじめから選んでおくモノ */
+async function shOpen(k,t,msg){ for(let j=0;j<40&&RINGIGN;j++) await new Promise(r=>setTimeout(r,50));   // 試合を閉じたときの「履歴を1つ戻る」を待つ
+  let dl=$('#shdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='shdlg'; dl.className='dexdlg'; document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
+  if(!SH) return; SHS={k,t:t||'',msg:msg||'',one:null}; const my=SHS; shSheet(); if(!dl.open) dl.showModal(); dl.scrollTop=0;
+  try{ const d=await fetch(API+'/api/shelf/one?k='+k).then(r=>r.json()); if(SHS!==my||!d.champ) return; const o=SH.by[k]; my.one=d; shSet(d.champ); if(o.title!==d.champ.title||o.defenses!==d.champ.defenses) shDraw(); shSheet(); }catch(_){} }
+function shSheet(){ const dl=$('#shdlg'), S=SHS, k=S.k, c=SH.by[k], P=mnGet(), me=shMine(k), met=new Set([c.title,...(S.one?S.one.met:[])]), all=mnList().filter(e=>mcOf(e[0],e[1])===k), L=all.filter(e=>!met.has(e[0])), old=dl.querySelector('.sh-p .mn-g'), x0=old?old.scrollLeft:-1; if(!L.some(e=>e[0]===S.t)) S.t='';
+  const nm=$('#shN')?$('#shN').value:(()=>{ try{ return localStorage.getItem('hk-name')||''; }catch(_){ return ''; } })(); dl.setAttribute('aria-label',mcNm(k)+'の王座');
+  dl.innerHTML=`<div class="dexh"><h2>${mcNm(k)}の王座</h2><button type="button" class="btn small" id="shx">閉じる</button></div>
+  <div class="wd-top sh-c">${mnPic(me?P:{},c.title,c.display)}<div><small>${me?'王者・あなたのモノ':'王者'}</small><b>${esc(c.display)}</b><span id="shpw"></span><small>${[c.defenses?`防衛${c.defenses}回`:'',c.holder&&!me?`${esc(c.holder)}のモノ`:''].filter(Boolean).join('・')}</small></div></div>
+  ${L.length?`<form id="shf"><b>挑むモノを選ぶ</b><div class="sh-p">${mnGrid(L.slice(0,60),S.t)}</div><input id="shN" maxlength="16" placeholder="名前（任意）" value="${esc(nm)}" aria-label="名前"><button type="submit" class="btn big"${S.t?'':' disabled'}>挑戦する</button></form>`:`<div class="sh-e"><p>${all.length?'まだ戦っていないモノを撮ると挑める':'この棚のモノを撮ると挑める'}</p><button type="button" class="btn big" id="shcam">モノを撮る</button></div>`}
+  <div class="msg${S.msg?' err':''}" id="shM" role="status">${S.msg}</div>
+  ${S.one&&S.one.recent.length?`<div class="sh-r"><b>最近の挑戦</b>${S.one.recent.map(x=>`<p><a class="rp" href="?c=${x.id}" data-c="${x.id}">${esc(x.display)} 対 ${esc(x.cdisplay)}</a><small>${RES[x.result]||''}　${esc(x.name)}・${esc(dt(x.at))}</small></p>`).join('')}</div>`:''}
+  <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(c.title)}" target="_blank" rel="noopener">${esc(c.display)} ↗</a></div>`;
+  $('#shx').onclick=()=>dl.close(); loadTitle(c.title).then(i=>{ const e=$('#shpw'); if(e&&SHS===S&&SH.by[k].title===c.title) e.innerHTML=pwTx(i); }).catch(()=>{});
+  const g=dl.querySelector('.sh-p .mn-g'); if(g){ const a=g.querySelector('[aria-pressed=true]'); g.scrollLeft=x0>=0?x0:a?a.offsetLeft-g.offsetLeft-8:0;
+    g.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); S.t=a.dataset.wd; S.msg=''; $('#shM').textContent=''; g.querySelectorAll('[data-wd]').forEach(b=>b.setAttribute('aria-pressed',b===a)); $('#shf button').disabled=false; }); mnFill(L.slice(0,60)); $('#shf').onsubmit=e=>{ e.preventDefault(); shFight(); }; }
+  if($('#shcam')) $('#shcam').onclick=()=>{ dl.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); $('#scan').scrollIntoView({block:'start'}); if($('#scopen')) $('#scopen').click(); };
+  dl.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shReplay(a.dataset.c); }); }
+async function shFight(){ const S=SHS, k=S.k, t=S.t, c=SH.by[k], name=$('#shN').value.trim(), m=$('#shM'), b=$('#shf button'), err=x=>{ if(SHS!==S) return; b.disabled=false; m.className='msg err'; m.textContent=x; }; if(!t||b.disabled) return; try{ localStorage.setItem('hk-name',name); }catch(_){}
+  b.disabled=true; m.className='msg'; m.textContent='挑戦しています…'; let d;
+  try{ d=await fetch(API+'/api/shelf/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,shelf:k,champ:{no:c.no,title:c.title},name,client:clientId(),proof:mnProof(t),...statTag()})}).then(r=>r.json()); }catch(_){ return err('送れませんでした。通信の状態を確かめてください'); }
+  if(d.changed&&d.champ){ shSet(d.champ); shDraw(); if(SHS===S) shOpen(k,t,esc(d.error)); return; }
+  if(d.shelf&&d.error){ const o=wdGet(); if(o[t]){ o[t][6]=d.shelf; wdPut(o); wdDraw(); } if(SHS===S) shOpen(d.shelf,t); return; }   // 棚の表が新しくなっていたとき：正しい棚で挑み直す
+  if(d.error){ err(d.error); if(d.known&&SHS===S){ const a=document.createElement('a'); a.href='?c='+d.known.id; a.className='rp'; a.textContent='その試合を見る'; a.onclick=e=>{ e.preventDefault(); shReplay(d.known.id); }; m.append(' ',a); } return; }
+  const L=shMy(), w=L.find(x=>x.r===d.champ.id); if(w){ if(d.result==='win') L.splice(L.indexOf(w),1); else w.df=Math.max(w.df||0,(w.df||0)+(d.gone?0:1)); }   // 自分のモノどうしの試合は、あとで知らせない
+  if(d.result==='win'){ if(d.reign) L.push({r:d.reign,k,t:d.challenger.title,n:d.challenger.display,df:0,d:jstDay()}); const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); } shPut(L); if(d.cur) shSet(d.cur);
+  try{ const a=await loadTitle(d.challenger.title), z=await loadTitle(d.champ.title); if(a<0||z<0) throw 0; try{ document.activeElement.blur(); }catch(_){} await kbClosed(); const dl=$('#shdlg'), wd=$('#wddlg'); if(dl.open) dl.close(); if(wd&&wd.open) wd.close(); MODE={res:d,no:d.reignNo}; startBattle([a,z]); shDraw(); }
+  catch(_){ shDraw(); shOpen(k,'',esc(d.result==='win'?`${d.challenger.display}が新しい王者に`:`${d.challenger.display}は届かず`)); } }
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!window.HK_ORIGIN&&SH&&Date.now()-SHAT>60000&&!ringOn()) shLoad(); });
+/* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。""")
+rep("\n</style>\n</head>", """
+.sh-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sh-g a{display:flex;gap:8px;align-items:center;min-height:58px;padding:8px 10px;box-sizing:border-box;border:2px solid var(--ink);border-radius:6px;background:var(--paper);color:inherit;text-decoration:none;cursor:pointer}.sh-g a>span:last-child{min-width:0}
+.sh-g small{display:block;font-size:11px;line-height:1.4;color:var(--muted)}.sh-g b{display:block;font-family:var(--f-display);font-weight:400;font-size:17px;line-height:1.3;overflow-wrap:anywhere;word-break:auto-phrase}.sh-g a.my{background:var(--hl);color:#111}.sh-g a.my small{color:#333}
+.sh-g .ph,.sh-n .ph{flex:none;width:40px;height:40px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;background:var(--paper)}:is(.sh-g,.sh-n) .ph img{display:block;width:100%;height:100%;object-fit:cover}:is(.sh-g,.sh-n) .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:20px}
+#shnews{padding:16px;display:flex;flex-direction:column;gap:12px}.sh-n{display:flex;gap:12px;align-items:center}.sh-n .ph{width:64px;height:64px}.sh-n .ph i{font-size:28px}.sh-n>div{min-width:0}.sh-n small{display:block;font-size:12px;line-height:1.5;color:var(--muted)}.sh-n b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere;word-break:auto-phrase}.sh-n.lost .ph img{filter:grayscale(.8)}.sh-b{display:flex;gap:8px;margin-top:6px}
+.sh-l{display:flex;gap:8px;align-items:baseline;margin:0 0 10px;color:inherit;text-decoration:none;font-size:14px;cursor:pointer}.sh-l span{flex:none;background:var(--hl);color:#111;border-radius:3px;padding:0 6px;font-size:12px}.sh-l b{min-width:0;overflow-wrap:anywhere}.sh-l i{font-style:normal;color:var(--muted)}
+.sh-ask{border-top:1px solid var(--line);padding-top:10px}.sh-ask small{display:block}.sh-ask b{font-family:var(--f-display);font-weight:400;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
+#shdlg .sh-c{margin:14px 0}#shdlg form,.sh-e{display:flex;flex-direction:column;gap:10px}#shdlg input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}.sh-e p{margin:0;font-size:14px}
+.sh-p .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}.sh-p .mn-g a{flex:0 0 86px}#shdlg .msg{font-size:14px;margin:8px 0}#shdlg .msg:empty{display:none}#shdlg .msg.err{color:var(--b)}
+.sh-r{margin:14px 0;font-size:13px}.sh-r p{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}.sh-r small{display:block;color:var(--muted);font-size:12px}#shdlg a.rp{color:inherit;text-underline-offset:3px}#shdlg .reads{margin-top:14px}
+</style>
+</head>""")
+# PLiCy 版では使わない
+rep("if(window.HK_ORIGIN){ $('#offs').before($('#recx'));", "if(window.HK_ORIGIN){ $('#shnews').remove(); $('#offs').before($('#recx'));")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
