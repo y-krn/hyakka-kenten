@@ -5259,13 +5259,13 @@ rep("ks.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0));", "ks.sort((a,b)=>(o[a][3]?1:0)-
 
 # ---- 239. 分野の王座（2026-12-30 試作。作者「織田信長 対 ティラノサウルスのように、人も、恐竜も、事件も、同じ土俵で戦うゲーム」を再現するには、「応仁の乱なんかとも戦いたい」）
 #   ・自分の側は撮ったモノ、相手は戦国武将・合戦と乱・恐竜などの記事。分野ごとに王者がいて、撮ったモノならどの王座にも挑める。顔ぶれは tools/fields.txt、仕組みは worker/src/field.mjs
-#   ・モノが王者になると、翌日から毎日、その分野の記事が王座を取り返しに来る。たまっている試合は、画面を開いたときに1つずつ進める（shTick）
-#   ・また開いたとき、自分のモノが王座を守ったか・敗れたかを、いちばん上に出す。自分のモノの番号は、この端末だけが覚える（hk-fdk）
+#   ・最初の王者だけは記事。王者が替わるのは、だれかが撮ったモノで挑んで勝ったときだけ。作者「（挑戦者は）他の遊んでる誰かであって、機械的に自動的に出てくるものではない。それは出来レース」
+#   ・また開いたとき、自分のモノがほかの人の挑戦をしりぞけたか・敗れたかを、いちばん上に出す（だれも挑んでいなければ出さない）。自分のモノの番号は、この端末だけが覚える（hk-fdk）
 #   ・モノ図鑑の12の棚に王者を置く形（同じ日に試作）は、この形に置き換えた
 #   ・今までの1つの王座は、画面から隠すだけ（記録も /api/throne も残す）。THRONE は空のままになるので、王者を避ける仕組みも働かない。PLiCy 版は今までどおりの1つの王座
 FL = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fields.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert all(len(x) == 4 and x[2] in x[3].split('|') and len(set(x[3].split('|'))) == len(x[3].split('|')) for x in FL)
-open(os.path.join(os.path.dirname(dst), 'fields.mjs'), 'w', encoding='utf-8').write('/* 分野の王座の顔ぶれ（tools/fields.txt から自動生成。直接編集しない）：[印, 名前, 最初の王者, 顔ぶれ|…] */\nexport const FIELDS = ' + json.dumps(FL, ensure_ascii=False, separators=(',', ':')).replace('],[', '],\n[') + ';\n')
+open(os.path.join(os.path.dirname(dst), 'fields.mjs'), 'w', encoding='utf-8').write('/* 分野の王座（tools/fields.txt から自動生成。直接編集しない）：[印, 名前, 最初の王者] */\nexport const FIELDS = ' + json.dumps([x[:3] for x in FL], ensure_ascii=False, separators=(',', ':')).replace('],[', '],\n[') + ';\n')
 rep('  <section id="scan" class="card"></section>', '  <section id="shnews" class="card" hidden aria-live="polite"></section>\n\n  <section id="scan" class="card"></section>')
 rep("async function loadThrone(msg,keep){ if(!API) return;", "async function loadThrone(msg,keep){ if(!window.HK_ORIGIN) return shLoad(); if(!API) return;")
 rep("function goThrone(t){ try{", "function goThrone(t){ if(!window.HK_ORIGIN) return shGo(t); try{")
@@ -5284,28 +5284,25 @@ rep("  $('#wdth').onclick=()=>{ if(!THRONE) return say('王座戦を読み込め
     "  if($('#wdth')) $('#wdth').onclick=()=>goThrone(t); }")
 rep(""":'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg\"""", """:'<button type="button" class="btn" id="wdth">王座に挑む</button>'}<div class="fsub" id="wdmsg\"""")
 rep("に見つけた</small>${one[1][4]>0?", "に見つけた</small>${shMy().filter(y=>y.t===one[0]&&shMine(y.k)).map(y=>`<small class=\"sh-t\">${fdNm(y.k)}の王者</small>`).join('')}${one[1][4]>0?")
-rep("/* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。", r"""/* 分野の王座。SH = {by:{分野の印:いまの王者}}。hk-fdk = [{r:王者の番号, k:分野, t:記事名, n:表示名, df:最後に見た防衛の回数, d:最後に知らせた日}] この端末から送り出した王者 */
+rep("/* さがしもの：身近で、画像AIが見分けやすいモノを、日替わりで3つ。", r"""/* 分野の王座。SH = {by:{分野の印:いまの王者}}。hk-fdk = [{r:王者の番号, k:分野, t:記事名, n:表示名, df:最後に見た防衛の回数}] この端末から送り出した王者 */
 const FDL=""" + json.dumps([x[:2] for x in FL], ensure_ascii=False, separators=(',', ':')) + r""", fdNm=k=>(FDL.find(x=>x[0]===k)||[0,''])[1];
 const SH_KEY='hk-fdk'; let SH=null, SHAT=0, SHN=[], SHS=null;
 const shMy=()=>{ const L=lsJ(SH_KEY); return Array.isArray(L)?L.filter(x=>x&&x.r>0&&fdNm(x.k)):[]; }, shPut=L=>lsJ(SH_KEY,L.slice(-24)), shMine=k=>{ const c=SH&&SH.by[k]; return !!(c&&c.id&&shMy().some(x=>x.r===c.id)); };
 const shSet=c=>{ if(SH&&c&&c.k) SH.by[c.k]=c; };
-async function shLoad(){ if(!API) return; try{ const d=await fetch(API+'/api/field').then(r=>r.json()); if(!Array.isArray(d.list)) return; SH={by:Object.fromEntries(d.list.map(c=>[c.k,c]))}; SHAT=Date.now(); }catch(_){ return; } shDraw(); await shTickAll(); shNews(); }
-// 取り返しの試合を進める：たまっている分がなくなるまで、1試合ずつサーバーに計算してもらう
-async function shTick(k){ for(let j=0;j<20&&SH.by[k]&&SH.by[k].due>0;j++){ let d=null; try{ d=await fetch(API+'/api/field/tick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k})}).then(r=>r.json()); }catch(_){} if(!d||!d.champ) return; shSet(d.champ); } }
-async function shTickAll(){ const L=Object.values(SH.by).filter(c=>c.due>0); if(!L.length) return; await Promise.all(L.map(c=>shTick(c.k))); shDraw(); }
+async function shLoad(){ if(!API) return; try{ const d=await fetch(API+'/api/field').then(r=>r.json()); if(!Array.isArray(d.list)) return; SH={by:Object.fromEntries(d.list.map(c=>[c.k,c]))}; SHAT=Date.now(); }catch(_){ return; } shDraw(); shNews(); }
 const shAsk=t=>{ const x=wdGet()[t]; return x&&x[3]&&SH?'<button type="button" class="btn" id="scth">王座に挑む</button>':''; };
 const shGrid=()=>{ const P=mnGet(); return `<div class="sh-g">${FDL.map(([k,n])=>{ const c=SH.by[k], my=shMine(k), z=[my?'あなたのモノ':c.own?'撮られたモノ':'',c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).map(y=>`<small>${y}</small>`).join(''); return `<a href="#throne" role="button" data-sh="${k}"${my?' class="my"':''}>${my?mnPic(P,c.title,c.display):''}<span><small>${n}</small><b>${esc(c.display)}</b>${z}</span></a>`; }).join('')}</div>`; };
 function shDraw(){ const el=$('#throne'); if(!el||!SH||window.HK_ORIGIN) return; el.hidden=false;
   el.innerHTML=`<div class="sechead"><h2>王座戦</h2><span>撮ったモノで、王座を奪う</span></div>${shGrid()}`;
   el.querySelectorAll('[data-sh]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shOpen(a.dataset.sh); }); }
-/* 自分のモノのその後。守った・敗れた・全員をしりぞけた、を1回ずつ知らせる。何も起きていないときは、1日1回だけ「いまも王者」 */
+/* 自分のモノのその後。ほかの人の挑戦をしりぞけた・敗れた、を1回ずつ知らせる。だれも挑んでいなければ、何も出さない */
 async function shNews(){ if(shNews.on) return; const L=shMy(); if(!L.length) return; shNews.on=true;
-  try{ const d=await fetch(API+'/api/field/reigns?ids='+L.map(x=>x.r).join(',')).then(r=>r.json()), by=new Map((d.list||[]).map(r=>[r.id,r])), day=jstDay(), N=[], keep=[];
+  try{ const d=await fetch(API+'/api/field/reigns?ids='+L.map(x=>x.r).join(',')).then(r=>r.json()), by=new Map((d.list||[]).map(r=>[r.id,r])), N=[], keep=[];
     if(!Array.isArray(d.list)) return;
     for(const x of shMy()){ const r=by.get(x.r); if(!r){ if(!L.some(y=>y.r===x.r)) keep.push(x); continue; } const up=r.defenses-(x.df||0);   // 読んでいる間に取った王座は、そのまま残す
-      if(r.st==='on'){ if(up>0||x.d!==day) N.push({...x,st:up>0?'def':'on',up,df:r.defenses,beat:r.beat}); keep.push({...x,df:r.defenses,d:day}); } else N.push({...x,st:r.st,up,df:r.defenses,by:r.by,ch:r.ch}); }
-    shPut(keep); if(N.length){ const o={all:0,lost:1,def:2,on:3}; SHN=[...N,...SHN.filter(x=>!N.some(y=>y.r===x.r))].sort((a,b)=>o[a.st]-o[b.st]); shNewsDraw(); } }catch(_){} finally{ shNews.on=false; } }
-function shNewsDraw(){ const el=$('#shnews'); if(!el) return; el.hidden=!SHN.length; if(!SHN.length) return; const P=mnGet(), df=x=>x.df?`・防衛${x.df}回`:'', T={lost:x=>[`${esc(x.by)}に敗れた`,fdNm(x.k)+'の王座'+df(x)],all:x=>[`${fdNm(x.k)}を全員しりぞけた`,'制覇'+df(x)],def:x=>{ const B=(x.beat||[]).slice(0,Math.min(2,x.up)).map(y=>esc(y.n)); return [`${B.join('・')||'挑戦者'}${x.up>B.length&&B.length?`ほか${x.up-B.length}組`:''}をしりぞけた`,fdNm(x.k)+'の王者'+df(x)]; },on:x=>['いまも王者',fdNm(x.k)+'の王者'+df(x)]};
+      if(r.st==='on'){ if(up>0) N.push({...x,st:'def',up,df:r.defenses,beat:r.beat}); keep.push({...x,df:r.defenses}); } else N.push({...x,st:'lost',up,df:r.defenses,by:r.by,ch:r.ch}); }
+    shPut(keep); if(N.length){ const o={lost:0,def:1}; SHN=[...N,...SHN.filter(x=>!N.some(y=>y.r===x.r))].sort((a,b)=>o[a.st]-o[b.st]); shNewsDraw(); } }catch(_){} finally{ shNews.on=false; } }
+function shNewsDraw(){ const el=$('#shnews'); if(!el) return; el.hidden=!SHN.length; if(!SHN.length) return; const P=mnGet(), df=x=>x.df?`・防衛${x.df}回`:'', T={lost:x=>[`${esc(x.by)}に敗れた`,fdNm(x.k)+'の王座'+df(x)],def:x=>{ const B=(x.beat||[]).slice(0,Math.min(2,x.up)).map(y=>esc(y.n)); return [`${B.join('・')||'挑戦者'}${x.up>B.length&&B.length?`ほか${x.up-B.length}組`:''}をしりぞけた`,fdNm(x.k)+'の王者'+df(x)]; }};
   el.innerHTML=`<div class="sechead"><h2>あなたのモノ</h2></div>${SHN.slice(0,4).map((x,j)=>{ const [a,b]=T[x.st](x); return `<div class="sh-n ${x.st}">${mnPic(P,x.t,x.n)}<div><small>${esc(x.n)}</small><b>${a}</b><small>${b}</small>${(()=>{ const id=x.st==='lost'?x.ch:x.st==='def'&&x.beat&&x.beat[0]?x.beat[0].id:''; return x.st==='lost'||id?`<div class="sh-b">${x.st==='lost'?`<button type="button" class="btn small" data-sn="${j}">取り返す</button>`:''}${id?`<button type="button" class="btn small" data-sr="${esc(id)}">試合を見る</button>`:''}</div>`:''; })()}</div></div>`; }).join('')}${SHN.length>4?`<div class="fsub">ほか${SHN.length-4}件</div>`:''}<div><button type="button" class="btn small" id="shnx">閉じる</button></div>`;
   $('#shnx').onclick=()=>{ SHN=[]; el.hidden=true; }; el.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>shOpen(SHN[+b.dataset.sn].k)); el.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>shReplay(b.dataset.sr)); }
 async function shReplay(id){ try{ const x=await fetch(API+'/api/challenge/'+id).then(r=>r.json()); if(x.error) return; const a=await loadTitle(x.challenger.title), b=await loadTitle(x.champ.title); if(a<0||b<0) return; const d=$('#shdlg'); if(d&&d.open) d.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); MODE={res:x,no:x.reignNo,replay:true}; startBattle([a,b]); }catch(_){} }
@@ -5319,27 +5316,28 @@ const shWait=async()=>{ for(let j=0;j<40&&RINGIGN;j++) await new Promise(r=>setT
 async function shOpen(k,t,msg){ await shWait();
   let dl=$('#shdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='shdlg'; dl.className='dexdlg'; document.body.append(dl); dl.addEventListener('click',e=>{ if(e.target===dl) dl.close(); }); }
   if(!SH) return; SHS={k,t:t||'',msg:msg||'',one:null}; const my=SHS; shSheet(); if(!dl.open) dl.showModal(); dl.scrollTop=0;
-  try{ await shTick(k); const d=await fetch(API+'/api/field/one?k='+k).then(r=>r.json()); if(SHS!==my||!d.champ) return; const o=SH.by[k]; my.one=d; shSet(d.champ); if(o.title!==d.champ.title||o.defenses!==d.champ.defenses) shDraw(); shSheet(); }catch(_){} }
-function shSheet(){ const dl=$('#shdlg'), S=SHS, k=S.k, c=SH.by[k], P=mnGet(), me=shMine(k), met=new Set([c.title,...(S.one?S.one.met:[])]), all=mnList(), L=all.filter(e=>!met.has(e[0])), old=dl.querySelector('.sh-p .mn-g'), x0=old?old.scrollLeft:-1; if(!L.some(e=>e[0]===S.t)) S.t=''; const pick=L.slice(0,60); { const e=L.find(e=>e[0]===S.t); if(e&&!pick.includes(e)) pick.unshift(e); }
+  try{ const d=await fetch(API+'/api/field/one?k='+k).then(r=>r.json()); if(SHS!==my||!d.champ) return; const o=SH.by[k]; my.one=d; shSet(d.champ); if(o.title!==d.champ.title||o.defenses!==d.champ.defenses) shDraw(); shSheet(); }catch(_){} }
+function shSheet(){ const dl=$('#shdlg'), S=SHS, k=S.k, c=SH.by[k], P=mnGet(), me=shMine(k), met=new Set([c.title,...(S.one?S.one.met:[])]), all=mnList(), L=all.filter(e=>!met.has(e[0])), old=dl.querySelector('.sh-p .mn-g'), x0=old?old.scrollLeft:-1; if(!L.some(e=>e[0]===S.t)) S.t=''; const pick=L.slice(0,60); { const e=L.find(e=>e[0]===S.t); if(e&&!pick.includes(e)) pick.unshift(e); } const done=all.filter(e=>e[0]!==c.title&&met.has(e[0])).slice(0,20);
   const nm=$('#shN')?$('#shN').value:(()=>{ try{ return localStorage.getItem('hk-name')||''; }catch(_){ return ''; } })(); dl.setAttribute('aria-label',fdNm(k)+'の王座');
   dl.innerHTML=`<div class="dexh"><h2>${fdNm(k)}の王座</h2><button type="button" class="btn small" id="shx">閉じる</button></div>
   <div class="wd-top sh-c">${mnPic(me?P:{},c.title,c.display)}<div><small>${me?'王者・あなたのモノ':'王者'}</small><b>${esc(c.display)}</b><span id="shpw"></span><small>${[c.defenses?`防衛${c.defenses}回`:'',me?'':c.holder?`${esc(c.holder)}のモノ`:''].filter(Boolean).join('・')}</small></div></div>
-  ${L.length?`<form id="shf"><b>挑むモノを選ぶ</b><div class="sh-p">${mnGrid(pick,S.t)}</div><input id="shN" maxlength="16" placeholder="名前（任意）" value="${esc(nm)}" aria-label="名前"><button type="submit" class="btn big"${S.t?'':' disabled'}>挑戦する</button></form>`:`<div class="sh-e"><p>${all.length?'まだ戦っていないモノを撮ると挑める':'モノを撮ると挑める'}</p><button type="button" class="btn big" id="shcam">モノを撮る</button></div>`}
+  ${L.length?`<form id="shf"><b>挑むモノを選ぶ</b><div class="sh-p">${mnGrid([...pick,...done],S.t)}</div><input id="shN" maxlength="16" placeholder="名前（任意）" value="${esc(nm)}" aria-label="名前"><button type="submit" class="btn big"${S.t?'':' disabled'}>挑戦する</button></form>`:`<div class="sh-e"><p>${all.length?'まだ戦っていないモノを撮ると挑める':'モノを撮ると挑める'}</p><button type="button" class="btn big" id="shcam">モノを撮る</button></div>`}
   <div class="msg${S.msg?' err':''}" id="shM" role="status">${S.msg}</div>
   ${S.one&&S.one.recent.length?`<div class="sh-r"><b>最近の試合</b>${S.one.recent.map(x=>`<p><a class="rp" href="?c=${x.id}" data-c="${x.id}">${esc(x.display)} 対 ${esc(x.cdisplay)}</a><small>${RES[x.result]||''}　${x.name?esc(x.name)+'・':''}${esc(dt(x.at))}</small></p>`).join('')}</div>`:''}
   <div class="reads"><span>記事を読む</span><a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(c.title)}" target="_blank" rel="noopener">${esc(c.display)} ↗</a></div>`;
   $('#shx').onclick=()=>dl.close(); loadTitle(c.title).then(i=>{ const e=$('#shpw'); if(e&&SHS===S&&SH.by[k].title===c.title) e.innerHTML=pwTx(i); }).catch(()=>{});
   const g=dl.querySelector('.sh-p .mn-g'); if(g){ const a=g.querySelector('[aria-pressed=true]'); g.scrollLeft=x0>=0?x0:a?a.offsetLeft-g.offsetLeft-8:0;
-    g.querySelectorAll('[data-wd]').forEach(a=>a.onclick=e=>{ e.preventDefault(); S.t=a.dataset.wd; S.msg=''; $('#shM').textContent=''; g.querySelectorAll('[data-wd]').forEach(b=>b.setAttribute('aria-pressed',b===a)); $('#shf button').disabled=false; }); mnFill(pick); $('#shf').onsubmit=e=>{ e.preventDefault(); shFight(); }; }
+    g.querySelectorAll('[data-wd]').forEach(a=>{ if(!done.some(e=>e[0]===a.dataset.wd)) return; a.classList.add('done'); a.setAttribute('aria-disabled','true'); a.querySelector('.t').insertAdjacentHTML('afterend','<small>挑戦ずみ</small>'); });
+    g.querySelectorAll('[data-wd]').forEach(a=>a.onclick=a.classList.contains('done')?e=>e.preventDefault():e=>{ e.preventDefault(); S.t=a.dataset.wd; S.msg=''; $('#shM').textContent=''; g.querySelectorAll('[data-wd]').forEach(b=>b.setAttribute('aria-pressed',b===a)); $('#shf button').disabled=false; }); mnFill([...pick,...done]); $('#shf').onsubmit=e=>{ e.preventDefault(); shFight(); }; }
   if($('#shcam')) $('#shcam').onclick=()=>{ dl.close(); const w=$('#wddlg'); if(w&&w.open) w.close(); $('#scan').scrollIntoView({block:'start'}); if($('#scopen')) $('#scopen').click(); };
   dl.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shReplay(a.dataset.c); }); }
 async function shFight(){ const S=SHS, k=S.k, t=S.t, c=SH.by[k], name=$('#shN').value.trim(), m=$('#shM'), b=$('#shf button'), err=x=>{ if(SHS!==S) return; b.disabled=false; m.className='msg err'; m.textContent=x; }; if(!t||b.disabled) return; try{ localStorage.setItem('hk-name',name); }catch(_){}
   b.disabled=true; m.className='msg'; m.textContent='挑戦しています…'; let d;
   try{ d=await fetch(API+'/api/field/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,field:k,champ:{no:c.no,title:c.title},name,client:clientId(),proof:mnProof(t),...statTag()})}).then(r=>r.json()); }catch(_){ return err('送れませんでした。通信の状態を確かめてください'); }
-  if(d.changed&&d.champ){ shSet(d.champ); await shTick(k); shDraw(); if(SHS===S) shOpen(k,t,`王者は「${esc(SH.by[k].display)}」`); return; }
+  if(d.changed&&d.champ){ shSet(d.champ); shDraw(); if(SHS===S) shOpen(k,t,`王者は「${esc(SH.by[k].display)}」`); return; }
   if(d.error){ err(d.error); if(d.known&&SHS===S){ const a=document.createElement('a'); a.href='?c='+d.known.id; a.className='rp'; a.textContent='その試合を見る'; a.onclick=e=>{ e.preventDefault(); shReplay(d.known.id); }; m.append(' ',a); } return; }
   const L=shMy(), w=L.find(x=>x.r===d.champ.id); if(w){ if(d.result==='win') L.splice(L.indexOf(w),1); else w.df=Math.max(w.df||0,(w.df||0)+(d.gone?0:1)); }   // 自分のモノどうしの試合は、あとで知らせない
-  if(d.result==='win'){ if(d.reign) L.push({r:d.reign,k,t:d.challenger.title,n:d.challenger.display,df:0,d:jstDay()}); const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); } shPut(L); if(d.cur) shSet(d.cur);
+  if(d.result==='win'){ if(d.reign) L.push({r:d.reign,k,t:d.challenger.title,n:d.challenger.display,df:0}); const o=mrGet(); o.th=(+o.th||0)+1; mrPut(o); } shPut(L); if(d.cur) shSet(d.cur);
   try{ const a=await loadTitle(d.challenger.title), z=await loadTitle(d.champ.title); if(a<0||z<0) throw 0; try{ document.activeElement.blur(); }catch(_){} await kbClosed(); const dl=$('#shdlg'), wd=$('#wddlg'); if(dl.open) dl.close(); if(wd&&wd.open) wd.close(); MODE={res:d,no:d.reignNo}; startBattle([a,z]); shDraw(); }
   catch(_){ shDraw(); shOpen(k,'',esc(d.result==='win'?`${d.challenger.display}が新しい王者に`:`${d.challenger.display}は届かず`)); } }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!window.HK_ORIGIN&&SH&&Date.now()-SHAT>60000&&!ringOn()) shLoad(); });
@@ -5351,7 +5349,7 @@ rep("\n</style>\n</head>", """
 #shnews{padding:16px;display:flex;flex-direction:column;gap:12px}.sh-n{display:flex;gap:12px;align-items:center}.sh-n .ph{width:64px;height:64px}.sh-n .ph i{font-size:28px}.sh-n>div{min-width:0}.sh-n small{display:block;font-size:12px;line-height:1.5;color:var(--muted)}.sh-n b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere;word-break:auto-phrase}.sh-n.lost .ph img{filter:grayscale(.8)}.sh-b{display:flex;gap:8px;margin-top:6px}
 .sh-t{font-weight:700;color:var(--ink)!important}
 #shdlg .sh-c{margin:14px 0}#shgo .sh-c{margin:14px 0}#shgo .sh-g{margin-top:4px}#shdlg form,.sh-e{display:flex;flex-direction:column;gap:10px}#shdlg input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}.sh-e p{margin:0;font-size:14px}
-.sh-p .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}.sh-p .mn-g a{flex:0 0 86px}#shdlg .msg{font-size:14px;margin:8px 0}#shdlg .msg:empty{display:none}#shdlg .msg.err{color:var(--b)}
+.sh-p .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}.sh-p .mn-g a{flex:0 0 86px}.sh-p .mn-g a.done{opacity:.45;cursor:default}.sh-p .mn-g a.done .pwt{display:none}#shdlg .msg{font-size:14px;margin:8px 0}#shdlg .msg:empty{display:none}#shdlg .msg.err{color:var(--b)}
 .sh-r{margin:14px 0;font-size:13px}.sh-r p{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}.sh-r small{display:block;color:var(--muted);font-size:12px}#shdlg a.rp{color:inherit;text-underline-offset:3px}#shdlg .reads{margin-top:14px}
 </style>
 </head>""")
