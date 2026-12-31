@@ -5864,6 +5864,7 @@ _i=s.rindex("\n</style>\n</head>"); s=s[:_i]+r"""
 #   ・同じモノを撮り直したら、前と同じ名前にする。見た目の特徴（端末の目が出す192個の数）を端末に置いて比べる。商品38個を2枚ずつ撮った写真では、違うモノどうしは最大0.81、同じモノは4分の1が0.86以上
 #     EM_SAME 以上なら、画像AIに聞かずに前の名前。EM_NEAR 以上なら、「ちがう」で選び直した名前が候補にあるときだけ、そちらにする
 rep("const EY_V=2;", "const EY_V=3;")
+rep("function scStop(){ SCT++;", "function scStop(){ SCT++; const g=$('#scdlg'); if(g&&g.open) g.close();")   # アプリを切り替えてカメラが閉じたら、選び直しの紙も閉じる
 rep("async function scName(c){ const e=await eyLook(c).catch(()=>null),", r"""const EM_KEY='hk-look', EM_SAME=.86, EM_NEAR=.7, EM_MAX=200;   // {記事名:[特徴,「ちがう」で選んだ,時刻]}
 const emGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(EM_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
 const emPut=o=>{ const k=Object.keys(o); if(k.length>EM_MAX) k.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0)).slice(0,k.length-EM_MAX).forEach(t=>delete o[t]); try{ localStorage.setItem(EM_KEY,JSON.stringify(o)); }catch(_){} };
@@ -5873,8 +5874,13 @@ const emDrop=t=>{ const o=emGet(); if(o[t]){ delete o[t]; emPut(o); } };
 function emNear(v){ if(!v) return []; const W=wdGet(), L=[]; for(const [t,x] of Object.entries(emGet())){ if(!W[t]||!W[t][3]||!Array.isArray(x)) continue; try{ const b=Int8Array.from(atob(x[0]),c=>c.charCodeAt(0)); let d=0,p=0,q=0; for(let i=0;i<v.length;i++){ d+=v[i]*b[i]; p+=v[i]*v[i]; q+=b[i]*b[i]; } L.push([d/Math.sqrt(p*q)||0,t,x[1]]); }catch(_){} } return L.filter(x=>x[0]>=EM_NEAR).sort((a,b)=>b[0]-a[0]); }
 async function scName(c,ask=scName0){ const e=await eyLook(c).catch(()=>null), N=emNear(e&&e.v), W=wdGet(); if(N[0]&&N[0][0]>=EM_SAME){ const t=N[0][1]; return {w:W[t][0],title:t,k:t,proof:W[t][3],shelf:W[t][6]||'',alt:[],v:e.v,mem:1}; }
   const r=await ask(c,e); if(r.say) return r; r.v=e&&e.v; const L=[r,...r.alt], n=N.find(x=>x[2]&&L.some(h=>h.title===x[1])); if(!n||n[1]===r.title) return r; const h=L.find(h=>h.title===n[1]); return {...r,...h,k:h.title,alt:L.filter(x=>x!==h)}; }
+// 商品の袋を紙と見まちがえたときや、記事が見つからないときは、断る前にもう1回だけ見直す
+async function scAsk2(c){ const r=await scAskAI(c); if(!r.re) return r; const m=await scAskAI(c,0,null,true); return m.say?r:m; }
 async function scName0(c,e){ const""")
-rep("if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq);", "if(!ocWeak(w)) return scWord(w); const r=await scName(sq,c=>scAskAI(c));")
+rep("if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq);", "if(!ocWeak(w)) return scWord(w); const r=await scName(sq,scAsk2);")
+rep("return {say:SC_NO[d.kind]||SC_NO.none};", "return {say:SC_NO[d.kind]||SC_NO.none,re:d.kind==='paper'};")
+rep("」の記事が見つかりません\\nほかのものを写してください`};", "」の記事が見つかりません\\nほかのものを写してください`,re:1};")
+rep("if(!r.say) return r; } const r=await scAskAI(c); if(nm", "if(!r.say) return r; } const r=await scAsk2(c); if(nm")
 rep("async function scAskAI(c,n,eye){", "async function scAskAI(c,n,eye,more){")
 rep("body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})", "body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId(),...(more?{more:1}:{})})")
 rep("if(!n&&ac.signal.aborted) return scAskAI(c,1,eye);", "if(!n&&ac.signal.aborted) return scAskAI(c,1,eye,more);")
@@ -5905,6 +5911,70 @@ rep("\n</style>\n</head>", r"""
 </style>
 </head>""")
 
+# ---- 251. 王座の重み：王者は、守るたびに傷を負う（2026-12-31 試作。作者「全部直せるところ直そうよ」＝批評の4・5番）
+#   ・強い言葉が座ると、その日はだれも勝てなかった。王者は防衛1回ごとに体力が減った状態で次の試合を始めるので、いろいろなものを撮って挑めば、いつかは崩せる。減るのは始まりの体力だけで、攻撃・守り・技は変えない
+#   ・渡さなければ今までと同じ（自由対戦・昔の試合の記録・PLiCy 版は変わらない）。減り方は WEAR。始まりの体力は、試合を始めた時点の防衛の回数（df）で決まる
+rep("function simulate(ai,bi,opt={}){ disamb(ai,bi);", "const WEAR=n=>Math.max(.1,1-.03*(+n||0));   // 防衛 n 回の王者の、始まりの体力（満タンを1とした割合）\nfunction simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp0[i]?Math.max(1,Math.round(m*opt.hp0[i])):m;")
+rep("maxhp:s[0],hp:s[0],atk", "maxhp:s[0],hp:hp0(i,s[0]),atk")
+rep("const summoned=[];\n  if(riv)", "const summoned=[], h0=[A.hp,B.hp];\n  if(riv)")
+rep("max:[A.maxhp,B.maxhp],riv,", "max:[A.maxhp,B.maxhp],h0,riv,")
+rep("max:[r.max[1],r.max[0]]};\n}", "max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]};\n}")
+rep("function analyze(ai,bi,lite,st){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st);\n  const an=analyze0(bi,ai,lite,st)", "function analyze(ai,bi,lite,st,hp0){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st,hp0);\n  const an=analyze0(bi,ai,lite,st,hp0)")
+rep("max:[r.max[1],r.max[0]]}}; }", "max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]}}; }")
+rep("const pre=k>=0?L[k].hp:r.max;", "const pre=k>=0?L[k].hp:r.h0;")
+rep("function analyze0(ai,bi,lite,st){", "function analyze0(ai,bi,lite,st,hp0){")
+rep("const so=st?{st}:{},", "const so={...(st?{st}:{}),...(hp0?{hp0}:{})},")
+rep("simC(ai,bi,{noMoves:true,noRiv:true})", "simC(ai,bi,{noMoves:true,noRiv:true,...(hp0?{hp0}:{})})")
+repall("hp:hp||[r.max[0],r.max[1]]", "hp:hp||[r.h0[0],r.h0[1]]")
+rep("return l?l.hp:[r.max[0],r.max[1]]; };", "return l?l.hp:[r.h0[0],r.h0[1]]; };")
+rep("L=w===ai?B:A, hp=[r.max[0],r.max[1]];", "L=w===ai?B:A, hp=[r.h0[0],r.h0[1]];")
+rep("d:r.max[w===ai?1:0],hp,", "d:r.h0[w===ai?1:0],hp,")
+rep("const hp=[r.max[0],r.max[1]]; const need=Math.ceil(n/2)+1;\n    const step=[Math.ceil(r.max[0]/need),Math.ceil(r.max[1]/need)];", "const hp=[r.h0[0],r.h0[1]]; const need=Math.ceil(n/2)+1;\n    const step=[Math.ceil(r.h0[0]/need),Math.ceil(r.h0[1]/need)];")
+# サーバーの判定にも渡す
+rep("let an=analyze(ai,bi,false,S0); current=", "const H0=MODE&&MODE.res&&MODE.res.field&&MODE.res.df?{[bi]:WEAR(MODE.res.df)}:undefined; let an=analyze(ai,bi,false,S0,H0); current=")
+rep("a2=analyze(ai,bi,false,{i:ai,n});", "a2=analyze(ai,bi,false,{i:ai,n},H0);")
+rep("return hDrawAt(r.aim0,r.max);", "return hDrawAt(r.aim0,r.h0);"); rep("hDrawAt(m,r.log[k-1]&&r.log[k-1].hp||r.max);", "hDrawAt(m,r.log[k-1]&&r.log[k-1].hp||r.h0);"); rep("hbt.hidden=false; hDrawAt(r.aim0,r.max);", "hbt.hidden=false; hDrawAt(r.aim0,r.h0);")
+# 試合の画面：始まりの体力から見せる
+rep("if(live&&s==='B') h.style.width=t.style.width=(live.h0/live.max*100)+'%'; }", "h.style.width=t.style.width=(r.h0[s==='A'?0:1]/r.max[s==='A'?0:1]*100)+'%'; }")
+
+#   ・トップの王者には、残りの体力の帯と「何代目」を出す。挑んで負けても、傷が残ったことを結果の札で見せる
+rep("<small>${[my?'あなたの王座':dyWho(c),c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).join('・')}</small>`:", "${c.defenses?wearBar(c.defenses):''}<small>${[my?'あなたの王座':dyWho(c),c.no>1?c.no+'代目':'',c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).join('・')}</small>`:")
+rep("const scNum=n=>n.toLocaleString('ja-JP');\n", "const scNum=n=>n.toLocaleString('ja-JP');\n// 王者の残りの体力。cut：いま付けた傷（赤い所）も見せる\nconst wearBar=(n,cut)=>{ const a=WEAR(n)*100; return `<span class=\"wear\" role=\"img\" aria-label=\"王者の体力 ${Math.round(a)}%\"><i style=\"width:${a}%\"></i>${cut?`<u style=\"width:${WEAR(n-1)*100-a}%\"></u>`:''}</span>`; };\n")
+rep(":`${foe}の体力　残り ${hp}%`)}", ":`${foe}に、傷が残った`)}${late?'':wearBar((d.df||0)+1,1)}")
+rep(", hp=Math.max(1,Math.round(r.hp[1]/r.max[1]*100)), foe=", ", foe=")
+
+#   ・図鑑のモノに、倒した王者と防衛の記録が残る。強さは変えない（同じモノを使い続けるほうが得、にはしない）
+#   hk-wl = {記事名:{w:勝ち, l:負けと引き分け, d:王者として守った回数, b:[[倒した王者の名前, 日付, 試合の番号], …新しい順に20]}}（この端末だけ）
+rep("/* 自分のモノのその後。", r"""const wlGet=()=>{ const o=lsJ('hk-wl'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }, wlOf=t=>{ const x=wlGet()[t]; return x&&Array.isArray(x.b)?x:null; }, wlKing=t=>{ const x=wlOf(t); return !!(x&&x.b.length); };
+function wlAdd(t,f){ const o=wlGet(), x=o[t]&&Array.isArray(o[t].b)?o[t]:{w:0,l:0,d:0,b:[]}; f(x); o[t]=x; lsJ('hk-wl',o); }
+const wlFight=(t,d)=>wlAdd(t,x=>{ if(d.result==='win'){ x.w++; x.b=[[d.champ.display,DAY.k.slice(1),d.id],...x.b].slice(0,20); } else if(d.result!=='late') x.l++; });
+function wlCard(t){ const x=wlOf(t); if(!x||!x.b.length) return ''; return `<div class="wl"><b>倒した王者</b>${x.b.slice(0,5).map(([n,k,id])=>`<p><a class="rp" href="?c=${esc(id)}" data-c="${esc(id)}">${esc(n)}</a><small>${mdJ(k)}</small></p>`).join('')}${x.w>5?`<p><small>ほか${x.w-5}組</small></p>`:''}</div>`; }
+const wlLine=t=>{ const x=wlOf(t); return x&&x.w+x.l?`<small>${x.w}勝${x.l}敗${x.d?`・防衛${x.d}回`:''}</small>`:''; };
+/* 自分のモノのその後。""")
+rep("if(up>0) df+=up; if(r.st==='on'&&DAY", "if(up>0){ df+=up; wlAdd(x.t,y=>{ y.d+=up; }); } if(r.st==='on'&&DAY")
+rep("<span class=\"pwt\">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}</div></div>\n", "<span class=\"pwt\">戦闘力 <b>${scNum(one[1][4])}</b></span>`:''}${wlLine(one[0])}</div></div>${wlCard(one[0])}\n")
+rep("wdBind(el); mnFill(top); if($('#wdall'))", "wdBind(el); el.querySelectorAll('.wl [data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shReplay(a.dataset.c); }); mnFill(top); if($('#wdall'))")
+rep("aria-pressed=\"${t===on}\">${mnPic(P,t,x[0])}<span class=\"t\">", "aria-pressed=\"${t===on}\">${mnPic(P,t,x[0])}${Y[t]?`<em class=\"kg y\">👑${Y[t]}</em>`:K[t]&&K[t].b&&K[t].b.length?'<em class=\"kg\">王者</em>':''}<span class=\"t\">")
+rep("const mnGrid=(L,on)=>{ const P=mnGet();", "const mnGrid=(L,on)=>{ const P=mnGet(), K=wlGet(), Y={}; for(const [d,t] of Object.entries(mrGet().dy).sort()) Y[t]=+d.slice(5,7)+'/'+ +d.slice(8,10);")
+#   図鑑の先頭に、王者になったものの棚を置く。写真の角の札は、王座を取ったもの（白）と、その日の最後まで守ったもの（黄色と日付）
+rep("if(MCSEL&&!G[MCSEL]) MCSEL='';", "{ const k=L.filter(e=>wlKing(e[0])); if(k.length) G['!']=k; } if(MCSEL&&!G[MCSEL]) MCSEL='';")
+rep("K=[...MC.map(m=>m[0]),'x'].filter(k=>G[k])", "K=['!',...MC.map(m=>m[0]),'x'].filter(k=>G[k])")
+rep("mcNm=k=>(MC.find(", "mcNm=k=>k==='!'?'王者になったもの':(MC.find(")
+rep("const o=wdGet(); delete o[WDSEL]; WDSEL=''; wdPut(o);", "const o=wdGet(), w=wlGet(); delete o[WDSEL]; delete w[WDSEL]; lsJ('hk-wl',w); WDSEL=''; wdPut(o);")
+rep("WDCLR=false; WDSEL=''; wdPut({}); mnSave({});", "WDCLR=false; WDSEL=''; wdPut({}); lsJ('hk-wl',{}); mnSave({});")
+
+#   ・歴代の王者に、その日の始まりの記事と何代目かを出す。自分のモノなら写真も
+rep("L.slice(0,all?60:7).map(c=>`<li><small>${fdNm(c.k)}</small><div><b>${esc(c.display)}</b><small>${[me[c.k.slice(1)]===c.title?'あなた':dyWho(c),c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).join('・')}</small></div></li>`)",
+    "L.slice(0,all?60:7).map(c=>{ const my=me[c.k.slice(1)]===c.title; return `<li><small>${fdNm(c.k)}</small>${my?mnPic(P,c.title,c.display):''}<div><b>${esc(c.display)}</b><small>${[my?'あなた':dyWho(c),c.no>2?`${esc(c.seed)}から${c.no}代目`:c.no===2?`${esc(c.seed)}を倒した`:c.defenses?'だれにも負けなかった':'',c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).map((x,j)=>`<span>${j?'・':''}${x}</span>`).join('')}</small></div></li>`; })")
+rep("const L=dyPast.L, me=mrGet().dy;", "const L=dyPast.L, me=mrGet().dy, P=mnGet();")
+rep("</style>", """.wear{display:flex;width:min(220px,80%);height:12px;margin:4px auto;border:2px solid var(--ink);border-radius:7px;overflow:hidden;background:var(--paper);box-sizing:border-box}.wear i{display:block;background:var(--ink)}.wear u{display:block;background:#d22}.sc-boss.my .wear{border-color:#111;background:#fff}.sc-boss.my .wear i{background:#111}#scan:has(.sc-cam) .wear{display:none}
+.mn-g a{position:relative}.kg{position:absolute;left:0;top:0;z-index:1;padding:1px 6px;border:2px solid var(--ink);border-radius:6px 0 6px 0;background:var(--paper);color:var(--ink);font-style:normal;font-weight:700;font-size:11px;line-height:1.5}.kg.y{background:var(--hl);color:#111}
+.wd-top small{display:block}.dy-p div small span{display:inline-block}.wl>b{font-size:13px}.wl p{margin:0;padding:6px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:12px}.wl a.rp{color:inherit;text-underline-offset:3px;overflow-wrap:anywhere}.wl p small{flex:none;font-size:12px;color:var(--muted)}
+.dy-p .ph{flex:none;align-self:center;width:44px;height:44px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;background:var(--paper)}.dy-p .ph img{display:block;width:100%;height:100%;object-fit:cover}.dy-p .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:22px}
+</style>""")
+#   サーバー用の書き出し（下）の verdict は、始まりの体力を受け取る
+rep("mrPut(o); } shPut(S); dyTo(", "mrPut(o); } shPut(S); wlFight(t,d); dyTo(")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
@@ -5925,12 +5995,12 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
     TXT[k]=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text(); }
   const rec=pickRec(TXT[k],t); return rec?register(rec):-1; }
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
-function verdict(ai,bi,st){ const an=analyze(ai,bi,true,st); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
+function verdict(ai,bi,st,hp0){ const an=analyze(ai,bi,true,st,hp0); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
 function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i), pv:(META[i]&&META[i].pv)||0}; }   // pv：1年間の閲覧数（今週のダークホースの確かめに使う。勝敗の計算には使わない）
 // 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
 function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
   for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }
-export {setup, loadOne, verdict, info, opening};
+export {setup, loadOne, verdict, info, opening, WEAR};
 """
 open(os.path.join(os.path.dirname(dst), 'engine.mjs'), 'w', encoding='utf-8').write(eng)
 print('engine', len(eng))

@@ -275,10 +275,11 @@ function pickMoves(i,j){
 const BIG=m=>m&&(m[9]!==undefined||m[0]==='SUMMON'||(m[0]==='STRIKE'&&m[4]>=4)||(m[0]==='MULTI'&&m[4]>=4));
 // 表示名が同じ2記事は、記事名（括弧の説明つき）で表示する（この端末で開いている間ずっと）
 function disamb(a,b){ if(a!==null&&b!==null&&a!==b&&F[a]&&F[b]&&F[a][0]===F[b][0]){ F[a][0]=F[a][1]; F[b][0]=F[b][1]; } }
-function simulate(ai,bi,opt={}){ disamb(ai,bi);
-  const mk=(i,o)=>{const f=F[i], s=f[3]; return {i,name:f[0],maxhp:s[0],hp:s[0],atk:s[1],df:s[2],spd:s[3],rate:s[3]+30,g:0,n:0,out:false,atkb:0,guard:0,used:{},first:true,year:f[8],
+const WEAR=n=>Math.max(.1,1-.03*(+n||0));   // 防衛 n 回の王者の、始まりの体力（満タンを1とした割合）
+function simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp0[i]?Math.max(1,Math.round(m*opt.hp0[i])):m;
+  const mk=(i,o)=>{const f=F[i], s=f[3]; return {i,name:f[0],maxhp:s[0],hp:hp0(i,s[0]),atk:s[1],df:s[2],spd:s[3],rate:s[3]+30,g:0,n:0,out:false,atkb:0,guard:0,used:{},first:true,year:f[8],
     moves:opt.noMoves?[]:pickMoves(i,o).filter(m=>!(opt.disable&&opt.disable[i]===m[1]))};};
-  const A=mk(ai,bi),B=mk(bi,ai); const riv=opt.noRiv?null:rival(ai,bi); const log=[]; const key=F[ai][2]+F[bi][2]; const summoned=[];
+  const A=mk(ai,bi),B=mk(bi,ai); const riv=opt.noRiv?null:rival(ai,bi); const log=[]; const key=F[ai][2]+F[bi][2]; const summoned=[], h0=[A.hp,B.hp];
   if(riv) log.push({t:0,side:-1,s:'【因縁】'+riv+'。両者とも初撃1.5倍',d:0,hp:[A.hp,B.hp]});
   const baseDmg=(x,y)=>Math.max(1,x.atk+x.atkb-Math.floor(y.df/2));
   const ST=opt.st, isS=m=>m[9]!==undefined, hand=x=>!!ST&&x.i===ST.i, sN=ST?Math.max(1,Math.min(SKC.length,ST.n||SKC.length)):0;
@@ -340,30 +341,30 @@ function simulate(ai,bi,opt={}){ disamb(ai,bi);
       for(const [x,y,r] of res){ y.hp=Math.max(0,y.hp-r.d); log.push({t:tick,side:x===A?0:1,s:r.line,d:r.d,hp:[A.hp,B.hp],mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); if(ST) log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } }
     if(A.hp===0||B.hp===0) break; }
   let w=null,kind; if(A.hp===0&&B.hp===0) kind='相打ち'; else if(B.hp===0){kind='KO';w=ai;} else if(A.hp===0){kind='KO';w=bi;} else {kind='判定'; const l=A.hp*B.maxhp,r=B.hp*A.maxhp; w=l>r?ai:r>l?bi:null;}
-  return {w,kind,tick:Math.min(tick,15),log,hp:[A.hp,B.hp],max:[A.maxhp,B.maxhp],riv,used,summoned,...(ST?{aim0,st:ST}:{})};
+  return {w,kind,tick:Math.min(tick,15),log,hp:[A.hp,B.hp],max:[A.maxhp,B.maxhp],h0,riv,used,summoned,...(ST?{aim0,st:ST}:{})};
 }
 
 /* 左右を入れ替えても結果が変わらないよう、常に記事番号の小さい側をAとして計算し、表示側に合わせて反転する */
 function simC(ai,bi,opt={}){
   if(lt(ai,bi)) return simulate(ai,bi,opt);
   const r=simulate(bi,ai,opt);
-  return {...r,log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:[l.hp[1],l.hp[0]]})),hp:[r.hp[1],r.hp[0]],max:[r.max[1],r.max[0]]};
+  return {...r,log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:[l.hp[1],l.hp[0]]})),hp:[r.hp[1],r.hp[0]],max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]};
 }
-function analyze(ai,bi,lite,st){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st);
-  const an=analyze0(bi,ai,lite,st), r=an.r;   // 並びを入れ替えて計算した結果を、左右反転して返す（勝者・決め手は記事の番号なので、そのまま）
-  return {...an, r:{...r, log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:l.hp?[l.hp[1],l.hp[0]]:l.hp})), hp:[r.hp[1],r.hp[0]], max:[r.max[1],r.max[0]]}}; }
+function analyze(ai,bi,lite,st,hp0){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st,hp0);
+  const an=analyze0(bi,ai,lite,st,hp0), r=an.r;   // 並びを入れ替えて計算した結果を、左右反転して返す（勝者・決め手は記事の番号なので、そのまま）
+  return {...an, r:{...r, log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:l.hp?[l.hp[1],l.hp[0]]:l.hp})), hp:[r.hp[1],r.hp[0]], max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]}}; }
 // 技を1つ外してやり直した試合で、その技の代わりに最初に出した技（[技名, 種類]）
 function repMove(r,c,sd,m){ let k=0; while(k<r.log.length&&k<c.log.length&&r.log[k].s===c.log[k].s) k++;
   for(let j=k;j<c.log.length;j++){ const e=c.log[j]; if(e.side===sd&&e.mv&&e.mv[1]!==m) return [e.mv[8]||e.mv[1],e.mv[0]]; } return null; }
 function koLast(r){ const L=r.log;
   for(let i=0;i+1<L.length;i++){ const e=L[i], f=L[i+1]; if(!(e.side>=0&&f.side>=0&&e.side!==f.side&&e.t===f.t&&e.hp&&f.hp&&e.hp[f.side]<=0&&e.hp[e.side]>0)) continue;
-    let k=i-1; while(k>=0&&!L[k].hp) k--; const pre=k>=0?L[k].hp:r.max;
+    let k=i-1; while(k>=0&&!L[k].hp) k--; const pre=k>=0?L[k].hp:r.h0;
     const h1=pre.map((v,s)=>Math.max(0,v+(f.hp[s]-e.hp[s])));
     L[i]={...f,hp:h1}; L[i+1]={...e,hp:f.hp.slice()}; break; }
   return r; }
 const mvDisp=(i,o,m)=>{ try{ const x=pickMoves(i,o).find(x=>x[1]===m); return (x&&x[8])||m; }catch(_){ return m; } };   // 実況で使う技の名前（「正体開示」→「噴火」など）
-function analyze0(ai,bi,lite,st){   // lite：勝敗だけ分かればよいとき（サーバー）。決め手・番狂わせの計算をしない
-  const so=st?{st}:{}, r=koLast(simC(ai,bi,so)); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true});
+function analyze0(ai,bi,lite,st,hp0){   // lite：勝敗だけ分かればよいとき（サーバー）。決め手・番狂わせの計算をしない
+  const so={...(st?{st}:{}),...(hp0?{hp0}:{})}, r=koLast(simC(ai,bi,so)); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true,...(hp0?{hp0}:{})});
   const dec=[]; if(!lite){
   for(const i of [ai,bi]) for(const m of [...new Set(r.used[i])]){ const c=simC(ai,bi,{disable:{[i]:m},...so}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:i,move:mvDisp(i,i===ai?bi:ai,m),alt:c.w,ak:c.kind,at:c.tick,rep:repMove(r,c,i===ai?0:1,m)}); }
   if(r.riv){ const c=simC(ai,bi,{noRiv:true,...so}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:-1,move:'因縁',alt:c.w}); } }
@@ -462,10 +463,10 @@ function midKai(log,key,ai,bi){ const out=[]; let n=0, gap=0; const usedP=new Se
   return out; }
 function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=F[ai][0], B=F[bi][0]; an.type=type; an.tlabel=TLAB[type];
   const K0=F[ai][2]+'/'+F[bi][2]; let ln=0;
-  const sys=(s,hp)=>({t:0,side:-1,s,d:0,hp:hp||[r.max[0],r.max[1]]});
-  const kai=(s,hp)=>({t:0,side:-1,s:'解説「'+s+'」',d:0,hp:hp||[r.max[0],r.max[1]],kai:1});
+  const sys=(s,hp)=>({t:0,side:-1,s,d:0,hp:hp||[r.h0[0],r.h0[1]]});
+  const kai=(s,hp)=>({t:0,side:-1,s:'解説「'+s+'」',d:0,hp:hp||[r.h0[0],r.h0[1]],kai:1});
   const P=(arr,o)=>fill(PK(arr,K0+'#'+(ln++)),o||{});
-  const endHP=()=>{ const l=r.log[r.log.length-1]; return l?l.hp:[r.max[0],r.max[1]]; };
+  const endHP=()=>{ const l=r.log[r.log.length-1]; return l?l.hp:[r.h0[0],r.h0[1]]; };
 
   /* ---------- 因縁の対決 ---------- */
   if(type==='innen'){ const rv=rival(ai,bi);
@@ -480,7 +481,7 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
 
   /* ---------- 瞬殺 ---------- */
   if(type==='shunsatsu'){ const gap=gapOf(ai,bi);
-    if(gap&&r.w===(gap.a>gap.b?ai:bi)){ const w=gap.a>gap.b?ai:bi, W=F[w][0], L=w===ai?B:A, hp=[r.max[0],r.max[1]]; hp[w===ai?1:0]=0;
+    if(gap&&r.w===(gap.a>gap.b?ai:bi)){ const w=gap.a>gap.b?ai:bi, W=F[w][0], L=w===ai?B:A, hp=[r.h0[0],r.h0[1]]; hp[w===ai?1:0]=0;
       const rt=gap.r>=1e8?jn(gap.r)+'倍':ratioTxt(gap.r), vw=fmtR(gap.k,Math.max(gap.a,gap.b)), vl=fmtR(gap.k,Math.min(gap.a,gap.b)), lab=RLAB[gap.k];
       const o={W,L,vw,vl,lab,rt,n:Math.max(gap.a,gap.b),m:Math.min(gap.a,gap.b)};
       const log=[sys('【瞬殺】試合開始のゴングが鳴る。')];
@@ -491,7 +492,7 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
         log.push(sys(P(['{L}、構える。{W}は特に構えない。{lab}{vw}。それ自体が{W}の構えだ。','{L}、間合いを測る。{W}の{lab}は{vw}。間合いという概念が成立しない。','{L}、{W}を見上げる。見上げても、まだ{lab}{vw}の全体は見えない。'],o)));
         log.push(sys(P(['{L}は{W}の{lab}を測ろうとした。{vl}用の物差しでは、目盛りが足りなかった。','{L}の{lab}は{vl}。{W}の{lab}は{vw}。以上である。','{L}、渾身の一撃を放つ。{W}は、それを真正面から受け止めた。'],o)));
       }
-      log.push({t:1,side:w===ai?0:1,d:r.max[w===ai?1:0],hp,s:P(['{W}、構えを崩さない。{L}は最後まで前に出続けた。','決着。所要時間、0.3カウント。','{W}の大きさに、{L}は逃げずにぶつかっていった。'],o)});
+      log.push({t:1,side:w===ai?0:1,d:r.h0[w===ai?1:0],hp,s:P(['{W}、構えを崩さない。{L}は最後まで前に出続けた。','決着。所要時間、0.3カウント。','{W}の大きさに、{L}は逃げずにぶつかっていった。'],o)});
       log.push(kai(P(['差は{rt}です。これを試合と呼んでいいのか、我々はいまも議論を続けています','{lab}で{rt}の差。戦術や気合いでどうにかなる差ではありません','{L}は何も悪くありません。ただ、{lab}が足りなかった','正直に申し上げて、組み合わせを決めた人に問題があります','{L}陣営、試合後のコメントは「比較の対象として不適切」とのことです','実況席から見えていたのは、ほぼ{W}だけでした'],o),hp));
       an.r={...r,log,w,kind:'KO',tick:1,hp,how:lab+'の差で瞬殺',summoned:[]}; an.tail='差は'+rt+'。勝負にならなかった。'; an.dec=[]; an.upset=false; return an; }
     const wS=r.w===ai?0:1, W=F[r.w][0], L=r.w===ai?B:A; const hits=r.log.filter(x=>x.side===wS);
@@ -501,8 +502,8 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
     an.r={...r,log}; an.dec=an.dec.filter(d=>d.who===r.w); return an; }
 
   /* ---------- 比べ合い ---------- */
-  if(type==='kurabe'){ const Q=kbQ(ai,bi), n=Q.length; an.kq=Q.map(x=>({...x,ia:ai,ib:bi})); let sa=0,sb=0; const hp=[r.max[0],r.max[1]]; const need=Math.ceil(n/2)+1;
-    const step=[Math.ceil(r.max[0]/need),Math.ceil(r.max[1]/need)];
+  if(type==='kurabe'){ const Q=kbQ(ai,bi), n=Q.length; an.kq=Q.map(x=>({...x,ia:ai,ib:bi})); let sa=0,sb=0; const hp=[r.h0[0],r.h0[1]]; const need=Math.ceil(n/2)+1;
+    const step=[Math.ceil(r.h0[0]/need),Math.ceil(r.h0[1]/need)];
     const log=[sys(P(['【比べ合い】本日、殴り合いは行わない。両者の数字を、厳正に比べる。','【比べ合い】両者、拳を収める。ここからは数字の格闘技だ。','【比べ合い】ジャッジ陣が入場する。手にしているのは物差しと電卓である。'])),
       sys(P(['{n}本勝負。上回ったほうが1本を取る。それ以上でも以下でもない。','{n}本勝負。勝敗は、すでにWikipediaに書いてある。'],{n}))];
     const KANJI=['一','二','三','四','五'];
@@ -599,9 +600,9 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
     TXT[k]=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text(); }
   const rec=pickRec(TXT[k],t); return rec?register(rec):-1; }
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
-function verdict(ai,bi,st){ const an=analyze(ai,bi,true,st); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
+function verdict(ai,bi,st,hp0){ const an=analyze(ai,bi,true,st,hp0); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
 function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i), pv:(META[i]&&META[i].pv)||0}; }   // pv：1年間の閲覧数（今週のダークホースの確かめに使う。勝敗の計算には使わない）
 // 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
 function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;
   for(const l of r.log){ if(!l.s||l.t<prev||l.t>=r.tick) break; prev=l.t; out.push({side:l.side,s:l.s}); if(out.length>=n) break; } return out; }
-export {setup, loadOne, verdict, info, opening};
+export {setup, loadOne, verdict, info, opening, WEAR};

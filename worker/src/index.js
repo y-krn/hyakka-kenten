@@ -841,6 +841,8 @@ async function snBox(env, n) {
     SNB.set(n, dfetch(env, dataBase(env) + 'sn/' + n + '.json.gz').then(async r => { if (!r.ok) throw new Error('sn ' + r.status); return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text()); }).catch(e => { SNB.delete(n); throw e; })); }
   return SNB.get(n);
 }
+// 商品に大きく書かれた会社の名前。撮るたびに「醤油」と「キッコーマン」が入れ替わらないよう、ほかの名前があればうしろに回す
+const MAKERS = new Set('キッコーマン|カゴメ|東洋水産|キユーピー|ハウス食品|明治 (企業)|森永製菓|森永乳業|江崎グリコ|日清食品|カルビー|湖池屋|ロッテ|ブルボン|不二家|亀田製菓|エスビー食品|ミツカン|ヤマサ醤油|伊藤園|サントリー|サントリービバレッジ&フード|アサヒ飲料|キリンビバレッジ|キリンホールディングス|麒麟麦酒|アサヒビール|サッポロビール|日本コカ・コーラ|ダイドードリンコ|ヤクルト本社|雪印メグミルク|花王|ユニリーバ|プロクター・アンド・ギャンブル|小林製薬|資生堂|コクヨ|パイロットコーポレーション|三菱鉛筆|ゼブラ (文具メーカー)|ぺんてる|トンボ鉛筆|パナソニック|ソニー|シャープ|日立製作所|東芝|赤城乳業|井村屋グループ|丸美屋食品工業|永谷園|マルハニチロ|ニチレイ|日本ハム|伊藤ハム|山崎製パン|敷島製パン|理研ビタミン|ネスレ|ネスレ日本|味の素AGF|ポッカサッポロフード&ビバレッジ|まるか食品'.split('|'));
 async function seeHits(env, names, client) {
   if (SNS === null) SNS = (await dfetch(env, dataBase(env) + 'sn/m.json').then(r => r.json())).seed;
   const get = w => thing(w, SNS, n => snBox(env, n), MONO);
@@ -849,7 +851,7 @@ async function seeHits(env, names, client) {
   const m = T[0] === null && names[0].match(/^([ぁ-ゖァ-ヶー一-鿿々・]{3,})[ 　]/); if (m) T[0] = await get(m[1]);
   if (T.every(t => t === null)) T = names.map(w => tail(w, KIND, TAIL));   // どの名前にも記事がないときだけ、大きな名前で引く（洗濯かご → 籠）
   for (let i = 0; i < names.length; i++) if (T[i] !== null && !had.has(T[i])) { had.add(T[i]); out.push({ w: names[i], title: T[i], proof: await proof(env, T[i], client) }); }
-  return out;
+  return [...out.filter(h => !MAKERS.has(h.title)), ...out.filter(h => MAKERS.has(h.title))];
 }
 // 撮った証し：記事名とブラウザの番号に、サーバーだけが作れる印を付ける。サーバーには何も残さず、王座戦で挑むときに確かめる
 const pfKey = env => crypto.subtle.importKey('raw', new TextEncoder().encode('see|' + (env.IP_SALT || 'dev')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);

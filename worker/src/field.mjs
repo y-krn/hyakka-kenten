@@ -6,6 +6,7 @@
    ・今までの1つの王座（reigns・challenges）とは表も番号も別。試合の番号は、頭に f を付けて区別する（?c=f12） */
 /* 今日の王者（2026-12-31 試作）：王座は1日に1つ。上の分野の代わりに「d日付」を印にして、同じ表と同じ決まりで動かす
    ・その日の最初の王者は、日替わりの記事（daily.mjs。元は tools/daily.txt）。かざした言葉やモノで挑み、勝てば王者になる
+   ・王者は守るたびに傷を負い、次の試合は体力が減った状態で始まる。強い言葉が座っても、いろいろなもので挑めば崩せる。使った防衛の回数は field_challenges.df に残し、あとで試合を見直すときも同じ体力から始める
    ・日付（日本時間）が替わると、前の日の王座は閉じ、最後の王者が「その日の王者」として残る。前の日の王座には挑めない */
 /* 必殺技を打つ瞬間を遊び手が決める（2026-12-31 試作）：試合は2段階
    ・始める（challenge）：記録を result='open' で置く。同じモノが同じ王者に挑めるのは1回なので、ここで先に使い切る（読み込み直してやり直すことはできない）
@@ -13,6 +14,7 @@
    ・打たずに閉じた試合は、3分たったあとの最初の読み込みで、自動で打ったものとして決める（sweep）。strike が空の記録は、この仕組みより前の試合 */
 import { FIELDS } from './fields.mjs';
 import { DAILY } from './daily.mjs';
+import { WEAR } from './engine.mjs';   // 防衛の回数 → 王者の始まりの体力
 const FD = new Map(FIELDS.map(([k, name, seed]) => [k, { name, seed }]));
 export const KEYS = [...FD.keys()];
 const DAY0 = '2026-12-31';   // 今日の王者を始めた日（daily.mjs の1行目）
@@ -28,13 +30,14 @@ export async function tables(env) {   // 表がなければ作る（同じもの
   if (OK) return;
   await env.DB.batch([
     'CREATE TABLE IF NOT EXISTS field_reigns (id INTEGER PRIMARY KEY AUTOINCREMENT, field TEXT NOT NULL, no INTEGER NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, holder TEXT NOT NULL, own INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, ended_at TEXT, ended_by TEXT, ended_ch INTEGER, defenses INTEGER NOT NULL DEFAULT 0, UNIQUE(field, no))',
-    'CREATE TABLE IF NOT EXISTS field_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, field TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, strike INTEGER, UNIQUE(reign_id, title))',
+    'CREATE TABLE IF NOT EXISTS field_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, field TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, strike INTEGER, df INTEGER, UNIQUE(reign_id, title))',
     'CREATE INDEX IF NOT EXISTS fdr_open ON field_reigns(ended_at, field)',
     'CREATE INDEX IF NOT EXISTS fdc_field ON field_challenges(field, id)',
     'CREATE INDEX IF NOT EXISTS fdc_ip ON field_challenges(iphash, at)',
     'CREATE INDEX IF NOT EXISTS fdc_cl ON field_challenges(client, at)',
   ].map(q => env.DB.prepare(q)));
-  if (!(await env.DB.prepare('PRAGMA table_info(field_challenges)').all()).results.some(c => c.name === 'strike')) await env.DB.prepare('ALTER TABLE field_challenges ADD COLUMN strike INTEGER').run().catch(() => {});
+  const cols = (await env.DB.prepare('PRAGMA table_info(field_challenges)').all()).results.map(c => c.name);   // あとから足した列。古い記録は空
+  for (const c of ['strike', 'df']) if (!cols.includes(c)) await env.DB.prepare('ALTER TABLE field_challenges ADD COLUMN ' + c + ' INTEGER').run().catch(e => { if (!/duplicate/i.test(String(e))) throw e; });
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS fdc_open ON field_challenges(at) WHERE result = 'open'").run();
   OK = true;
 }
@@ -83,7 +86,7 @@ export async function past(X, env, req) {
   const t = Date.parse(today()), L = []; for (let i = 1; i <= 60; i++) { const d = new Date(t - i * 86400000).toISOString().slice(0, 10); if (d < DAY0) break; L.push('d' + d); }
   if (!L.length) return X.json(env, req, { list: [] });
   const q = await env.DB.prepare('SELECT r.id, r.field, r.no, r.title, r.display, r.holder, r.own, r.defenses FROM field_reigns r JOIN (SELECT field, MAX(no) AS no FROM field_reigns WHERE field >= ? AND field <= ? GROUP BY field) m ON m.field = r.field AND m.no = r.no').bind(L[L.length - 1], L[0]).all();
-  const by = new Map(q.results.map(r => [r.field, r])); return X.json(env, req, { list: L.map(k => pub(by.get(k) || seedRow(k))) });
+  const by = new Map(q.results.map(r => [r.field, r])); return X.json(env, req, { list: L.map(k => ({ ...pub(by.get(k) || seedRow(k)), seed: show(seedOf(k)) })) });
 }
 // POST /api/field/name … {reign, name, client} で、自分が取った王座に名前を刻む。挑んだブラウザの番号が合うときだけ（番号は25時間で消えるので、そのあとは変えられない）
 export async function name(X, env, req) {
@@ -107,11 +110,11 @@ export async function reigns(X, env, req, ids) {
   return X.json(env, req, { list: a.results.map(r => { const w = b.results.filter(x => x.reign_id === r.id).slice(0, 3).map(x => ({ id: 'f' + x.id, n: x.display })); return { ...pub(r), by: r.ended_by || '', ch: r.ended_ch ? 'f' + r.ended_ch : '', beat: w, st: r.ended_at ? 'lost' : 'on' }; }) });
 }
 // GET /api/challenge/f番号 … 試合の記録
-export const row = async (env, id) => { await tables(env); return env.DB.prepare('SELECT c.id, c.reign_id, c.field, c.title, c.display, c.name, c.result, c.how, c.at, c.strike, r.no, r.title AS ctitle, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(id).first(); };
+export const row = async (env, id) => { await tables(env); return env.DB.prepare('SELECT c.id, c.reign_id, c.field, c.title, c.display, c.name, c.result, c.how, c.at, c.strike, c.df, r.no, r.title AS ctitle, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE c.id = ?').bind(id).first(); };
 export async function get(X, env, req, id) {
   const x = await row(env, id); if (!x || x.result === 'open') return X.json(env, req, { error: 'その挑戦の記録はありません' }, 404);
   const d = await env.DB.prepare("SELECT COUNT(*) AS n FROM field_challenges WHERE reign_id = ? AND id <= ? AND result IN ('lose','draw')").bind(x.reign_id, x.id).first();
-  return X.json(env, req, { id: 'f' + x.id, field: x.field, reignNo: x.no, result: x.result, how: x.how, at: x.at, name: x.name, strike: x.strike || 0, champ: { title: x.ctitle, display: x.cdisplay, defenses: d.n }, challenger: { title: x.title, display: x.display } });
+  return X.json(env, req, { id: 'f' + x.id, field: x.field, reignNo: x.no, df: x.df || 0, result: x.result, how: x.how, at: x.at, name: x.name, strike: x.strike || 0, champ: { title: x.ctitle, display: x.cdisplay, defenses: d.n }, challenger: { title: x.title, display: x.display } });
 }
 // POST /api/field/challenge … {title, field, champ:{no,title}, name, client, proof} で、その分野の王者に挑む
 export async function challenge(X, env, req, ctx) {
@@ -145,17 +148,17 @@ export async function challenge(X, env, req, ctx) {
   const met = await env.DB.prepare('SELECT id FROM field_challenges WHERE reign_id = ?1 AND title = ?2 UNION SELECT ended_ch FROM field_reigns WHERE field = ?3 AND no = ?4 AND title = ?2 LIMIT 1').bind(c.id, B.title, k, c.no - 1).first();
   const again = id => out({ error: '「' + B.name + '」は、もう「' + c.display + '」と戦いました', known: id ? { id: 'f' + id } : null }, 409);
   if (met) return again(met.id);
-  const ins = await env.DB.prepare("INSERT OR IGNORE INTO field_challenges (reign_id, field, title, display, name, result, at, iphash, client) VALUES (?,?,?,?,?,'open',?,?,?)")
-    .bind(c.id, k, B.title, B.name, nm.name, t, ih, cl).run();
+  const ins = await env.DB.prepare("INSERT OR IGNORE INTO field_challenges (reign_id, field, title, display, name, result, at, iphash, client, df) VALUES (?,?,?,?,?,'open',?,?,?,?)")
+    .bind(c.id, k, B.title, B.name, nm.name, t, ih, cl, c.defenses).run();
   if (!ins.meta.changes) { const s = await env.DB.prepare('SELECT id FROM field_challenges WHERE reign_id = ? AND title = ?').bind(c.id, B.title).first(); return again(s && s.id); }
-  return out({ id: 'f' + ins.meta.last_row_id, field: k, reignNo: c.no, open: true, champ: { id: c.id, title: c.title, display: c.display, defenses: c.defenses }, challenger: { title: B.title, display: B.name }, name: nm.name });
+  return out({ id: 'f' + ins.meta.last_row_id, field: k, reignNo: c.no, df: c.defenses, open: true, champ: { id: c.id, title: c.title, display: c.display, defenses: c.defenses }, challenger: { title: B.title, display: B.name }, name: nm.name });
 }
-const OPEN = 'SELECT c.id, c.reign_id, c.field, c.title, c.display, c.name, c.result, c.how, c.at, c.iphash, c.client, c.strike, r.no, r.title AS ctitle, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE ';
+const OPEN = 'SELECT c.id, c.reign_id, c.field, c.title, c.display, c.name, c.result, c.how, c.at, c.iphash, c.client, c.strike, c.df, r.no, r.title AS ctitle, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE ';
 // 始めた試合の勝敗を決める。n：何回目の行動で打ったか（0 は打たずに終わった。自動で打つ回になる）
 async function settle(X, env, x, n, b) {
   const E = X.E, t = X.now(); await X.meta(env);
   const ai = await E.loadOne(x.ctitle), bi = await E.loadOne(x.title), v = bi < 0 || E.info(bi).blocked ? { w: x.ctitle, kind: '不戦敗', how: '挑戦者が収録から外れていたため不戦敗' }
-    : ai < 0 || E.info(ai).blocked ? { w: x.title, kind: '不戦勝', how: '王者が収録から外れていたため不戦勝' } : E.verdict(ai, bi, { i: bi, n });
+    : ai < 0 || E.info(ai).blocked ? { w: x.title, kind: '不戦勝', how: '王者が収録から外れていたため不戦勝' } : E.verdict(ai, bi, { i: bi, n }, { [ai]: WEAR(x.df) });
   let result = v.w === x.title ? 'win' : v.w === null ? 'draw' : 'lose';
   const up0 = await env.DB.prepare("UPDATE field_challenges SET result = ?, how = ?, strike = ? WHERE id = ? AND result = 'open'").bind(result, v.how, n || 4, x.id).run();
   if (!up0.meta.changes) return false;   // ほかの読み込みが先に決めた
@@ -185,7 +188,7 @@ export async function strike(X, env, req) {
   if (x.result === 'open') { await settle(X, env, x, Date.now() - Date.parse(x.at) > LATE ? 0 : n, body); x = await get1(); }
   const [q1, q2, q3] = await env.DB.batch([env.DB.prepare('SELECT defenses, ended_ch FROM field_reigns WHERE id = ?').bind(x.reign_id), env.DB.prepare('SELECT ' + COLS + ' FROM field_reigns WHERE ended_at IS NULL AND field = ?').bind(x.field), env.DB.prepare('SELECT id FROM field_reigns WHERE field = ? AND no = ?').bind(x.field, x.no + 1)]);
   const r = q1.results[0], cur = q2.results[0] ? pub(q2.results[0]) : null, win = x.result === 'win', gone = !win && x.result !== 'late' && !!r.ended_ch;   // gone：試合のあいだに、王者が別の挑戦者に倒されていた
-  return out({ id: 'f' + x.id, field: x.field, reignNo: x.no, reign: win && q3.results[0] ? q3.results[0].id : 0, result: x.result, gone, now: x.result === 'late' || gone ? cur : null, cur, champ: { id: x.reign_id, title: x.ctitle, display: x.cdisplay, defenses: r.defenses }, challenger: { title: x.title, display: x.display }, how: x.how, strike: x.strike, name: x.name });
+  return out({ id: 'f' + x.id, field: x.field, reignNo: x.no, df: x.df || 0, reign: win && q3.results[0] ? q3.results[0].id : 0, result: x.result, gone, now: x.result === 'late' || gone ? cur : null, cur, champ: { id: x.reign_id, title: x.ctitle, display: x.cdisplay, defenses: r.defenses }, challenger: { title: x.title, display: x.display }, how: x.how, strike: x.strike, name: x.name });
 }
 // 1時間ごとの片付け：回数の上限のための番号を25時間で消す
 export async function clean(env, before) { await tables(env); await env.DB.prepare("UPDATE field_challenges SET iphash = '', client = NULL WHERE at < ? AND (iphash <> '' OR client IS NOT NULL)").bind(before).run(); }
