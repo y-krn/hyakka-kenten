@@ -6,17 +6,19 @@
 //   sr … 事実の技の強さ {技の名前: 段階}。同じことが書かれた記事が10倍に増えるごとに1段階下がる（5−log10(記事の数)。1記事だけなら5）
 //   sk … 必殺技 [技の名前, 珍しさ]。いちばん珍しい事実の技。同じ珍しさなら、中身を語る事実（用途・特徴など）、呼び出す相手、数の順に選ぶ
 //   sb … 必殺技を除く3つの技の段階の合計
+//   事実のないモノは、記事の本文から作った必殺技の表（tools/hissatsu.txt）を使う。技は f[7] に足し、sk を [技の名前, 珍しさ, 0, 事実] にして、本文の一文を sq {t 一文, k 目立たせる言葉} と sn（脚注）に入れる
 //   自分と同じ名前のものを呼び出す事実（桃太郎の出演作「桃太郎」など）は外す
 //   meta.json の build も変える（ブラウザに残っている古いデータと混ざらないように）
 import fs from 'fs'; import zlib from 'zlib'; import path from 'path'; import { fileURLToPath } from 'url';
 import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
-const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's2', W = 4;
+const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's3', W = 4;
 // 技の名前 → 種類は、画面の元（page_src.html）の MAP から読む
 const MAPN = {}, KIND = {}; for (const m of fs.readFileSync(path.join(here, 'page_src.html'), 'utf8').matchAll(/^ (P\d+):\['([A-Z])','([^']+)'/gm)) { MAPN[m[1]] = m[3]; KIND[m[3]] = m[2]; }
 const BOSS = ['富士山', '国際宇宙ステーション', '太陽の塔', '太平洋', 'アポロ計画', 'スペースシャトル', '明石海峡大橋', 'バチカン宮殿', '太陽', 'ストーンヘンジ', 'サターンV', '東京都', 'ギザの大ピラミッド', '木星', 'サハラ砂漠', 'コロッセオ', '東京ドーム', '青函トンネル', 'アンコール・ワット', 'ノイシュヴァンシュタイン城', '名古屋城', '桜島', '万里の長城', '月', 'ナイアガラの滝', '琵琶湖', 'タージ・マハル', '摩周湖'];
 const rows = f => fs.readFileSync(path.join(here, f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t'));
 const MONO = new Set([...rows('shelf.txt').flatMap(r => r[2].split('|')), ...rows('fine.txt').flatMap(r => r[1].split('|'))]);
 const FOE = new Set([...rows('fields.txt').flatMap(r => r[3].split('|')), ...BOSS].filter(t => !MONO.has(t)));
+const HW = new Map(rows('hissatsu.txt').map(r => [r[0], r])), HWR = +(process.env.HWR || 4);   // HWR：本文から作った必殺技の珍しさ。同じ事実の記事の数を数えられないので一律。4 で、ほかのモノと勝率がそろう（51% と 53%。3 は41%、5 は62%）
 const read = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString());
 const qk = x => Array.isArray(x) ? x[2] || x[0] : x;
 const bare = t => String(t).replace(/\s*[（(][^（）()]*[）)]$/, ''), lab = x => bare(Array.isArray(x) ? x[0] : x);
@@ -62,7 +64,9 @@ if (isMainThread) {
       for (const name of FLAT) if (name in sr || r.f[7].some(m => m[1] === name)) sr[name] = 2.5;
       if (Object.keys(sr).length) r.sr = sr; r.sb = SBN;
       const top = Object.keys(av).sort((a, b) => av[b] - av[a] || rank(a) - rank(b) || (h(t + a) - h(t + b)))[0]; const alt = top ? null : ['正体開示', '本業'].find(k => k in sr);
-      if (top) r.sk = [top, r2(av[top])]; else if (alt) r.sk = [alt, r2(sr[alt])]; }
+      if (top) r.sk = [top, r2(av[top])]; else if (alt) r.sk = [alt, r2(sr[alt])];
+      const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k] = hw, d = '記事の本文：' + fact;
+        r.f[7].push(['STRIKE', name, fact, d, 3, 0, '{A}の【{N}】！ ' + line]); r.sr = { ...r.sr, [name]: HWR }; r.sk = [name, HWR, 0, fact]; r.sq = { t: q, k }; r.sn = { ...r.sn, [d]: q }; } }
     if (mode === 'write') fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(o), { level: 6 })); }
   parentPort.postMessage(mode === 'count' ? { c: [...c], mono, foe } : n);
 }
