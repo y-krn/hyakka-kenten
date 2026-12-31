@@ -4783,13 +4783,20 @@ s=s[:a]+r"""async function scObFile(f){ SCM='ob'; const my=++SCT, el=$('#scan');
 MC = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shelf.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert len(MC) == 12 and all(len(x) == 3 for x in MC)
 mct = [t for x in MC for t in x[2].split('|')]; assert len(mct) == len(set(mct)), '同じ記事が2つの棚にある'
+# 「缶」「菓子」のように、商品などの名前まで見たほうがよい種類（244番）。端末の目や軽い目がこう答えても、そこで終わらず画像AIに名前を聞く
+NMK = [t.replace('_', ' ') for t in ('弁当 パン カップ麺 カップヌードル インスタントラーメン レトルト食品 冷凍食品 インスタント食品 缶詰 チョコレート クッキー ビスケット クラッカー_(食品) 煎餅 飴 キャンディ チューインガム グミ スナック菓子 ポテトチップス 菓子 和菓子 アイスクリーム ソフトクリーム ヨーグルト チーズ 牛乳 醤油 マヨネーズ ケチャップ ソース_(調味料) ウスターソース '
+       'ミネラルウォーター 茶 緑茶 麦茶 烏龍茶 紅茶 コーヒー 缶コーヒー ジュース 炭酸飲料 コーラ_(飲料) コカ・コーラ サイダー スポーツドリンク 栄養ドリンク 清涼飲料水 ビール 発泡酒 ワイン 日本酒 焼酎 ウイスキー 酒 シリアル食品 ふりかけ サプリメント '
+       'ペットボトル 瓶 缶 アルミ缶 ミルクカートン 箱 段ボール レジ袋 ゴミ袋 洗剤 合成洗剤 柔軟剤 漂白剤 シャンプー リンス 歯磨剤 化粧品 香水 殺虫剤 消臭剤 医薬品 錠剤 たばこ ポスター 本 辞典 教科書 雑誌 漫画 新聞 絵本 文庫本 看板 '
+       'ぬいぐるみ フィギュア 人形 玩具 レゴ プラモデル ゲーム機 ゲームコントローラ ミニカー_(玩具) トレーディングカード ボードゲーム 自動車 乗用車 軽自動車 セダン スポーツカー スポーツ・ユーティリティ・ビークル ミニバン オートバイ スクーター 原動機付自転車 '
+       '建築物 塔 城 寺院 神社 橋 超高層建築物 スニーカー 腕時計 コンビニエンスストア レストラン 銅像').split()]
+assert not set(NMK) - set(mct), set(NMK) - set(mct)
 # 撮ったモノの名前 → 記事名（サーバー用）。tools/mono_names.txt と棚の表から作る。組み立てたら worker/src/mono.mjs に写す
 MN = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mono_names.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert all(len(x) == 2 for x in MN)
-MT = [[x[0][1:], x[1]] for x in MN if x[0][0] == '～']; MN = [x for x in MN if x[0][0] != '～']   # 「～皿」は、名前のうしろの言葉から引く表
+MT = [[x[0][1:], x[1]] for x in MN if x[0][0] == '～']; MB = [[x[0][1:], x[1]] for x in MN if x[0][0] == '◎']; MN = [x for x in MN if x[0][0] not in '～◎']   # 「◎」は商品などの名前。 「～皿」は、名前のうしろの言葉から引く表
 MF = [l.split('\t') for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fine.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
 assert all(len(x) == 2 and x[0] in mct for x in MF) and not set(mct) & {t for x in MF for t in x[1].split('|')}
-open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TAILS = ' + json.dumps(MT, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\nexport const SHELVES = " + json.dumps([[x[0], len(x[2].split('|'))] for x in MC]) + ";   // 棚の印と、上の記事名が前から何件ずつその棚か\nexport const FINE = " + json.dumps(MF, ensure_ascii=False, separators=(',', ':')) + ";   // 端末の目だけが知っている細かい種類：[大きな名前, 細かい種類|…]（tools/fine.txt）\n")
+open(os.path.join(os.path.dirname(dst), 'mono.mjs'), 'w', encoding='utf-8').write('/* 撮ったモノの名前 → 記事名（tools/mono_names.txt と tools/shelf.txt から自動生成。直接編集しない） */\nexport const NAMES = ' + json.dumps(MN, ensure_ascii=False, separators=(',', ':')) + ';\nexport const BRANDS = ' + json.dumps(MB, ensure_ascii=False, separators=(',', ':')) + ';\nexport const NAMED = new Set(' + json.dumps(NMK, ensure_ascii=False, separators=(',', ':')) + ');\nexport const TAILS = ' + json.dumps(MT, ensure_ascii=False, separators=(',', ':')) + ';\nexport const TITLES = ' + json.dumps('|'.join(mct), ensure_ascii=False) + ".split('|');\nexport const SHELVES = " + json.dumps([[x[0], len(x[2].split('|'))] for x in MC]) + ";   // 棚の印と、上の記事名が前から何件ずつその棚か\nexport const FINE = " + json.dumps(MF, ensure_ascii=False, separators=(',', ':')) + ";   // 端末の目だけが知っている細かい種類：[大きな名前, 細かい種類|…]（tools/fine.txt）\n")
 rep("\n</style>\n</head>", r"""
 .mc{margin-top:18px}.mc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:inherit;text-decoration:none;border-bottom:2px solid var(--ink);padding:6px 0;margin-bottom:10px;cursor:pointer}
 .mc-h b{font-family:var(--f-display);font-weight:400;font-size:18px;line-height:1.3}.mc-h span{flex:none;font-size:13px;color:var(--muted)}
@@ -5632,6 +5639,22 @@ cut(".sc-boss{display:grid;", ".sc-cam{position:relative;", """.sc-boss{display:
 #throne .dy-p{list-style:none;margin:0;padding:0}.dy-p li{display:flex;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.dy-p li>small{flex:0 0 5.2em;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.dy-p b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.dy-p div small{font-size:12px;color:var(--muted)}.dy-p div small:empty{display:none}
 """)
 _a=s.index(".sc-boss .sc-sg{"); s=s[:_a]+s[s.index("\n",_a)+1:]
+
+# ---- 244. 種類より先に、商品などの名前を見る（2026-12-31。作者「身の回りのものとWikipediaって相性悪い？」→「進めてみて」）
+#   ・端末の目が「缶」「菓子」「自動車」などと答えたら、そこで終わらず画像AIに名前を聞く（缶 → ポカリスエット）。画像AIが使えないときは、端末の答えのまま
+#   ・商品には小さな字がたくさんある。成分や売り文句は言葉として拾わない。短い言葉やありふれた言葉（いちご、カレー）を囲んだときは、先に写真全体の名前を聞き、商品などの名前がわかればそちらを選手にする
+rep("async function scName(c){ const e=await eyLook(c).catch(()=>null); if(e&&e.sure){", "const EY_NM=new Set(" + json.dumps(NMK, ensure_ascii=False, separators=(',', ':')) + ");   // 名前まで聞く種類\nasync function scName(c){ const e=await eyLook(c).catch(()=>null), nm=!!e&&e.sure&&EY_NM.has(e.titles[0]); if(e&&e.sure&&!nm){")
+rep("const r=await scAskAI(c); if(!r.off||!e) return r; if(e.loose){", "const r=await scAskAI(c); if(nm&&r.say||r.off&&e&&e.loose){")
+rep("if(!q.say) return q; } return {say:'見分けられませんでした\\nよくあるモノを", "if(!q.say) return q; } if(!r.off||!e) return r; return {say:'見分けられませんでした\\nよくあるモノを")
+rep("const OCQ=new Map(), OCNO=new Set();", """const OCQ=new Map(), OCNO=new Set('賞味期限 消費期限 食塩相当量 栄養成分 栄養成分表示 原材料 原材料名 名称 内容量 保存方法 製造者 販売者 製造所 限定 期間限定 無添加 着色 着色料 無着色 香料 個包装 要冷蔵 要冷凍 冷蔵 冷凍 エネルギー タンパク質 たんぱく質 脂質 炭水化物 糖質 糖類 ナトリウム カルシウム マグネシウム カロリー アレルゲン 旨み 旨味 コク 高品質 増量 新発売 税込 無料 写真 国産 国内製造 国内産 開封 保存 調理 調理例 電子レンジ kcal net the and with new best before made'.split(' '));   // 包みに書かれた、売り文句や成分
+// 短い言葉・ありふれた言葉は、商品の名前の一部や説明のことが多い
+const ocWeak=w=>w.k.length<4||/^[a-z0-9]+$/.test(w.k)||MC_T.has(w.w)||MC_T.has(w.w.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)));
+async function scRead(w,sq){ if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq); if(!r.say&&!MC_T.has(r.title)) return {...r,sq:1}; const q=await scWord(w); return q.say&&!r.say?{...r,sq:1}:q; }""")
+rep("c=W?ocPic(v,W):scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); if(!W) tx.textContent='見分けています…';\n    const r=W?await scWord(W):await scName(c);", "sq=scSq(v,v.videoWidth,v.videoHeight); let c=W?ocPic(v,W):sq; v.pause(); cam.classList.add('on'); if(!W) tx.textContent='見分けています…';\n    const r=W?await scRead(W,sq):await scName(c); if(r.sq) c=sq;")
+rep("const r=W?await scWord(W):await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say,c);", "const r=W?await scRead(W,sq):await scName(c); if(my!==SCT) return; if(r.sq) c=sq; if(r.say) return scIdle(r.say,c);")
+rep("const W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){", "const sq=c, W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){")
+rep("if(w.p<.6||", "if(w.p<.6||OCNO.has(w.k)||")
+rep("端末で見分けられない写真は、画像AIに送ります", "名前を調べるため、写真を画像AIに送ることがあります")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
