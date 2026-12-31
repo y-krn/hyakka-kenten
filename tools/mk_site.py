@@ -5975,6 +5975,16 @@ rep("</style>", """.wear{display:flex;width:min(220px,80%);height:12px;margin:4p
 #   サーバー用の書き出し（下）の verdict は、始まりの体力を受け取る
 rep("mrPut(o); } shPut(S); dyTo(", "mrPut(o); } shPut(S); wlFight(t,d); dyTo(")
 
+# ---- 252. 一度見た必殺技は、一文の札を「スキップ」で飛ばせる（2026-12-31。作者「一度見た必殺技はスキップできるようにしてほしい」）
+#   ・見たかどうかは、記事と一文の組で、この端末に覚える（新しいほうから600件）。同じ記事でも一文が変われば、もう一度見せる
+#   ・飛ばせるのは「スキップ」を押したときだけ。「必殺！」のボタンは画面の下にあるので、重ならないように札の右上に置き、出てすぐ（0.35秒）の押しは受けない
+rep("function kmShow(i,side,mv,done){", """const KM_K='hk-km', kmKey=i=>fnv(F[i][1]+'|'+SQ[i].t).toString(36), kmSeen=()=>{ try{ const a=JSON.parse(localStorage.getItem(KM_K)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
+function kmShow(i,side,mv,done){ const key=kmKey(i), sn=kmSeen().includes(key);""")
+rep("""<div class="kmc"><small>${esc(F[i][0])}の必殺技""", """<div class="kmc">${sn?'<button type="button" class="btn small">スキップ</button>':''}<small>${esc(F[i][0])}の必殺技""")
+rep("clearTimeout(t); t=0; o.remove(); window.__kmX=null; done(); };", "clearTimeout(t); t=0; o.remove(); window.__kmX=null; try{ localStorage.setItem(KM_K,JSON.stringify([key,...kmSeen().filter(x=>x!==key)].slice(0,600))); }catch(_){} done(); };")
+rep("o.onclick=end; t=setTimeout(end,1500", "if(sn) { const t0=Date.now(); o.querySelector('button').onclick=()=>{ if(Date.now()-t0>350) end(); }; } t=setTimeout(end,1500")
+rep("background:rgba(0,0,0,.72);cursor:pointer}", "background:rgba(0,0,0,.72)}\n.kmc .btn{display:block;margin:-6px -6px 4px auto}")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

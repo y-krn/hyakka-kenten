@@ -941,8 +941,9 @@ const kmLast=r=>{ if(r.w===null) return null; const L=r.log.filter(l=>l.side>=0&
 const kmTx=i=>{ const q=SQ[i], a=q.t.indexOf(q.k); return a<0?esc(q.t):esc(q.t.slice(0,a))+'<mark>'+esc(q.k)+'</mark>'+esc(q.t.slice(a+q.k.length)); };
 const kmN=i=>SK[i][2]===1?'この記事だけ':fmt(SK[i][2])+'記事';
 // 必殺技の瞬間：記事の一文を大きく見せる。押すか、読み終わるころに閉じて、一撃が入る
-function kmShow(i,side,mv,done){ const o=document.createElement('div'); o.className='kmov '+side; o.innerHTML=`<div class="kmc"><small>${esc(F[i][0])}の必殺技</small><b>${esc(mv[8]||mv[1])}</b><q>${kmTx(i)}</q>${SK[i][2]?`<p>「${esc(SQ[i].k)}」が出てくるのは<br>Wikipedia全体で<strong>${kmN(i)}</strong></p>`:''}<cite>Wikipedia「${esc(F[i][1])}」</cite></div>`;
-  let t=0; const end=()=>{ if(!t) return; clearTimeout(t); t=0; o.remove(); window.__kmX=null; done(); }; window.__kmX=()=>{ clearTimeout(t); t=0; o.remove(); window.__kmX=null; }; o.onclick=end; t=setTimeout(end,1500+38*SQ[i].t.length); document.body.append(o); }
+const KM_K='hk-km', kmKey=i=>fnv(F[i][1]+'|'+SQ[i].t).toString(36), kmSeen=()=>{ try{ const a=JSON.parse(localStorage.getItem(KM_K)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
+function kmShow(i,side,mv,done){ const key=kmKey(i), sn=kmSeen().includes(key); const o=document.createElement('div'); o.className='kmov '+side; o.innerHTML=`<div class="kmc">${sn?'<button type="button" class="btn small">スキップ</button>':''}<small>${esc(F[i][0])}の必殺技</small><b>${esc(mv[8]||mv[1])}</b><q>${kmTx(i)}</q>${SK[i][2]?`<p>「${esc(SQ[i].k)}」が出てくるのは<br>Wikipedia全体で<strong>${kmN(i)}</strong></p>`:''}<cite>Wikipedia「${esc(F[i][1])}」</cite></div>`;
+  let t=0; const end=()=>{ if(!t) return; clearTimeout(t); t=0; o.remove(); window.__kmX=null; try{ localStorage.setItem(KM_K,JSON.stringify([key,...kmSeen().filter(x=>x!==key)].slice(0,600))); }catch(_){} done(); }; window.__kmX=()=>{ clearTimeout(t); t=0; o.remove(); window.__kmX=null; }; if(sn) { const t0=Date.now(); o.querySelector('button').onclick=()=>{ if(Date.now()-t0>350) end(); }; } t=setTimeout(end,1500+38*SQ[i].t.length); document.body.append(o); }
 // 結果に残す決め手。相手の言葉のほうが多くの記事に出てくるときは、並べて見せる
 function kmBox(ai,bi,r){ const x=kmLast(r); if(!x) return ''; const w=x.side===0?ai:bi, l=w===ai?bi:ai; if(!SQ[w]) return '';
   const cp=SK[w][2]&&SQ[l]&&SK[l][2]>SK[w][2]?[w,l]:SK[w][2]?[w]:[];
