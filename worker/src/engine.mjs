@@ -212,7 +212,8 @@ const countTxt=r=>r<1e4?fmt(Math.round(r)):jn(r);
 /* 相手 j に対して記事 i が使う3つの技を選ぶ（同じ組み合わせなら必ず同じ） */
 const PICK={}, SB=[], SK=[], SQ=[];   // SQ：必殺技のもとになった本文の一文 {t 一文, k 言葉}
    // SK：必殺技 [技の名前, 珍しさ]
-const skX=v=>0.8+0.4*v;
+const skX=v=>0.8+0.4*v, SKC=[.6,.8,1,1.2];   // SKC：何回目の行動で打つかによる、必殺技の威力の倍率
+
 // SB：1試合で使う技の段階の合計（配布データの sb）
 // 技の段階を、合計が sb になるように配り直す。事実の技を厚く、記事データの技は薄く。1つの上限は5で、あふれたぶんはほかの技へ回す
 const pgMv=m=>m[7]==='meta'||m[7]==='wp'||m[1]==='分身の術'||m[1]==='外部リンク渡り';
@@ -281,7 +282,8 @@ function simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp
   const A=mk(ai,bi),B=mk(bi,ai); const riv=opt.noRiv?null:rival(ai,bi); const log=[]; const key=F[ai][2]+F[bi][2]; const summoned=[], h0=[A.hp,B.hp];
   if(riv) log.push({t:0,side:-1,s:'【因縁】'+riv+'。両者とも初撃1.5倍',d:0,hp:[A.hp,B.hp]});
   const baseDmg=(x,y)=>Math.max(1,x.atk+x.atkb-Math.floor(y.df/2));
-  const left=x=>x.moves.filter(m=>!x.used[m[1]]);
+  const ST=opt.st, isS=m=>m[9]!==undefined, hand=x=>!!ST&&x.i===ST.i, sN=ST?Math.max(1,Math.min(SKC.length,ST.n||SKC.length)):0;
+  const skOf=x=>x.moves.find(m=>isS(m)&&!x.used[m[1]]), left=x=>x.moves.filter(m=>!x.used[m[1]]&&!(hand(x)&&isS(m)));   // 遊び手の側は、必殺技を自分では選ばない
   const est=(x,y,m)=>{ const b0=baseDmg(x,y), T=m[4]; return m[9]!==undefined?b0*skX(m[9]):m[0]==='STRIKE'?b0*(1+0.15*T):m[0]==='MULTI'?(1+Math.floor(T/2))*Math.max(1,Math.round(b0*0.5)):m[0]==='SUMMON'?b0*1.5:m[0]==='NAME'?b0:b0*0.6; };
   /* 戦況を見て次の技を選ぶ */
   /* 構えを考えない場合に選ぶ技（相手の次の一手を読むのにも使う。n は何回目の行動か） */
@@ -293,9 +295,12 @@ function simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp
     if(fin&&fin!==L[0]&&n>1) return [fin,'（ここで決めにいく）'];
     return [L[0],''];};
   const choose=(x,y)=>{ const L=left(x); if(!L.length) return [null,''];
-    const guard=L.find(m=>m[0]==='GUARD'); const yn=plain(y,x,y.n+1)[0]; if(guard&&BIG(yn)&&!y.out&&!(x.hp<=x.maxhp*0.45&&L.some(m=>m[0]==='HEAL'))) return [guard,'（'+y.name+'の大技の気配を察して）'];
+    const guard=L.find(m=>m[0]==='GUARD'); const yn=hand(y)&&y.n+1===SKC.length&&skOf(y)||plain(y,x,y.n+1)[0]; if(guard&&BIG(yn)&&!y.out&&!(x.hp<=x.maxhp*0.45&&L.some(m=>m[0]==='HEAL'))) return [guard,'（'+y.name+'の大技の気配を察して）'];
     return plain(x,y,x.n);};
-  const act=(x,y,tick)=>{ x.n++; const [mv,tag]=choose(x,y);
+  /* いま打ったときに、必殺技で削れる量（相手の体力バーのしま模様に使う） */
+  const clashW=(x,y,m)=>{ const c=CLASH[m[1]], a=QT[x.i], b=QT[y.i]; return c&&a&&b&&a[c[0]]>0&&b[c[0]]>a[c[0]]&&jn(b[c[0]]-a[c[0]])!=='0'?.6:1; };
+  const aim=pend=>{ if(!ST) return undefined; const x=A.i===ST.i?A:B, y=x===A?B:A, n=x.n-(pend?1:0), m=pend?x.moves.find(isS):skOf(x); if(!m||n>=SKC.length||!A.hp||!B.hp) return null; let d=Math.max(1,Math.round(Math.round(baseDmg(x,y)*skX(m[9])*SKC[n])*clashW(x,y,m))); if(x.first&&riv) d=Math.round(d*1.5); if(y.guard) d-=Math.round(d*y.guard); return {n:n+1,d}; };   // pend：同時に動く番で、自分の一撃をまだ見せていない
+  const act=(x,y,tick)=>{ x.n++; let [mv,tag]=hand(x)&&x.n===sN&&skOf(x)?[skOf(x),'']:choose(x,y);
     const outNow=!mv&&!x.out; if(!mv) x.out=true;
     let d=0,line=''; const b0=baseDmg(x,y); const T=mv?mv[4]:0; const k=key+tick+x.i; let H=0;
     if(!mv){ d=b0; line=outNow?(x.moves.length?'{A}は技を出し尽くした。ここからは地道に殴る。':'{A}には技がない。最初から地道に殴る。'):pickT(['{A}、地道に殴る。','{A}は特に何も考えずに殴った。','{A}、黙々と殴る。'],k); }
@@ -317,7 +322,7 @@ function simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp
         if(y.year===null){ d=0; line=pickT(['{A}は【{N}】を主張した（{F}）。しかし{B}は年齢不詳。先輩風は空を切った。','{A}は【{N}】を主張した（{F}）。しかし{B}の記事には年が書かれていない。先輩風は空を切った。'],k+'|sn'); }
         else if(x.year<y.year){ x.atkb+=3; x.g+=30; d=Math.round(b0*0.5); line=pickT(['{A}の【{N}】。{F}の{A}が、'+ys(y.year)+'の{B}に先輩風を吹かせて小突く。'+fmt(y.year-x.year)+'年の差で攻撃力が上がった。','{A}の【{N}】。{F}の{A}が、'+fmt(y.year-x.year)+'年後輩の{B}に「昔はね」と語りかけながら小突く。攻撃力が上がった。','{A}の【{N}】。「'+ys(y.year)+'？ まだ若いですね」——{F}の{A}が先輩の顔で小突く。'+fmt(y.year-x.year)+'年の差で攻撃力が上がった。'],k+'|sn'); }
         else { d=0; line=pickT(['{A}は【{N}】を主張した（{F}）。しかし{B}のほうが'+fmt(x.year-y.year)+'年先輩だった。何も起きない。','{A}は【{N}】を主張した（{F}）。ところが{B}は'+fmt(x.year-y.year)+'年も先輩だった。何も起きない。'],k+'|sn'); } }
-      if(mv[9]!==undefined){ d=Math.round(b0*skX(mv[9])); line='必殺！ '+(SQ[x.i]&&SK[x.i][2]&&mv[1]===SK[x.i][0]?'{A}の【{N}】！ 「'+SQ[x.i].t+'」':line); }
+      if(mv[9]!==undefined){ d=Math.round(b0*skX(mv[9])*(hand(x)?SKC[x.n-1]:1)); line='必殺！ '+(SQ[x.i]&&SK[x.i][2]&&mv[1]===SK[x.i][0]?'{A}の【{N}】！ 「'+SQ[x.i].t+'」':line); }
       const ck=CLASH[mv[1]];
       if(ck&&QT[x.i]&&QT[y.i]&&QT[x.i][ck[0]]>0&&QT[y.i][ck[0]]>0){ const [k,lab]=ck, va=QT[x.i][k], vb=QT[y.i][k], df0=Math.abs(va-vb), df=(Math.min(va,vb)>=10&&df0>=1)?Math.round(df0):df0, dtx=unitv(k,df);
         if(vb>va&&jn(df)!=='0'){ d=Math.max(1,Math.round(d*0.6)); line+='……が、{B}の'+lab+'は'+unitv(k,vb)+'。'+lab+'で挑んだ{A}、'+dtx+'足りなかった。威力は控えめ。'; }
@@ -329,14 +334,14 @@ function simulate(ai,bi,opt={}){ disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp
     if(y.guard&&d>0){ const red=Math.round(d*y.guard); d-=red; line+=' {B}の構えで'+red+'軽減。'; y.guard=0; }
     line=line.replace(/\{A\}/g,x.name).replace(/\{B\}/g,y.name).replace(/\{N\}/g,mv?(mv[8]||mv[1]):'').replace(/\{F\}/g,mv?mv[2]:'').replace(/\{H\}/g,H);
     return {d,line,mv}; };
-  let tick; const used={[ai]:[],[bi]:[]};
+  let tick; const used={[ai]:[],[bi]:[]}, aim0=aim();
   for(tick=1;tick<=15;tick++){ const bA=A.g,bB=B.g; A.g+=A.rate; B.g+=B.rate; const actors=[A,B].filter(x=>x.g>=100); if(!actors.length) continue;
     let groups; if(actors.length===2){const l=(100-bA)*B.rate, r=(100-bB)*A.rate; groups=l<r?[[A],[B]]:l>r?[[B],[A]]:[[A,B]];} else groups=[actors];
     for(const g of groups){ if(A.hp===0||B.hp===0) break; const res=g.map(x=>{const y=x===A?B:A; x.g-=100; return [x,y,act(x,y,tick)];}); g.forEach(x=>{ if(x.gnew){ x.guard=x.gnew; x.gnew=0; } });
-      for(const [x,y,r] of res){ y.hp=Math.max(0,y.hp-r.d); log.push({t:tick,side:x===A?0:1,s:r.line,d:r.d,hp:[A.hp,B.hp],mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); } }
+      for(const [x,y,r] of res){ y.hp=Math.max(0,y.hp-r.d); log.push({t:tick,side:x===A?0:1,s:r.line,d:r.d,hp:[A.hp,B.hp],mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); if(ST) log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } }
     if(A.hp===0||B.hp===0) break; }
   let w=null,kind; if(A.hp===0&&B.hp===0) kind='相打ち'; else if(B.hp===0){kind='KO';w=ai;} else if(A.hp===0){kind='KO';w=bi;} else {kind='判定'; const l=A.hp*B.maxhp,r=B.hp*A.maxhp; w=l>r?ai:r>l?bi:null;}
-  return {w,kind,tick:Math.min(tick,15),log,hp:[A.hp,B.hp],max:[A.maxhp,B.maxhp],h0,riv,used,summoned};
+  return {w,kind,tick:Math.min(tick,15),log,hp:[A.hp,B.hp],max:[A.maxhp,B.maxhp],h0,riv,used,summoned,...(ST?{aim0,st:ST}:{})};
 }
 
 /* 左右を入れ替えても結果が変わらないよう、常に記事番号の小さい側をAとして計算し、表示側に合わせて反転する */
@@ -345,8 +350,8 @@ function simC(ai,bi,opt={}){
   const r=simulate(bi,ai,opt);
   return {...r,log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:[l.hp[1],l.hp[0]]})),hp:[r.hp[1],r.hp[0]],max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]};
 }
-function analyze(ai,bi,lite,hp0){ if(lt(ai,bi)) return analyze0(ai,bi,lite,hp0);
-  const an=analyze0(bi,ai,lite,hp0), r=an.r;   // 並びを入れ替えて計算した結果を、左右反転して返す（勝者・決め手は記事の番号なので、そのまま）
+function analyze(ai,bi,lite,st,hp0){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st,hp0);
+  const an=analyze0(bi,ai,lite,st,hp0), r=an.r;   // 並びを入れ替えて計算した結果を、左右反転して返す（勝者・決め手は記事の番号なので、そのまま）
   return {...an, r:{...r, log:r.log.map(l=>({...l,side:l.side<0?-1:1-l.side,hp:l.hp?[l.hp[1],l.hp[0]]:l.hp})), hp:[r.hp[1],r.hp[0]], max:[r.max[1],r.max[0]],h0:[r.h0[1],r.h0[0]]}}; }
 // 技を1つ外してやり直した試合で、その技の代わりに最初に出した技（[技名, 種類]）
 function repMove(r,c,sd,m){ let k=0; while(k<r.log.length&&k<c.log.length&&r.log[k].s===c.log[k].s) k++;
@@ -358,11 +363,11 @@ function koLast(r){ const L=r.log;
     L[i]={...f,hp:h1}; L[i+1]={...e,hp:f.hp.slice()}; break; }
   return r; }
 const mvDisp=(i,o,m)=>{ try{ const x=pickMoves(i,o).find(x=>x[1]===m); return (x&&x[8])||m; }catch(_){ return m; } };   // 実況で使う技の名前（「正体開示」→「噴火」など）
-function analyze0(ai,bi,lite,hp0){   // lite：勝敗だけ分かればよいとき（サーバー）。決め手・番狂わせの計算をしない
-  const r=koLast(simC(ai,bi,{hp0})); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true,hp0});
+function analyze0(ai,bi,lite,st,hp0){   // lite：勝敗だけ分かればよいとき（サーバー）。決め手・番狂わせの計算をしない
+  const so={...(st?{st}:{}),...(hp0?{hp0}:{})}, r=koLast(simC(ai,bi,so)); const base=lite?{w:null}:simC(ai,bi,{noMoves:true,noRiv:true,...(hp0?{hp0}:{})});
   const dec=[]; if(!lite){
-  for(const i of [ai,bi]) for(const m of [...new Set(r.used[i])]){ const c=simC(ai,bi,{disable:{[i]:m},hp0}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:i,move:mvDisp(i,i===ai?bi:ai,m),alt:c.w,ak:c.kind,at:c.tick,rep:repMove(r,c,i===ai?0:1,m)}); }
-  if(r.riv){ const c=simC(ai,bi,{noRiv:true,hp0}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:-1,move:'因縁',alt:c.w}); } }
+  for(const i of [ai,bi]) for(const m of [...new Set(r.used[i])]){ const c=simC(ai,bi,{disable:{[i]:m},...so}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:i,move:mvDisp(i,i===ai?bi:ai,m),alt:c.w,ak:c.kind,at:c.tick,rep:repMove(r,c,i===ai?0:1,m)}); }
+  if(r.riv){ const c=simC(ai,bi,{noRiv:true,...so}); if(c.w!==r.w||c.kind!==r.kind) dec.push({who:-1,move:'因縁',alt:c.w}); } }
   return stage(ai,bi,{r,upset:!lite&&r.w!==null&&base.w!==r.w,baseW:base.w,dec});
 }
 
@@ -383,7 +388,7 @@ function kbQ(ai,bi){ const K0=F[ai][2]+'/'+F[bi][2], R=rounds(ai,bi); const pri=
 const kbW=(ai,bi)=>{ const Q=kbQ(ai,bi); const sa=Q.filter(x=>x.a>x.b).length; return sa*2>Q.length?ai:bi; };
 /* 桁違いの差（瞬殺の演出に使う）と、その勝者 */
 const gapOf=(ai,bi)=>rounds(ai,bi).filter(x=>PHYS.includes(x.k)||x.k==='_pv').map(x=>({...x,r:Math.max(x.a,x.b)/Math.min(x.a,x.b)})).filter(x=>x.r>=(x.k==='_pv'?5000:1e4)).sort((x,y)=>y.r-x.r)[0];
-function matchType(ai,bi,an){ const r=an.r;
+function matchType(ai,bi,an){ const r=an.r; if(r.st) return 'normal';
   if(r.riv) return 'innen';
   const cs=CL[ai], cb=CL[bi], R=rounds(ai,bi), nPhys=R.filter(x=>PHYS.includes(x.k)).length, nReal=R.filter(x=>!METAD.includes(x.k)).length;
   const same=cs&&cb&&cs[0]===cb[0];
@@ -562,7 +567,7 @@ function stage(ai,bi,an){ const type=matchType(ai,bi,an); const r=an.r; const A=
       :lm?['フィニッシュは【{lm}】。事実で殴るとは、こういうことです','最後は【{lm}】。{W}、記事に書いてあることを全部使い切りました','【{lm}】で決着。{L}も、書いてあることで堂々と戦いました','【{lm}】。この技を、記事の編集者は想定していなかったはずです']
       :['最後は普通に殴って決着。技を出し尽くしたあとは、記事の長さではなく気持ちです','技が尽きてからが本当の勝負でした。粘り強い戦いでした'];
     o.t=r.tick;
-    an.r={...r,log:[...midKai(r.log,K0,ai,bi),kai(P(pool,o),last.hp)]}; }
+    an.r={...r,log:[...(r.st?r.log:midKai(r.log,K0,ai,bi)),kai(P(pool,o),last.hp)]}; }
   return an; }
 
 /* ---------- 保留・通報・確認（判定できない記事の扱い） ---------- */
@@ -595,7 +600,7 @@ async function loadOne(t){ t=String(t||'').trim(); await Promise.all([fixLoad(),
     TXT[k]=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text(); }
   const rec=pickRec(TXT[k],t); return rec?register(rec):-1; }
 function setup(o){ if(o.base) DATA_BASE=o.base; if(o.fetch) FETCH=o.fetch; if(o.nb) NB=o.nb; if(o.ver&&o.ver!==VER){ VER=o.ver; for(const k in TXT) delete TXT[k]; } if(o.excl) EXCL=new Set(o.excl); }
-function verdict(ai,bi,st,hp0){ const an=analyze(ai,bi,true,hp0); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
+function verdict(ai,bi,st,hp0){ const an=analyze(ai,bi,true,st,hp0); const r=an.r; return {w:r.w===null?null:F[r.w][1], kind:r.kind, how:r.how||(r.kind==='KO'?r.tick+'カウントでKO勝ち':r.kind==='判定'?'判定勝ち':r.kind), type:an.type||null}; }
 function info(i){ const f=F[i]; return {title:f[1], name:f[0], q:f[2], stats:f[3], hold:!!HOLD[i], blocked:BLOCK.has(i), pv:(META[i]&&META[i].pv)||0}; }   // pv：1年間の閲覧数（今週のダークホースの確かめに使う。勝敗の計算には使わない）
 // 試合のはじまり：実況の最初の n 行（決着の手番より前だけ。勝敗は分からない）。検索エンジン向けに、対戦ページの本文へ書き込む
 function opening(ai,bi,n){ const r=analyze(ai,bi,true).r; const out=[]; let prev=-1;

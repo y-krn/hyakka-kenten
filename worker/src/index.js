@@ -5,7 +5,8 @@
 //   GET  /api/field            … 分野の王座：分野ごとのいまの王者（/api/field/one?k=分野 は詳しい中身、/api/field/reigns?ids=番号 は王者だったモノのその後）
 //   GET  /api/day              … 今日の王者（/api/day/past は、きのうまでの「その日の王者」）
 //   POST /api/field/name       … {reign, name, client} 自分が取った王座に名前を刻む
-//   POST /api/field/challenge  … {title, field, champ, name, client, proof} でその分野の王者に挑む（src/field.mjs）
+//   POST /api/field/challenge  … {title, field, champ, name, client, proof} でその分野の王者との試合を始める（src/field.mjs）
+//   POST /api/field/strike     … {id, n, client} で必殺技を打った回を送り、勝敗を受け取る
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
 //   POST /api/visit             … {client, ref, mob, fresh} ページを開いたブラウザを1日1回数える（どこから来たか・スマホか・初めてか）
@@ -981,6 +982,7 @@ export default {
       if (u.pathname === '/api/field/one' && req.method === 'GET') return await FL.one(FDX, env, req, u.searchParams.get('k'));
       if (u.pathname === '/api/field/reigns' && req.method === 'GET') return await FL.reigns(FDX, env, req, u.searchParams.get('ids'));
       if (u.pathname === '/api/field/challenge' && req.method === 'POST') return await FL.challenge(FDX, env, req, ctx);
+      if (u.pathname === '/api/field/strike' && req.method === 'POST') return await FL.strike(FDX, env, req);
       const sm = u.pathname.match(/^\/api\/challenge\/f(\d{1,9})$/); if (sm && req.method === 'GET') return await FL.get(FDX, env, req, +sm[1]);
       if (u.pathname === '/api/og/pending' && req.method === 'GET') return await ogPending(env, req);
       if (u.pathname === '/api/og/ask' && req.method === 'POST') return isAdmin(env, req) ? json(env, req, { status: await askImage(env, { id: 'test' }) }) : json(env, req, { error: 'forbidden' }, 403);

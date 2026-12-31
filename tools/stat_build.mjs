@@ -1,5 +1,5 @@
 // 能力値を「記事そのもの」で決め、事実の珍しさを測って、配布データの記事に書き込む（2026-12-30 試作。いまは preview だけが使う）
-//   node tools/stat_build.mjs <data の置き場所> <quote_build.py の出力>    例：node tools/stat_build.mjs worker/public/data /tmp/quote/quote.json.gz
+//   node tools/stat_build.mjs <data の置き場所> <quote_build.py の出力> <quote_build.py count の出力（なくてもよい）>    例：node tools/stat_build.mjs worker/public/data /tmp/quote/quote.json.gz /tmp/hcount/h.json.gz
 //   f[3] … 能力値。体力＝本文の長さ、攻撃＝1年の閲覧数、防御＝記事の古さ（作成の年月）、速さ＝名前の短さ（音の数）
 //          それぞれを順位（0〜1）に直し、合計をどの記事も同じ（モノは8段階ぶん、ほかは7.6段階ぶん）にそろえて配る。だから、書かれている量が多いだけでは強くならない
 //          順位は、撮れるモノ（tools/shelf.txt・fine.txt）はモノどうし、ほかの記事は相手になる記事（tools/fields.txt と大物）の中で測る
@@ -45,18 +45,18 @@ const SBN = 9, RK = { K: 0, S: 1, H: 1, C: 2, L: 3, G: 3 }, rank = n => RK[KIND[
 const cl = x => Math.max(0, Math.min(5, x)), r2 = x => +x.toFixed(2);
 
 if (isMainThread) {
-  const dir = process.argv[2], qf = process.argv[3]; if (!dir || !qf) throw new Error('data の置き場所と、必殺技の一文のファイルを指定してください');
+  const dir = process.argv[2], qf = process.argv[3], hf = process.argv[4]; if (!dir || !qf) throw new Error('data の置き場所と、必殺技の一文のファイルを指定してください');
   const mf = path.join(dir, 'meta.json'), meta = JSON.parse(fs.readFileSync(mf)); if (String(meta.build).endsWith(MARK)) { console.log('書き込み済み'); process.exit(0); }
   const run = (mode, extra) => Promise.all(Array.from({ length: W }, (_, w) => new Promise((ok, ng) => { const k = new Worker(new URL(import.meta.url), { workerData: { mode, w, dir, nb: meta.nb, ...extra }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }); k.on('message', ok); k.on('error', ng); })));
   const cnt = new Map(), ref = { mono: [[], [], [], []], foe: [[], [], [], []] };
   for (const m of await run('count')) { for (const [k, v] of m.c) cnt.set(k, (cnt.get(k) || 0) + v); for (const g of ['mono', 'foe']) for (const d of m[g]) d.forEach((v, j) => ref[g][j].push(v)); }
   for (const g of ['mono', 'foe']) ref[g].forEach(a => a.sort((x, y) => x - y));
   if (ref.mono[0].length < 1000 || ref.foe[0].length < 150) throw new Error('順位のもとになる記事が足りません：' + ref.mono[0].length + '・' + ref.foe[0].length);
-  const n = (await run('write', { rare: new Map([...cnt].filter(x => x[1] > 1)), ref, qf })).reduce((a, b) => a + b, 0);
+  const n = (await run('write', { rare: new Map([...cnt].filter(x => x[1] > 1)), ref, qf, hf })).reduce((a, b) => a + b, 0);
   meta.build = meta.build + MARK; fs.writeFileSync(mf, JSON.stringify(meta));
   console.log('能力値と珍しさを書き込んだ記事', n, 'モノ', ref.mono[0].length, '相手', ref.foe[0].length, '事実の種類', cnt.size, 'build', meta.build);
 } else {
-  const { mode, w, dir, nb, rare, ref, qf } = workerData, quote = mode === 'write' ? read(qf).q : {}; const c = new Map(), mono = [], foe = []; let n = 0;
+  const { mode, w, dir, nb, rare, ref, qf, hf } = workerData, quote = mode === 'write' ? read(qf).q : {}, hc = mode === 'write' && hf ? read(hf) : {}; const c = new Map(), mono = [], foe = []; let n = 0;
   for (let b = w; b < nb; b += W) { const file = path.join(dir, 'a', b + '.json.gz'), o = read(file);
     for (const t in o) { const r = o[t]; n++; noSelf(r);
       if (mode === 'count') { for (const [, ks] of facts(r)) for (const k of ks) c.set(k, (c.get(k) || 0) + 1); if (MONO.has(t)) mono.push(dims(r)); else if (FOE.has(t)) foe.push(dims(r)); continue; }
@@ -70,8 +70,8 @@ if (isMainThread) {
       const qt = quote[t]; if (qt) { const [mv, n, w, q] = qt, v = r2(cl(5 - Math.log10(n))), name = mv || w;   // mv が空のものは、本文の言葉をそのまま技の名前にする
         if (!mv) { const d = '記事の本文：' + w; r.f[7].push(['STRIKE', name, w, d, 3, 0, 0]); r.sr = { ...r.sr, [name]: v }; r.sn = { ...r.sn, [d]: q }; } else r.sn = { ...r.sn, ['n:' + w]: q };
         r.sk = [name, v, n, w]; r.sq = { t: q, k: w }; }
-      const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k] = hw, d = '記事の本文：' + fact;
-        r.f[7].push(['STRIKE', name, fact, d, 3, 0, '{A}の【{N}】！ ' + line]); r.sr = { ...r.sr, [name]: HWR }; r.sk = [name, HWR, 0, fact]; r.sq = { t: q, k }; r.sn = { ...r.sn, [d]: q }; } }
+      const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k, w] = hw, d = '記事の本文：' + fact, n = w && q.includes(w) && hc[w] || 0, v = n ? r2(cl(5 - Math.log10(n))) : HWR;   // w：数える言葉（7列目）
+        r.f[7].push(['STRIKE', name, fact, d, 3, 0, '{A}の【{N}】！ ' + line]); r.sr = { ...r.sr, [name]: v }; r.sk = [name, v, n, n ? w : fact]; r.sq = { t: q, k: n ? w : k }; r.sn = { ...r.sn, [d]: q, ...(n ? { ['n:' + w]: q } : {}) }; } }
     if (mode === 'write') fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(o), { level: 6 })); }
   parentPort.postMessage(mode === 'count' ? { c: [...c], mono, foe } : n);
 }
