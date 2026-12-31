@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT 
 -- 分野の王座：分野ごとの王者と試合（own＝1 は人が撮ったモノ。変換したIPとブラウザの番号は25時間で消す）。worker も表がなければ作る（src/field.mjs）
 --   今日の王者（2026-12-31〜）も同じ表を使う。field に「d2026-12-31」のような日付の印が入る。その日のいちばん大きい no が、その日の最後の王者
 CREATE TABLE IF NOT EXISTS field_reigns (id INTEGER PRIMARY KEY AUTOINCREMENT, field TEXT NOT NULL, no INTEGER NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, holder TEXT NOT NULL, own INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, ended_at TEXT, ended_by TEXT, ended_ch INTEGER, defenses INTEGER NOT NULL DEFAULT 0, UNIQUE(field, no));
-CREATE TABLE IF NOT EXISTS field_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, field TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, UNIQUE(reign_id, title));
+CREATE TABLE IF NOT EXISTS field_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, field TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, strike INTEGER, UNIQUE(reign_id, title));
+CREATE INDEX IF NOT EXISTS fdc_open ON field_challenges(at) WHERE result = 'open';
 CREATE INDEX IF NOT EXISTS fdr_open ON field_reigns(ended_at, field);
 CREATE INDEX IF NOT EXISTS fdc_field ON field_challenges(field, id);
 CREATE INDEX IF NOT EXISTS fdc_ip ON field_challenges(iphash, at);

@@ -813,6 +813,13 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 .kmb dd.w b{font-weight:700;font-size:19px}
 @keyframes kmIn{from{transform:scale(.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.kmc{animation:none}}
+#ring .hitb{position:fixed;z-index:11;left:var(--rx);right:var(--rx);bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:hidden;background:#111;color:#fff;border-color:#111;user-select:none;-webkit-user-select:none;touch-action:manipulation;box-shadow:0 0 0 3px var(--bg)}#ring .hitb[hidden]{display:none}
+#ring .hitb::before{content:'';position:absolute;inset:0;width:var(--p,25%);background:#b3161f;transition:width .35s ease-out}#ring .hitb span{position:relative}
+#ring .hitb.fin{background:var(--hl);color:#111;border-color:#111}#ring .hitb.fin::before{background:var(--hl)}
+#ring .hitb.up{animation:hitUp .4s cubic-bezier(.3,1.8,.5,1)}@keyframes hitUp{0%{transform:scale(.94)}}
+#ring.hit{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}#ring.hit .log li{scroll-margin-bottom:100px}
+.hsg{position:absolute;top:0;bottom:0;z-index:2;background:repeating-linear-gradient(135deg,#111 0 3px,var(--hl) 3px 7px);transition:right .35s ease,width .35s ease}.hsg.fin{animation:hsgF .5s ease-in-out infinite alternate}@keyframes hsgF{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.hsg.fin,#ring .hitb.up{animation:none}.hsg,#ring .hitb::before{transition:none}}
 </style>
 </head>
 <body>
@@ -888,7 +895,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=6c38736400"></script>
+<script src="game.js?v=a272c3d99b"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
