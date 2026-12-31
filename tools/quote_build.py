@@ -5,7 +5,8 @@
 #   決め方：記事に書かれた事実（材料・由来・発明した人など）のうち、自分の本文にも出てくる言葉だけを候補にし、
 #     その言葉が出てくる記事が、Wikipedia全体の中でいちばん少ないものを選ぶ。画面に出す記事の数と、必殺技の強さが、同じ1つの数から決まる
 #     撮れるモノと王者の候補で、事実がないか、ありふれた事実しかないときは、本文の目を引く文（世界最古・唯一・語源など）から言葉を選び、その言葉を技の名前にする（技の名前は ''）
-#     tools/hissatsu.txt のあるモノは、手で選んだ一文があるので対象にしない
+#     手で作った必殺技（tools/hissatsu.txt）があるモノは、stat_build.mjs がそちらを使う
+#   python3 tools/quote_build.py count <正本の本文の置き場所> <出力 .json.gz> … hissatsu.txt の7列目（数える言葉）が出てくる記事の数だけを数える（約1分）
 #   対象：年1,000回以上読まれている記事と、撮れるモノ・王者の候補
 #   1文は書き換えない。長いときは「…」で前後を省く。本文の引用なので、画面では出典（日本語版Wikipedia・CC BY-SA 4.0）を必ず添える
 #   要るもの：pip install pyahocorasick zstandard
@@ -18,7 +19,7 @@ lab = lambda x: bare(x[0] if isinstance(x, list) else x)
 NOMOVE = {'百科事典の権威', '正体開示', '本業', '総力戦', '同族召喚', '肖像ラッシュ', '多言語詠唱'}   # 言葉が本文の別の話に当たりやすいもの・中身の事実ではないもの
 SENS = re.compile('事件|空襲|暗殺|爆撃|襲撃|の死|ショック|窃盗|ヴァンダリズム|火災|攻囲|包囲|遭難|クーデター|コミューン|処刑|戦争$|占領|題材とした')
 # 引用しない文：痛ましい話・個人の不名誉・一覧やリンクの寄せ集め
-BAD = re.compile('死亡|死去|死者|自殺|殺害|殺人|殺さ|虐殺|虐待|惨殺|処刑|遺体|逮捕|容疑|起訴|有罪|懲役|不倫|離婚|強姦|性的|性行為|売春|奴隷|差別|蔑称|癌|がん患|被災|犠牲|テロ|誘拐|拷問|自爆|切腹|戦死|病死|急死|没し|https?://|閲覧。|ISBN|\\[\\[|\\]\\]|{{|}}|出典|参照|^\\^|脚注|一覧|頁|[Pp]p?\\.\\s*\\d|新書|出版|書店|写真）|ポータル')
+BAD = re.compile('死亡|死去|死者|自殺|殺害|殺人|殺さ|虐殺|虐待|惨殺|処刑|遺体|逮捕|容疑|起訴|有罪|懲役|不倫|離婚|強姦|性的|性行為|売春|奴隷|差別|蔑称|癌|がん患|被災|犠牲|テロ|誘拐|拷問|自爆|切腹|戦死|病死|急死|没し|https?://|閲覧。|ISBN|\\[\\[|\\]\\]|{{|}}|出典|参照|^\\^|脚注|一覧|頁|[Pp]p?\\.\\s*\\d|新書|出版|書店|写真）|ポータル|Help:|視聴できない|ご覧ください|→#')
 HINT = {'K': '用|特徴|時代|使', 'S': '作|材|原料|由来|発明|発見|設計|開発|製|登場|属|含|師|父|母|生まれ|語源|名', 'C': '子|作品|弟子', 'L': '面|位置|沿|隣'}
 KANA = re.compile('[ァ-ヶー]'); SENT = re.compile('(?<=。)')
 def moves():
@@ -119,26 +120,34 @@ def count(f):   # 2回目：その言葉が出てくる記事を数える
     C = collections.Counter()
     for o in lines(f): C.update({v for _, v in A.iter(o['text'])})
     return C
-if __name__ == '__main__':
-    D, X, OUT = sys.argv[1:4]
-    MUST = {t for r in rows('shelf.txt') for t in r[2].split('|')} | {t for r in rows('fine.txt') for t in r[1].split('|')} | {t for r in rows('fields.txt') for t in r[3].split('|')} | {r[0] for r in rows('daily.txt')}
-    HW = {r[0] for r in rows('hissatsu.txt')}; MUST -= HW
-    M = moves(); F = sorted(glob.glob(os.path.join(D, 'a', '*.json.gz'))); T = {}; TI = set()
+def texts(X):
     S = sorted(glob.glob(os.path.join(X, 'text-*.jsonl.zst')))
     if len(S) != 15: sys.exit('本文の区画が足りません：%d' % len(S))
+    return S
+def tally(K, S):   # 言葉 → 出てくる記事の数
+    global A
+    A = ahocorasick.Automaton(); C = collections.Counter()
+    for k, w in enumerate(K): A.add_word(w, k)
+    A.make_automaton()
+    with mp.get_context('fork').Pool(NP) as p:
+        for c in p.imap_unordered(count, S): C.update(c)
+    return {K[k]: v for k, v in C.items()}
+if __name__ == '__main__' and sys.argv[1] == 'count':
+    K = sorted({r[6] for r in rows('hissatsu.txt') if len(r) > 6 and r[6]}); c = tally(K, texts(sys.argv[2])) if K else {}
+    with gzip.open(sys.argv[3], 'wt', encoding='utf8') as f: json.dump(c, f, ensure_ascii=False)
+    print('数えた言葉', len(c), '/', len(K))
+elif __name__ == '__main__':
+    D, X, OUT = sys.argv[1:4]
+    MUST = {t for r in rows('shelf.txt') for t in r[2].split('|')} | {t for r in rows('fine.txt') for t in r[1].split('|')} | {t for r in rows('fields.txt') for t in r[3].split('|')} | {r[0] for r in rows('daily.txt')}
+    M = moves(); F = sorted(glob.glob(os.path.join(D, 'a', '*.json.gz'))); T = {}; TI = set()
+    S = texts(X)
     with mp.Pool(NP) as p:
         for c, ti in p.map(cands, [(F[k::NP * 4], M, MUST) for k in range(NP * 4)]): T.update(c); TI |= ti
     print('対象の記事', len(T), flush=True); N, Q, W = 0, {}, {}; ctx = mp.get_context('fork')
     with ctx.Pool(NP) as p:
         for n, q, w in p.imap_unordered(find, S): N += n; Q.update(q); W.update(w)
-    K = sorted({n for q in Q.values() for n in q} | {w for v in W.values() for _, L in v for w, _ in L}); A = ahocorasick.Automaton()
-    for k, w in enumerate(K): A.add_word(w, k)
-    A.make_automaton(); print('1文のある記事', len(Q), '言葉', len(K), flush=True); C = collections.Counter()
-    with ctx.Pool(NP) as p:
-        for c in p.imap_unordered(count, S): C.update(c)
-    cnt = {K[k]: v for k, v in C.items()}; O = {}
+    K = sorted({n for q in Q.values() for n in q} | {w for v in W.values() for _, L in v for w, _ in L}); print('1文のある記事', len(Q), '言葉', len(K), flush=True); cnt = tally(K, S); O = {}
     for t, q in Q.items():
-        if t in HW: continue
         mv = {x[0]: x[1] for x in T[t]}; n = min(q, key=lambda n: (cnt.get(n, 1), n)); O[t] = [mv[n], cnt.get(n, 1), n, q[n]]
     for t, v in W.items():
         if t in O and O[t][1] <= 300: continue
