@@ -5858,6 +5858,53 @@ _i=s.rindex("\n</style>\n</head>"); s=s[:_i]+r"""
 """+s[_i+1:]
 # ---- 250 ここまで
 
+# ---- 250. 見分けが外れても冷めないようにする（2026-12-31。作者「全部直せるところ直そうよ」。「判定が外れると、一気に冷める」への手当て）
+#   ・名前が出る画面に「ちがう」。押すと、包みの文字を読むところから見直して、ほかの候補を並べる。選べるのは、写真から出た候補だけ（名前は打ち込めない）
+#   ・挑戦を送るのは、名前が決まったあと。外れた名前では、図鑑にも王座の記録にも残らない
+#   ・同じモノを撮り直したら、前と同じ名前にする。見た目の特徴（端末の目が出す192個の数）を端末に置いて比べる。商品38個を2枚ずつ撮った写真では、違うモノどうしは最大0.81、同じモノは4分の1が0.86以上
+#     EM_SAME 以上なら、画像AIに聞かずに前の名前。EM_NEAR 以上なら、「ちがう」で選び直した名前が候補にあるときだけ、そちらにする
+rep("const EY_V=2;", "const EY_V=3;")
+rep("async function scName(c){ const e=await eyLook(c).catch(()=>null),", r"""const EM_KEY='hk-look', EM_SAME=.86, EM_NEAR=.7, EM_MAX=200;   // {記事名:[特徴,「ちがう」で選んだ,時刻]}
+const emGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(EM_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
+const emPut=o=>{ const k=Object.keys(o); if(k.length>EM_MAX) k.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0)).slice(0,k.length-EM_MAX).forEach(t=>delete o[t]); try{ localStorage.setItem(EM_KEY,JSON.stringify(o)); }catch(_){} };
+const emSave=(t,v,ch)=>{ if(!v) return; const o=emGet(); o[t]=[btoa(String.fromCharCode(...new Uint8Array(v.buffer,v.byteOffset,v.length))),ch||o[t]&&o[t][1]?1:0,Date.now()]; emPut(o); };
+const emDrop=t=>{ const o=emGet(); if(o[t]){ delete o[t]; emPut(o); } };
+// 見た目の近い順に、前に撮ったモノを返す。図鑑に「撮った証し」が残っているモノだけ
+function emNear(v){ if(!v) return []; const W=wdGet(), L=[]; for(const [t,x] of Object.entries(emGet())){ if(!W[t]||!W[t][3]||!Array.isArray(x)) continue; try{ const b=Int8Array.from(atob(x[0]),c=>c.charCodeAt(0)); let d=0,p=0,q=0; for(let i=0;i<v.length;i++){ d+=v[i]*b[i]; p+=v[i]*v[i]; q+=b[i]*b[i]; } L.push([d/Math.sqrt(p*q)||0,t,x[1]]); }catch(_){} } return L.filter(x=>x[0]>=EM_NEAR).sort((a,b)=>b[0]-a[0]); }
+async function scName(c,ask=scName0){ const e=await eyLook(c).catch(()=>null), N=emNear(e&&e.v), W=wdGet(); if(N[0]&&N[0][0]>=EM_SAME){ const t=N[0][1]; return {w:W[t][0],title:t,k:t,proof:W[t][3],shelf:W[t][6]||'',alt:[],v:e.v,mem:1}; }
+  const r=await ask(c,e); if(r.say) return r; r.v=e&&e.v; const L=[r,...r.alt], n=N.find(x=>x[2]&&L.some(h=>h.title===x[1])); if(!n||n[1]===r.title) return r; const h=L.find(h=>h.title===n[1]); return {...r,...h,k:h.title,alt:L.filter(x=>x!==h)}; }
+async function scName0(c,e){ const""")
+rep("if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq);", "if(!ocWeak(w)) return scWord(w); const r=await scName(sq,c=>scAskAI(c));")
+rep("async function scAskAI(c,n,eye){", "async function scAskAI(c,n,eye,more){")
+rep("body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})", "body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId(),...(more?{more:1}:{})})")
+rep("if(!n&&ac.signal.aborted) return scAskAI(c,1,eye);", "if(!n&&ac.signal.aborted) return scAskAI(c,1,eye,more);")
+rep("const h=(Array.isArray(d.hits)?d.hits:[])[0];\n  return h?{...h,k:h.title,", "const H=Array.isArray(d.hits)?d.hits:[], h=H[0];\n  return h?{...h,k:h.title,alt:H.slice(1),")
+# 名前が決まるまで、図鑑に入れない・挑戦を送らない
+rep("""if(F._ph){ scIdle(x,w.pic); return true; } if(tx) tx.innerHTML=scEr(x); scBuzz(); return false; }, nx=""", """if(F._ph){ scIdle(x,w.pic); return true; } if(tx) tx.innerHTML=scEr(x); scBuzz(); return false; }, fix=!w.bk&&!w.txt&&!w.fix, ng=async()=>{ const h=await scNg(w,t,my); if(my!==SCT) return true; if(h) return scPick({...h,k:h.title,pic:w.pic,v:w.v,fix:1},h.title,F,my); if(F._ph){ scIdle(); return true; } if(tx) tx.textContent=SC_OB; return false; }, nx=""")
+rep("const name=F_name(i), p=scPw(i), isNew=!w.bk&&!!w.proof&&wdAdd(t,name,w.proof,p,w.shelf); if(w.proof&&!w.bk){ mnPut(t,w.pic); wdDraw(); }\n", """const name=F_name(i), p=scPw(i), own=wdGet()[t], isNew=!w.bk&&!!w.proof&&!(own&&own[3]), add=()=>{ if(!w.proof||w.bk) return; wdAdd(t,name,w.proof,p,w.shelf); mnPut(t,w.pic); if(!w.txt) emSave(t,w.v,w.fix); wdDraw(); };
+  if(fix&&(t===DAY.champ.title||DAY.met.includes(t))){ if(await scSame(name,t===DAY.champ.title?'いまの王者です':'もう王者と戦いました',w.pic)) return ng(); if(my!==SCT) return true; add(); if(F._ph){ scIdle(); return true; } if(tx) tx.textContent=SC_OB; return false; }
+  if(t===DAY.champ.title||DAY.met.includes(t)) add();
+""")
+rep("L={name,p,isNew,t,cam,nx:cam?'次を撮る':w.bk?'次を選ぶ':'次を撮る',go:''}, [d]=await Promise.all([dyAsk(t,w.proof||mnProof(t)),scCall(L,w.pic)]); if(my!==SCT) return true;",
+    "L={name,p,isNew,t,cam,nx:cam?'次を撮る':w.bk?'次を選ぶ':'次を撮る',go:'',ng:fix}; let d; if(fix){ if(await scCall(L,w.pic)==='ng') return my!==SCT||ng(); if(my!==SCT) return true; add(); d=await dyAsk(t,w.proof); } else { add(); [d]=await Promise.all([dyAsk(t,w.proof||mnProof(t)),scCall(L,w.pic)]); } if(L.off) L.off(); if(my!==SCT) return true;")
+# 呼び出しの画面の「ちがう」：押されるまでの時間を少し長くし、挑戦の返事が来るまで画面を残す
+rep("""</i></div></div><div class="cfl"></div>`;""", """</i></div>${L.ng?'<button type="button" class="btn small cng">ちがう</button>':''}</div><div class="cfl"></div>`; if(L.ng) e.classList.add('ask');""")
+rep("return new Promise(ok=>{ T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650)); e.onclick=()=>{", """if(L.ng){ e.removeAttribute('aria-hidden'); L.off=()=>{ e.classList.add('bye'); setTimeout(()=>e.remove(),260); }; return new Promise(ok=>{ const go=()=>{ e.querySelector('.cng').style.visibility='hidden'; e.onclick=null; ok(); }; T.push(setTimeout(go,3000)); const cut=()=>{ T.forEach(clearTimeout); document.querySelectorAll('.oshi-tape').forEach(x=>x.remove()); n.textContent=scNum(L.p); }; e.onclick=()=>{ cut(); go(); }; e.querySelector('.cng').onclick=v=>{ v.stopPropagation(); cut(); e.remove(); ok('ng'); }; }); }
+  return new Promise(ok=>{ T.push(setTimeout(ok,2350),setTimeout(()=>e.remove(),2650)); e.onclick=()=>{""")
+rep("/* エラーの札。x は「理由", r"""/* 名前の選び直し。下から出る1枚の紙。閉じる・戻るは「撮り直す」と同じ */
+function scAsk(html,pic,set){ let dl=$('#scdlg'); if(!dl){ dl=document.createElement('dialog'); dl.id='scdlg'; dl.className='dexdlg'; document.body.append(dl); } dl.innerHTML=`<div class="ng"><div class="ngp"></div>${html}</div>`; if(pic){ const c=document.createElement('canvas'); c.width=pic.width; c.height=pic.height; c.getContext('2d').drawImage(pic,0,0); dl.querySelector('.ngp').append(c); }
+  return new Promise(ok=>{ dl.onclose=()=>ok(null); set(dl,v=>{ dl.onclose=null; dl.close(); ok(v); }); if(!dl.open) dl.showModal(); }); }
+const scSame=(name,why,pic)=>scAsk(`<b class="ngh" role="alert">「${esc(name)}」は、<br>${why}</b><button type="button" class="btn big" data-n="">次を撮る</button><div><button type="button" class="btn small" data-n="1">ちがう</button></div>`,pic,(dl,go)=>{ dl.setAttribute('aria-label','撮ったモノ'); dl.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>go(b.dataset.n)); });
+async function scNg(w,t,my){ if(w.mem) emDrop(t); return scAsk('<b class="ngh" aria-live="polite">見直しています…</b><div class="ngl"></div><div><button type="button" class="btn small" id="ngx">撮り直す</button></div>',w.pic,async(dl,go)=>{ dl.setAttribute('aria-label','名前を選び直す'); dl.querySelector('#ngx').onclick=()=>go(null);
+  const r=await scAskAI(w.pic,0,null,true), H=[], S=new Set([t]); if(my!==SCT||!dl.open||!dl.querySelector('.ngl')) return; for(const h of [...(r.say?[]:[r,...r.alt]),...(w.alt||[])]) if(!S.has(h.title)&&H.length<4){ S.add(h.title); H.push(h); }
+  dl.querySelector('.ngh').textContent=H.length?'どれですか？':'ほかの名前が見つかりません'; const l=dl.querySelector('.ngl'); l.innerHTML=H.map((h,i)=>`<button type="button" class="btn" data-i="${i}">${esc(h.title.replace(/ \(.*$/,''))}</button>`).join(''); l.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>go(H[+b.dataset.i])); }); }
+/* エラーの札。x は「理由""")
+rep("\n</style>\n</head>", r"""
+.call.ask{animation:none}.call.bye{animation:fellOut .25s ease-in both}.call .cng{margin-top:8px;background:#fff;color:#111;border-color:#111;animation:fellIn .2s .9s both}
+.ng{display:flex;flex-direction:column;gap:12px}.ngp canvas{display:block;width:min(44vw,24vh,180px);aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);border-radius:8px;box-sizing:border-box}.ngh{font-size:17px;line-height:1.5;text-align:center;overflow-wrap:anywhere}.ngl{display:flex;flex-direction:column;gap:8px}.ngl:empty{display:none}
+</style>
+</head>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

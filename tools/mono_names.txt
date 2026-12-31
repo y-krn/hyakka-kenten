@@ -655,6 +655,101 @@ HDDレコーダー	ハードディスク・レコーダー
 ◎ミニ	ミニ (BMW)
 ◎マルちゃん	東洋水産
 ◎日清	日清食品
+# 英字の商品名 → 日本語の記事（画像AIは、包みの英字のまま答えることが多い。2026-12-31）
+◎Pretz	プリッツ
+◎Papico	パピコ
+◎Mets	キリンメッツ
+◎Kirin Mets	キリンメッツ
+◎Wilkinson	ウィルキンソン (飲料)
+◎Karamucho	カラムーチョ
+◎Kara Mucho	カラムーチョ
+◎カラムチョ	カラムーチョ
+◎Calpis Water	カルピスウォーター
+◎Calpis Soda	カルピスソーダ
+◎Calpico	カルピス
+◎Toppo	トッポ (菓子)
+◎Koala's March	コアラのマーチ
+◎Hello Panda	ハローパンダ
+◎Pepero	ペペロ
+◎Chips Star	チップスター
+◎Doritos	ドリトス
+◎Caramel Corn	キャラメルコーン
+◎Ghana	ガーナチョコレート
+◎Galbo	ガルボ (菓子)
+◎Alfort	アルフォート (菓子)
+◎Tirol	チロルチョコ
+◎Tirol Choco	チロルチョコ
+◎Black Thunder	ブラックサンダー
+◎Snickers	スニッカーズ
+◎Puccho	ぷっちょ
+◎Cola Up	コーラアップ
+◎Coolish	クーリッシュ
+◎Giant Cone	ジャイアントコーン (菓子)
+◎Dr Pepper	ドクターペッパー
+◎Dr. Pepper	ドクターペッパー
+◎Real Gold	リアルゴールド
+◎Oronamin C	オロナミンCドリンク
+◎Lipovitan D	リポビタンD
+◎Mitsuya Cider	三ツ矢サイダー
+◎Ramune	ラムネ (清涼飲料)
+◎Crystal Geyser	クリスタルガイザー
+◎Perrier	ペリエ (ミネラルウォーター)
+◎Suntory Boss	ボス (飲料ブランド)
+◎Georgia	ジョージア (缶コーヒー)
+◎Nescafe	ネスカフェ
+◎Oi Ocha	お〜いお茶
+◎Iyemon	伊右衛門
+◎Namacha	生茶
+◎Sokenbicha	爽健美茶
+◎Minute Maid	ミニッツメイド
+◎Kewpie	キユーピー
+◎Bull-Dog	ブルドックソース
+◎Tabasco	タバスコ
+◎Heinz	ハインツ
+◎Campbell	キャンベル・スープ・カンパニー
+◎Nutella	ヌテラ
+◎Philadelphia	フィラデルフィア・クリームチーズ
+◎Cup Noodle	カップヌードル
+◎Cup Noodles	カップヌードル
+◎Chicken Ramen	チキンラーメン
+◎Donbei	どん兵衛
+◎Super Dry	アサヒスーパードライ
+◎Asahi Super Dry	アサヒスーパードライ
+◎Ichiban Shibori	キリン一番搾り生ビール
+◎Premium Malt's	ザ・プレミアム・モルツ
+◎Heineken	ハイネケン
+◎Hibiki	響 (ウイスキー)
+◎Yamazaki	山崎 (ウイスキー)
+◎Hakushu	白州蒸溜所
+◎Chita	知多蒸溜所
+◎Jack Daniel's	ジャックダニエル
+◎Johnnie Walker	ジョニー・ウォーカー
+◎Jim Beam	ジム・ビーム
+◎Strong Zero	-196℃ ストロングゼロ
+◎Horoyoi	ほろよい
+◎Bufferin	バファリン
+◎Loxonin	ロキソプロフェン
+◎Attack	アタック (洗剤)
+◎Ariel	アリエール (洗剤)
+◎Bold	ボールド (洗剤)
+◎Febreze	ファブリーズ
+◎Lenor	レノア (柔軟剤)
+◎Biore	ビオレ
+◎Dove	ダヴ (トイレタリー)
+◎Merit	メリット (シャンプー)
+◎Kleenex	クリネックス
+◎Scottie	スコッティ
+◎Clear Clean	クリアクリーン
+◎Vaseline	ワセリン
+◎Campus	キャンパスノート
+◎Frixion	フリクション (筆記具)
+◎Jetstream	ジェットストリーム (ボールペン)
+◎Rubik's Cube	ルービックキューブ
+◎Tomica	トミカ
+◎Plarail	プラレール
+◎Seven Stars	セブンスター
+◎Garigari-kun	ガリガリ君
+◎Gari Gari Kun	ガリガリ君
 # 名前のうしろの言葉 → 記事名（先頭に「～」）。長い名前の記事がないとき、いちばんうしろの言葉で引く（木製の小皿 → 皿）。2文字以上の名前は上の組と棚の記事が自動で使われるので、ここには1文字のものと、うしろに付いたときだけ使うものを書く
 ～皿	皿
 ～鍋	鍋
