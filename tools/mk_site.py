@@ -5657,6 +5657,22 @@ rep("const W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){", 
 rep("if(w.p<.6||", "if(w.p<.6||OCNO.has(w.k)||")
 rep("端末で見分けられない写真は、画像AIに送ります", "写真を画像AIに送って調べることがあります")
 
+# ---- 245. カメラを開いている間は、王者・映像・「撮る」を1画面に収める（2026-12-31。作者「「撮る」がちょうどSafariのバーに被ってて、毎回ボタンを押すのにスクロールが必要」）
+#   ・王者は1行に縮め、案内と断りは映像の下の端に重ねる（文が長くなっても「撮る」が動かない）
+#   ・映像の大きさは、Safari のバーがいちばん出ているときの高さ（svh）で決める。164px は、映像のほか（余白・王者・「撮る」）の高さ
+rep("SC_OB='モノか文字を大きく写して、撮ってください'", "SC_OB='モノか文字を大きく写してください'")
+rep('</svg></div><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div><button', '</svg><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div></div><button')
+rep("\n</style>\n</head>", r"""
+.sc-cam .sc-txt{position:absolute;left:0;right:0;bottom:0;z-index:3;min-height:0;padding:8px 12px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;text-align:center}.sc-cam .sc-er{text-align:left}
+@supports (height:1svh){
+#scan:has(.sc-cam) .sechead{display:none}#scan .sc-cam{width:min(100%,max(180px,100svh - 176px));margin:0 auto}
+#scan:has(.sc-cam) .sc-boss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:16px 26px;gap:0;align-items:center;text-align:left;padding:5px 12px}
+#scan:has(.sc-cam) .sc-boss::before{content:'今日の王者';grid-column:2;grid-row:1;font-size:11px;line-height:16px}#scan:has(.sc-cam) .sc-boss>b{grid-column:2;grid-row:2;font-size:20px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scan:has(.sc-cam) .sc-boss .pwt{grid-column:3;grid-row:1/3;margin-left:10px;font-size:11px;text-align:right}#scan:has(.sc-cam) .sc-boss .pwt b{display:block;line-height:1.2}#scan:has(.sc-cam) .sc-boss>small{display:none}
+#scan:has(.sc-cam) .sc-boss .ph{grid-column:1;grid-row:1/3;width:42px;height:42px;margin:0 10px 0 0;border-width:2px;border-radius:6px;box-sizing:border-box}#scan:has(.sc-cam) .sc-boss .ph i{font-size:22px}}
+</style>
+</head>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

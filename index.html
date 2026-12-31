@@ -782,6 +782,13 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
 #shdlg .sh-c{margin:14px 0}#shgo .sh-c{margin:14px 0}#shgo .sh-g{margin-top:4px}#shdlg form,.sh-e{display:flex;flex-direction:column;gap:10px}#shdlg input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}.sh-e p{margin:0;font-size:14px}
 .sh-p .mn-g{display:flex;overflow-x:auto;padding:4px;margin:0 -4px}.sh-p .mn-g a{flex:0 0 86px}.sh-p .mn-g a.done{opacity:.45;cursor:default}.sh-p .mn-g a.done .pwt{display:none}#shdlg .msg{font-size:14px;margin:8px 0}#shdlg .msg:empty{display:none}#shdlg .msg.err{color:var(--b)}
 .sh-r{margin:14px 0;font-size:13px}.sh-r p{margin:0;padding:6px 0;border-bottom:1px solid var(--line)}.sh-r small{display:block;color:var(--muted);font-size:12px}#shdlg a.rp{color:inherit;text-underline-offset:3px}#shdlg .reads{margin-top:14px}
+.sc-cam .sc-txt{position:absolute;left:0;right:0;bottom:0;z-index:3;min-height:0;padding:8px 12px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;text-align:center}.sc-cam .sc-er{text-align:left}
+@supports (height:1svh){
+#scan:has(.sc-cam) .sechead{display:none}#scan .sc-cam{width:min(100%,max(180px,100svh - 176px));margin:0 auto}
+#scan:has(.sc-cam) .sc-boss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:16px 26px;gap:0;align-items:center;text-align:left;padding:5px 12px}
+#scan:has(.sc-cam) .sc-boss::before{content:'今日の王者';grid-column:2;grid-row:1;font-size:11px;line-height:16px}#scan:has(.sc-cam) .sc-boss>b{grid-column:2;grid-row:2;font-size:20px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scan:has(.sc-cam) .sc-boss .pwt{grid-column:3;grid-row:1/3;margin-left:10px;font-size:11px;text-align:right}#scan:has(.sc-cam) .sc-boss .pwt b{display:block;line-height:1.2}#scan:has(.sc-cam) .sc-boss>small{display:none}
+#scan:has(.sc-cam) .sc-boss .ph{grid-column:1;grid-row:1/3;width:42px;height:42px;margin:0 10px 0 0;border-width:2px;border-radius:6px;box-sizing:border-box}#scan:has(.sc-cam) .sc-boss .ph i{font-size:22px}}
 </style>
 </head>
 <body>
@@ -857,7 +864,7 @@ input,select,textarea{font-size:16px!important}.go,.fgo{align-items:stretch}.go>
   </footer>
 </div>
 
-<script src="game.js?v=2dd6cd2536"></script>
+<script src="game.js?v=f26aac421c"></script>
 <!-- Cloudflare Web Analytics（「数えない」印のあるブラウザでは読み込まない） --><script>if(!NOSTAT){ const s=document.createElement('script'); s.type='module'; s.src='https://static.cloudflareinsights.com/beacon.min.js'; s.setAttribute('data-cf-beacon','{"token": "92aaad9660e1433f8d518c17a8ac2512"}'); document.body.appendChild(s); }</script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

@@ -2303,7 +2303,7 @@ function bkOpen(){ let dl=$('#bkdlg'); if(!dl){ dl=document.createElement('dialo
   const L=bkList(); dl.innerHTML=`<div class="dexh"><h2>図鑑から選ぶ</h2><button type="button" class="btn small" id="bkx">閉じる</button></div><div class="dexsum" style="margin-bottom:12px"><b>${L.length}</b>種類が挑める</div>${mnGrid(L)}`;
   $('#bkx').onclick=()=>dl.close(); dl.querySelectorAll('[data-wd]').forEach(a=>{ a.removeAttribute('aria-pressed'); a.onclick=e=>{ e.preventDefault(); dl.close(); bkGo(a.dataset.wd); }; }); if(!dl.open) dl.showModal(); dl.scrollTop=0; mnFill(L); }
 /* モノを見分ける：まん中の正方形を1枚撮り、端末の目か画像AIが答えた名前の記事で1戦する。写真はどこにも残さない */
-const SC_OB='モノか文字を大きく写して、撮ってください', SC_NO={paper:'文字が読めませんでした\n文字を大きく、まん中に写してください',person:'人は呼び出せません\nほかのものを写してください',none:'何が写っているか分かりません\n明るい所で、大きく写してください'};
+const SC_OB='モノか文字を大きく写してください', SC_NO={paper:'文字が読めませんでした\n文字を大きく、まん中に写してください',person:'人は呼び出せません\nほかのものを写してください',none:'何が写っているか分かりません\n明るい所で、大きく写してください'};
 const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
 // 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
 const EY_V=2; let EYW=null, EYR=false, EYN=0; const EYQ=new Map();
@@ -2349,7 +2349,7 @@ async function ocShot(im,my){ ocOn(); for(let k=0;k<80&&OCW&&!OCR&&my===SCT;k++)
 async function scWord(w){ let d, st=0; try{ const r=await fetch(API+'/api/see',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word:w.k,client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした\n通信の状態を確かめて、もう一度試してください'}; }
   if(st===429) return {say:'今日はもう、文字を読めません\nまた明日、写してください'}; const h=d.hits&&d.hits[0]; return h?{...h,k:h.title,shelf:'',txt:1}:{say:st===404?`「${w.w}」は呼び出せません\nほかのものを写してください`:'読み取れませんでした\nもう一度試してください'}; }
 async function scSee(){ scAudio(); eyOn(); ocOn(); TXW=null; TXH=''; const el=$('#scan'), my=++SCT;
-  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg></div><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div></div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
   $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), cam=el.querySelector('.sc-cam'), tx=$('#sctx'), b=$('#scsh'); el.scrollIntoView({block:'start'});
   try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
     if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
