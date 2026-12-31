@@ -5864,6 +5864,7 @@ _i=s.rindex("\n</style>\n</head>"); s=s[:_i]+r"""
 #   ・同じモノを撮り直したら、前と同じ名前にする。見た目の特徴（端末の目が出す192個の数）を端末に置いて比べる。商品38個を2枚ずつ撮った写真では、違うモノどうしは最大0.81、同じモノは4分の1が0.86以上
 #     EM_SAME 以上なら、画像AIに聞かずに前の名前。EM_NEAR 以上なら、「ちがう」で選び直した名前が候補にあるときだけ、そちらにする
 rep("const EY_V=2;", "const EY_V=3;")
+rep("function scStop(){ SCT++;", "function scStop(){ SCT++; const g=$('#scdlg'); if(g&&g.open) g.close();")   # アプリを切り替えてカメラが閉じたら、選び直しの紙も閉じる
 rep("async function scName(c){ const e=await eyLook(c).catch(()=>null),", r"""const EM_KEY='hk-look', EM_SAME=.86, EM_NEAR=.7, EM_MAX=200;   // {記事名:[特徴,「ちがう」で選んだ,時刻]}
 const emGet=()=>{ try{ const o=JSON.parse(localStorage.getItem(EM_KEY)||'{}'); return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(_){ return {}; } };
 const emPut=o=>{ const k=Object.keys(o); if(k.length>EM_MAX) k.sort((a,b)=>(o[a][2]||0)-(o[b][2]||0)).slice(0,k.length-EM_MAX).forEach(t=>delete o[t]); try{ localStorage.setItem(EM_KEY,JSON.stringify(o)); }catch(_){} };
