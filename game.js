@@ -2368,12 +2368,14 @@ const emDrop=t=>{ const o=emGet(); if(o[t]){ delete o[t]; emPut(o); } };
 function emNear(v){ if(!v) return []; const W=wdGet(), L=[]; for(const [t,x] of Object.entries(emGet())){ if(!W[t]||!W[t][3]||!Array.isArray(x)) continue; try{ const b=Int8Array.from(atob(x[0]),c=>c.charCodeAt(0)); let d=0,p=0,q=0; for(let i=0;i<v.length;i++){ d+=v[i]*b[i]; p+=v[i]*v[i]; q+=b[i]*b[i]; } L.push([d/Math.sqrt(p*q)||0,t,x[1]]); }catch(_){} } return L.filter(x=>x[0]>=EM_NEAR).sort((a,b)=>b[0]-a[0]); }
 async function scName(c,ask=scName0){ const e=await eyLook(c).catch(()=>null), N=emNear(e&&e.v), W=wdGet(); if(N[0]&&N[0][0]>=EM_SAME){ const t=N[0][1]; return {w:W[t][0],title:t,k:t,proof:W[t][3],shelf:W[t][6]||'',alt:[],v:e.v,mem:1}; }
   const r=await ask(c,e); if(r.say) return r; r.v=e&&e.v; const L=[r,...r.alt], n=N.find(x=>x[2]&&L.some(h=>h.title===x[1])); if(!n||n[1]===r.title) return r; const h=L.find(h=>h.title===n[1]); return {...r,...h,k:h.title,alt:L.filter(x=>x!==h)}; }
-async function scName0(c,e){ const nm=!!e&&e.sure&&EY_NM.has(e.titles[0]); if(e&&e.sure&&!nm){ const r=await scAskAI(c,0,e.titles); if(!r.say) return r; } const r=await scAskAI(c); if(nm&&r.say||r.off&&e&&e.loose){ const q=await scAskAI(c,0,e.titles); if(!q.say) return q; } if(!r.off||!e) return r; return {say:'見分けられませんでした\nよくあるモノを、大きく写してください'}; }
+// 商品の袋を紙と見まちがえたときや、記事が見つからないときは、断る前にもう1回だけ見直す
+async function scAsk2(c){ const r=await scAskAI(c); if(!r.re) return r; const m=await scAskAI(c,0,null,true); return m.say?r:m; }
+async function scName0(c,e){ const nm=!!e&&e.sure&&EY_NM.has(e.titles[0]); if(e&&e.sure&&!nm){ const r=await scAskAI(c,0,e.titles); if(!r.say) return r; } const r=await scAsk2(c); if(nm&&r.say||r.off&&e&&e.loose){ const q=await scAskAI(c,0,e.titles); if(!q.say) return q; } if(!r.off||!e) return r; return {say:'見分けられませんでした\nよくあるモノを、大きく写してください'}; }
 async function scAskAI(c,n,eye,more){ let d, st=0; const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),n?14000:7000);   // たまに返事が止まる（約100回に2回）ので、7秒で一度だけ頼み直す
   try{ const r=await fetch(API+'/api/see',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId(),...(more?{more:1}:{})})}); st=r.status; d=await r.json(); }catch(_){ if(!n&&ac.signal.aborted) return scAskAI(c,1,eye,more); return {say:'つながりませんでした\n通信の状態を確かめて、もう一度試してください'}; } finally{ clearTimeout(tm); }
   if(st===429||d.error==='off') return {off:true,say:`今日はもう、モノを見分けられません\n${bkList().length?'文字を写すか、「図鑑から選ぶ」で挑めます':`「${bwLb()}」で対戦を楽しめます`}`}; if(st!==200) return {say:'見分けられませんでした\nもう一度試してください'};
-  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none}; const H=Array.isArray(d.hits)?d.hits:[], h=H[0];
-  return h?{...h,k:h.title,alt:H.slice(1),shelf:MC.some(m=>m[0]===d.shelf)?d.shelf:''}:{say:`「${String(d.names[0]).replace(/\s+/g,' ')}」の記事が見つかりません\nほかのものを写してください`}; }
+  if(d.kind!=='thing'||!d.names.length) return {say:SC_NO[d.kind]||SC_NO.none,re:d.kind==='paper'}; const H=Array.isArray(d.hits)?d.hits:[], h=H[0];
+  return h?{...h,k:h.title,alt:H.slice(1),shelf:MC.some(m=>m[0]===d.shelf)?d.shelf:''}:{say:`「${String(d.names[0]).replace(/\s+/g,' ')}」の記事が見つかりません\nほかのものを写してください`,re:1}; }
 /* 文字：カメラのまん中の帯（横2：縦1）だけを、端末の中で読み続ける（lib/ocr/worker.mjs）。映像はどこにも送らない。部品（約7MB）はカメラを開いてから裏で読み込み、それまではモノだけを撮れる
    大きく写した言葉だけを選手にする（字の高さが、画面の幅の4.5%以上）。缶やラベルの小さな字に、モノを横取りされないように */
 let OCW=null, OCR=false, OCN=0, TXW=null, TXH='';   // TXW：いま囲んでいる言葉。TXH：いま断った言葉（ほかの言葉を写すまで、断りの札を残す）
@@ -2381,7 +2383,7 @@ const OCQ=new Map(), OCNO=new Set('賞味期限 消費期限 食塩相当量 栄
 // 短い言葉・ありふれた言葉は、商品の名前の一部や説明のことが多い
 const ocWeak=w=>w.k.length<4||/^[a-z0-9]+$/.test(w.k)||MC_T.has(w.w)||MC_T.has(w.w.replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)));
 const OC_ON=new Set('本 雑誌 絵本 文庫本 漫画 辞典 教科書 新聞 地図 紙 ノートブック カレンダー ポスター 看板 道路標識 ホワイトボード 黒板 テレビ 薄型テレビ ノートパソコン スマートフォン ディスプレイ_(コンピュータ) タブレット_(コンピュータ) 書道 掛軸'.split(' ').map(t=>t.replace('_',' ')));   // 言葉が主役のことが多いもの：言葉のほうを選手にする
-async function scRead(w,sq){ if(!ocWeak(w)) return scWord(w); const r=await scName(sq,c=>scAskAI(c)); if(!r.say&&!OC_ON.has(r.title)) return {...r,sq:1}; const q=await scWord(w); return q.say&&!r.say?{...r,sq:1}:q; }
+async function scRead(w,sq){ if(!ocWeak(w)) return scWord(w); const r=await scName(sq,scAsk2); if(!r.say&&!OC_ON.has(r.title)) return {...r,sq:1}; const q=await scWord(w); return q.say&&!r.say?{...r,sq:1}:q; }
 const ocAsk=(m,tr)=>new Promise(f=>{ if(!OCW) return f(null); const id=++OCN; OCQ.set(id,f); OCW.postMessage({id,...m},tr||[]); });
 function ocOn(){ if(OCW!==null||window.HK_ORIGIN||typeof DecompressionStream==='undefined'||navigator.connection&&navigator.connection.saveData) return; const off=v=>{ if(OCW) OCW.terminate(); OCW=v; OCR=false; OCQ.forEach(f=>f(null)); OCQ.clear(); };
   try{ OCW=new Worker('lib/ocr/worker.mjs?v='+VER+'&w=5&e='+EY_V,{type:'module'}); OCW.onerror=()=>off(false); OCW.onmessage=e=>{ const d=e.data, f=OCQ.get(d.id); if(f){ OCQ.delete(d.id); f(d.ok?d:null); } };

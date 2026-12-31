@@ -5873,8 +5873,13 @@ const emDrop=t=>{ const o=emGet(); if(o[t]){ delete o[t]; emPut(o); } };
 function emNear(v){ if(!v) return []; const W=wdGet(), L=[]; for(const [t,x] of Object.entries(emGet())){ if(!W[t]||!W[t][3]||!Array.isArray(x)) continue; try{ const b=Int8Array.from(atob(x[0]),c=>c.charCodeAt(0)); let d=0,p=0,q=0; for(let i=0;i<v.length;i++){ d+=v[i]*b[i]; p+=v[i]*v[i]; q+=b[i]*b[i]; } L.push([d/Math.sqrt(p*q)||0,t,x[1]]); }catch(_){} } return L.filter(x=>x[0]>=EM_NEAR).sort((a,b)=>b[0]-a[0]); }
 async function scName(c,ask=scName0){ const e=await eyLook(c).catch(()=>null), N=emNear(e&&e.v), W=wdGet(); if(N[0]&&N[0][0]>=EM_SAME){ const t=N[0][1]; return {w:W[t][0],title:t,k:t,proof:W[t][3],shelf:W[t][6]||'',alt:[],v:e.v,mem:1}; }
   const r=await ask(c,e); if(r.say) return r; r.v=e&&e.v; const L=[r,...r.alt], n=N.find(x=>x[2]&&L.some(h=>h.title===x[1])); if(!n||n[1]===r.title) return r; const h=L.find(h=>h.title===n[1]); return {...r,...h,k:h.title,alt:L.filter(x=>x!==h)}; }
+// 商品の袋を紙と見まちがえたときや、記事が見つからないときは、断る前にもう1回だけ見直す
+async function scAsk2(c){ const r=await scAskAI(c); if(!r.re) return r; const m=await scAskAI(c,0,null,true); return m.say?r:m; }
 async function scName0(c,e){ const""")
-rep("if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq);", "if(!ocWeak(w)) return scWord(w); const r=await scName(sq,c=>scAskAI(c));")
+rep("if(!ocWeak(w)) return scWord(w); const r=await scAskAI(sq);", "if(!ocWeak(w)) return scWord(w); const r=await scName(sq,scAsk2);")
+rep("return {say:SC_NO[d.kind]||SC_NO.none};", "return {say:SC_NO[d.kind]||SC_NO.none,re:d.kind==='paper'};")
+rep("」の記事が見つかりません\\nほかのものを写してください`};", "」の記事が見つかりません\\nほかのものを写してください`,re:1};")
+rep("if(!r.say) return r; } const r=await scAskAI(c); if(nm", "if(!r.say) return r; } const r=await scAsk2(c); if(nm")
 rep("async function scAskAI(c,n,eye){", "async function scAskAI(c,n,eye,more){")
 rep("body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId()})", "body:JSON.stringify(eye?{eye,client:clientId()}:{img:c.toDataURL('image/jpeg',.8).split(',')[1],client:clientId(),...(more?{more:1}:{})})")
 rep("if(!n&&ac.signal.aborted) return scAskAI(c,1,eye);", "if(!n&&ac.signal.aborted) return scAskAI(c,1,eye,more);")
