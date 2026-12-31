@@ -37,8 +37,23 @@ jobs:
           # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
           (cd .. && sh tools/getdata.sh worker/public/data)
           echo "配るファイル $(find public -type f | wc -l)"
-      - name: 新しい能力値と事実の珍しさを、記事データに書き込む（試作。本番の deploy-api.yml では動かさない）
-        run: node ../tools/stat_build.mjs public/data
+      - name: 必殺技のもとになる記事の一文（前に作ったものがあれば使う）
+        id: quote
+        uses: actions/cache@v4
+        with:
+          path: /tmp/quote
+          key: quote-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/hissatsu.txt', 'tools/shelf.txt', 'tools/fine.txt', 'tools/fields.txt', 'tools/daily.txt') }}
+      - name: 必殺技のもとになる記事の一文を、正本の本文から選ぶ（約10分）
+        if: steps.quote.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/quote /tmp/txt
+          gh release download "src-$(python3 -c 'import json;print(json.load(open("public/data/meta.json"))["asof"])')" -R "$GITHUB_REPOSITORY" -p 'text-*.jsonl.zst' -D /tmp/txt
+          python3 -m venv /tmp/qv && /tmp/qv/bin/pip -q install pyahocorasick==2.3.1 zstandard
+          /tmp/qv/bin/python ../tools/quote_build.py public/data /tmp/txt /tmp/quote/quote.json.gz && rm -rf /tmp/txt
+      - name: 新しい能力値と、必殺技とその一文を、記事データに書き込む（試作。本番の deploy-api.yml では動かさない）
+        run: node ../tools/stat_build.mjs public/data /tmp/quote/quote.json.gz
       - name: スマホの中でモノを見分ける部品を置く（計算の部品は onnxruntime-web、MIT）
         run: |
           mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/

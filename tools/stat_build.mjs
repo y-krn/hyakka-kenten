@@ -1,24 +1,26 @@
 // 能力値を「記事そのもの」で決め、事実の珍しさを測って、配布データの記事に書き込む（2026-12-30 試作。いまは preview だけが使う）
-//   node tools/stat_build.mjs <data の置き場所>    例：node tools/stat_build.mjs worker/public/data
+//   node tools/stat_build.mjs <data の置き場所> <quote_build.py の出力>    例：node tools/stat_build.mjs worker/public/data /tmp/quote/quote.json.gz
 //   f[3] … 能力値。体力＝本文の長さ、攻撃＝1年の閲覧数、防御＝記事の古さ（作成の年月）、速さ＝名前の短さ（音の数）
 //          それぞれを順位（0〜1）に直し、合計をどの記事も同じ（モノは8段階ぶん、ほかは7.6段階ぶん）にそろえて配る。だから、書かれている量が多いだけでは強くならない
 //          順位は、撮れるモノ（tools/shelf.txt・fine.txt）はモノどうし、ほかの記事は相手になる記事（tools/fields.txt と大物）の中で測る
 //   sr … 事実の技の強さ {技の名前: 段階}。同じことが書かれた記事が10倍に増えるごとに1段階下がる（5−log10(記事の数)。1記事だけなら5）
-//   sk … 必殺技 [技の名前, 珍しさ]。いちばん珍しい事実の技。同じ珍しさなら、中身を語る事実（用途・特徴など）、呼び出す相手、数の順に選ぶ
+//   sk … 必殺技 [技の名前, 強さ, 言葉が出てくる記事の数, 言葉]。sq … もとになった本文の一文 {t 一文, k 目立たせる言葉}
+//          tools/quote_build.py が、自分の本文に出てくる事実の言葉から、Wikipedia全体でいちばん少ない記事にしか出てこないものを選ぶ。強さは 5−log10(記事の数)
+//          一文がない記事だけは [技の名前, 強さ]。いちばん珍しい事実の技で、同じ珍しさなら、中身を語る事実（用途・特徴など）、呼び出す相手、数の順。強さは控えめにする
 //   sb … 必殺技を除く3つの技の段階の合計
 //   事実のないモノは、記事の本文から作った必殺技の表（tools/hissatsu.txt）を使う。技は f[7] に足し、sk を [技の名前, 珍しさ, 0, 事実] にして、本文の一文を sq {t 一文, k 目立たせる言葉} と sn（脚注）に入れる
 //   自分と同じ名前のものを呼び出す事実（桃太郎の出演作「桃太郎」など）は外す
 //   meta.json の build も変える（ブラウザに残っている古いデータと混ざらないように）
 import fs from 'fs'; import zlib from 'zlib'; import path from 'path'; import { fileURLToPath } from 'url';
 import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
-const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's3', W = 4;
+const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's4', W = 4;
 // 技の名前 → 種類は、画面の元（page_src.html）の MAP から読む
 const MAPN = {}, KIND = {}; for (const m of fs.readFileSync(path.join(here, 'page_src.html'), 'utf8').matchAll(/^ (P\d+):\['([A-Z])','([^']+)'/gm)) { MAPN[m[1]] = m[3]; KIND[m[3]] = m[2]; }
 const BOSS = ['富士山', '国際宇宙ステーション', '太陽の塔', '太平洋', 'アポロ計画', 'スペースシャトル', '明石海峡大橋', 'バチカン宮殿', '太陽', 'ストーンヘンジ', 'サターンV', '東京都', 'ギザの大ピラミッド', '木星', 'サハラ砂漠', 'コロッセオ', '東京ドーム', '青函トンネル', 'アンコール・ワット', 'ノイシュヴァンシュタイン城', '名古屋城', '桜島', '万里の長城', '月', 'ナイアガラの滝', '琵琶湖', 'タージ・マハル', '摩周湖'];
 const rows = f => fs.readFileSync(path.join(here, f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t'));
 const MONO = new Set([...rows('shelf.txt').flatMap(r => r[2].split('|')), ...rows('fine.txt').flatMap(r => r[1].split('|'))]);
 const FOE = new Set([...rows('fields.txt').flatMap(r => r[3].split('|')), ...BOSS].filter(t => !MONO.has(t)));
-const HW = new Map(rows('hissatsu.txt').map(r => [r[0], r])), HWR = +(process.env.HWR || 4);   // HWR：本文から作った必殺技の珍しさ。同じ事実の記事の数を数えられないので一律。4 で、ほかのモノと勝率がそろう（51% と 53%。3 は41%、5 は62%）
+const HW = new Map(rows('hissatsu.txt').map(r => [r[0], r])), HWR = +(process.env.HWR || 3);   // HWR：本文から作った必殺技の強さ。言葉の記事の数を数えていないので一律（ほかのモノの真ん中あたり）
 const read = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString());
 const qk = x => Array.isArray(x) ? x[2] || x[0] : x;
 const bare = t => String(t).replace(/\s*[（(][^（）()]*[）)]$/, ''), lab = x => bare(Array.isArray(x) ? x[0] : x);
@@ -43,18 +45,18 @@ const SBN = 9, RK = { K: 0, S: 1, H: 1, C: 2, L: 3, G: 3 }, rank = n => RK[KIND[
 const cl = x => Math.max(0, Math.min(5, x)), r2 = x => +x.toFixed(2);
 
 if (isMainThread) {
-  const dir = process.argv[2]; if (!dir) throw new Error('data の置き場所を指定してください');
+  const dir = process.argv[2], qf = process.argv[3]; if (!dir || !qf) throw new Error('data の置き場所と、必殺技の一文のファイルを指定してください');
   const mf = path.join(dir, 'meta.json'), meta = JSON.parse(fs.readFileSync(mf)); if (String(meta.build).endsWith(MARK)) { console.log('書き込み済み'); process.exit(0); }
   const run = (mode, extra) => Promise.all(Array.from({ length: W }, (_, w) => new Promise((ok, ng) => { const k = new Worker(new URL(import.meta.url), { workerData: { mode, w, dir, nb: meta.nb, ...extra }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }); k.on('message', ok); k.on('error', ng); })));
   const cnt = new Map(), ref = { mono: [[], [], [], []], foe: [[], [], [], []] };
   for (const m of await run('count')) { for (const [k, v] of m.c) cnt.set(k, (cnt.get(k) || 0) + v); for (const g of ['mono', 'foe']) for (const d of m[g]) d.forEach((v, j) => ref[g][j].push(v)); }
   for (const g of ['mono', 'foe']) ref[g].forEach(a => a.sort((x, y) => x - y));
   if (ref.mono[0].length < 1000 || ref.foe[0].length < 150) throw new Error('順位のもとになる記事が足りません：' + ref.mono[0].length + '・' + ref.foe[0].length);
-  const n = (await run('write', { rare: new Map([...cnt].filter(x => x[1] > 1)), ref })).reduce((a, b) => a + b, 0);
+  const n = (await run('write', { rare: new Map([...cnt].filter(x => x[1] > 1)), ref, qf })).reduce((a, b) => a + b, 0);
   meta.build = meta.build + MARK; fs.writeFileSync(mf, JSON.stringify(meta));
   console.log('能力値と珍しさを書き込んだ記事', n, 'モノ', ref.mono[0].length, '相手', ref.foe[0].length, '事実の種類', cnt.size, 'build', meta.build);
 } else {
-  const { mode, w, dir, nb, rare, ref } = workerData; const c = new Map(), mono = [], foe = []; let n = 0;
+  const { mode, w, dir, nb, rare, ref, qf } = workerData, quote = mode === 'write' ? read(qf).q : {}; const c = new Map(), mono = [], foe = []; let n = 0;
   for (let b = w; b < nb; b += W) { const file = path.join(dir, 'a', b + '.json.gz'), o = read(file);
     for (const t in o) { const r = o[t]; n++; noSelf(r);
       if (mode === 'count') { for (const [, ks] of facts(r)) for (const k of ks) c.set(k, (c.get(k) || 0) + 1); if (MONO.has(t)) mono.push(dims(r)); else if (FOE.has(t)) foe.push(dims(r)); continue; }
@@ -64,7 +66,10 @@ if (isMainThread) {
       for (const name of FLAT) if (name in sr || r.f[7].some(m => m[1] === name)) sr[name] = 2.5;
       if (Object.keys(sr).length) r.sr = sr; r.sb = SBN;
       const top = Object.keys(av).sort((a, b) => av[b] - av[a] || rank(a) - rank(b) || (h(t + a) - h(t + b)))[0]; const alt = top ? null : ['正体開示', '本業'].find(k => k in sr);
-      if (top) r.sk = [top, r2(av[top])]; else if (alt) r.sk = [alt, r2(sr[alt])];
+      if (top) r.sk = [top, r2(Math.min(3, av[top] * .7))]; else if (alt) r.sk = [alt, r2(Math.min(3, sr[alt] * .7))];
+      const qt = quote[t]; if (qt) { const [mv, n, w, q] = qt, v = r2(cl(5 - Math.log10(n))), name = mv || w;   // mv が空のものは、本文の言葉をそのまま技の名前にする
+        if (!mv) { const d = '記事の本文：' + w; r.f[7].push(['STRIKE', name, w, d, 3, 0, 0]); r.sr = { ...r.sr, [name]: v }; r.sn = { ...r.sn, [d]: q }; } else r.sn = { ...r.sn, ['n:' + w]: q };
+        r.sk = [name, v, n, w]; r.sq = { t: q, k: w }; }
       const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k] = hw, d = '記事の本文：' + fact;
         r.f[7].push(['STRIKE', name, fact, d, 3, 0, '{A}の【{N}】！ ' + line]); r.sr = { ...r.sr, [name]: HWR }; r.sk = [name, HWR, 0, fact]; r.sq = { t: q, k }; r.sn = { ...r.sn, [d]: q }; } }
     if (mode === 'write') fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(o), { level: 6 })); }

@@ -5705,6 +5705,68 @@ rep("\n</style>\n</head>", r"""
 </style>
 </head>""")
 
+# ---- 247. 必殺技が決まり手になり、もとの一文が大きく出る（2026-12-31 試作。preview だけ。作者「2番もよろしく」「どの辺りがWikipediaなの？」）
+#   ・必殺技は、とどめを刺せるときに出す。少ない記事にしか出てこない言葉ほど強く、早く決まる。だから、画面に出る一文と記事の数が、そのまま勝った理由になる（測った数字は docs/balance.md）
+#   ・出る瞬間に、試合を止めて記事の一文を大きく見せる（押すと先へ進む）。結果の札にも「決め手」として残し、相手の言葉と並べる
+#   ・一文は tools/quote_build.py が選び、stat_build.mjs が記事データの sk・sq に入れる
+rep("const skX=v=>1.6+0.2*v;", "const skX=v=>0.8+0.4*v;")
+rep("const PICK={}, SB=[], SK=[];", "const PICK={}, SB=[], SK=[], SQ=[];   // SQ：必殺技のもとになった本文の一文 {t 一文, k 言葉}\n")
+rep("SK[i]=rec.sk||null;", "SK[i]=rec.sk||null; SQ[i]=rec.sq||null;")
+rep("top[9]=SK[i]?SK[i][1]:2.5;", "top[9]=SK[i]?SK[i][1]:2; if(SQ[i]&&SK[i][2]&&top[1]===SK[i][0]){ top[2]=SQ[i].k; top[3]=String(top[3]||'記事の本文').split('：')[0]+'：'+SQ[i].k; }")
+rep("const atk=L.filter(m=>!['GUARD','HEAL','SENIORITY'].includes(m[0]));", """const sk=L.find(m=>m[9]!==undefined), ot=L.filter(m=>m!==sk);   // 必殺技は、とどめを刺せるときか、ほかの技を出し尽くしたときに出す
+    if(sk) return [!ot.length||est(x,y,sk)*(1-(y.guard||0))>=y.hp?sk:ot[0],''];
+    const atk=L.filter(m=>!['GUARD','HEAL','SENIORITY'].includes(m[0]));""")
+rep("line='必殺！ '+line; }", "line='必殺！ '+(SQ[x.i]&&SK[x.i][2]&&mv[1]===SK[x.i][0]?'{A}の【{N}】！ 「'+SQ[x.i].t+'」':line); }")
+rep("(big?'<small>必殺</small>':'')", "(l.mv[9]!==undefined?'<small>必殺</small>':'')")
+# 戦闘力の重みを測り直す（高いほうが勝つ割合 61→65%）。散らばりは前と同じ
+_m=_re.search(r"const SC_W=\[[^\]]*\];", s); rep(_m.group(0), "const SC_W=[0.015,0.08601,0.04553,0.03355,-0.00633,-0.14433,0.02927,-0.12168,0.00397,0.01111,-0.04309,0.00717,0.00219,0.05078,0.38754];")
+rep("SK[i]?SK[i][1]:2.5], s=", "SK[i]?SK[i][1]:2], s="); rep("Math.round(10**(s-12.75))", "Math.round(10**(s-1.22))")
+# 必殺技の一文の札と、決め手
+rep("try{ introGone(); fellGone(); }catch(_){} r.hidden=true;", "try{ introGone(); fellGone(); if(window.__kmX) window.__kmX(); }catch(_){} r.hidden=true;")
+rep("function startBattle(pair){", r"""const kmLast=r=>{ if(r.w===null) return null; const L=r.log.filter(l=>l.side>=0&&l.d>0), x=L[L.length-1]; return x&&x.mv&&x.mv[9]!==undefined&&x.hp&&x.hp[1-x.side]<=0?x:null; };
+const kmTx=i=>{ const q=SQ[i], a=q.t.indexOf(q.k); return a<0?esc(q.t):esc(q.t.slice(0,a))+'<mark>'+esc(q.k)+'</mark>'+esc(q.t.slice(a+q.k.length)); };
+const kmN=i=>SK[i][2]===1?'この記事だけ':fmt(SK[i][2])+'記事';
+// 必殺技の瞬間：記事の一文を大きく見せる。押すか、読み終わるころに閉じて、一撃が入る
+function kmShow(i,side,mv,done){ const o=document.createElement('div'); o.className='kmov '+side; o.innerHTML=`<div class="kmc"><small>${esc(F[i][0])}の必殺技</small><b>${esc(mv[8]||mv[1])}</b><q>${kmTx(i)}</q>${SK[i][2]?`<p>「${esc(SQ[i].k)}」が出てくるのは<br>Wikipedia全体で<strong>${kmN(i)}</strong></p>`:''}<cite>Wikipedia「${esc(F[i][1])}」</cite></div>`;
+  let t=0; const end=()=>{ if(!t) return; clearTimeout(t); t=0; o.remove(); window.__kmX=null; done(); }; window.__kmX=()=>{ clearTimeout(t); t=0; o.remove(); window.__kmX=null; }; o.onclick=end; t=setTimeout(end,1500+38*SQ[i].t.length); document.body.append(o); }
+// 結果に残す決め手。相手の言葉のほうが多くの記事に出てくるときは、並べて見せる
+function kmBox(ai,bi,r){ const x=kmLast(r); if(!x) return ''; const w=x.side===0?ai:bi, l=w===ai?bi:ai; if(!SQ[w]) return '';
+  const cp=SK[w][2]&&SQ[l]&&SK[l][2]>SK[w][2]?[w,l]:SK[w][2]?[w]:[];
+  return `<div class="kmb"><small>決め手</small><q>${kmTx(w)}</q><cite>Wikipedia「<a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(F[w][1])}" target="_blank" rel="noopener">${esc(F[w][1])}</a>」（CC BY-SA 4.0）</cite>${cp.length?`<dl><dt>この言葉が出てくる記事</dt>${cp.map(i=>`<dd${i===w?' class="w"':''}><span>${esc(SQ[i].k)}</span><b>${kmN(i)}</b></dd>`).join('')}</dl>`:''}</div>`; }
+function startBattle(pair){ if(window.__kmX) window.__kmX();""")
+rep("const step=()=>{ if(k===finIdx&&!held&&!reduce&&timer){", """let kmAt=-1; const step=()=>{ { const l=r.log[k], i=l&&l.side>=0&&l.mv&&l.mv[9]!==undefined?(l.side===0?ai:bi):-1; if(i>=0&&SQ[i]&&kmAt!==k&&l.mv[1]===SK[i][0]){ kmAt=k; if(k===finIdx) held=true; clearInterval(timer); timer=null;
+      kmShow(i,l.side===0?'A':'B',l.mv,()=>{ if(!ringOn()||current.an!==an) return; step(); timer=setInterval(step,window.__fnIv); }); return; } }
+    if(k===finIdx&&!held&&!reduce&&timer){""")
+rep("$('#skip').onclick=()=>{ {", "$('#skip').onclick=()=>{ if(window.__kmX) window.__kmX(); {")
+rep("""${an.type==='kurabe'||recMis?'':lines.length?""", """${recMis||spMis?'':kmBox(ai,bi,r)}${an.type==='kurabe'||recMis||kmLast(r)&&SQ[w]?'':lines.length?""")
+_a="const late=(d.result==='late'||d.gone)&&d.now?"; rep(_a, "const km=kmBox(current.ai,current.bi,r); "+_a)
+rep("""<h3>${esc(L.name)}が、<wbr>今日の王者！</h3>""", """<h3>${esc(L.name)}が、<wbr>今日の王者！</h3>${km}""")
+rep("""に追加`:''}</small><button""", """に追加`:''}</small>${km}<button""")
+rep("</style>", """.kmov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.72);cursor:pointer}
+.kmc{width:100%;max-width:460px;background:var(--paper);color:var(--ink);border:3px solid #111;border-top:10px solid var(--a);padding:18px 18px 16px;text-align:center;animation:kmIn .32s cubic-bezier(.2,1.4,.4,1) both}
+.kmov.B .kmc{border-top-color:var(--b)}
+.kmc small{display:block;font-size:13px;color:var(--muted)}
+.kmc>b{display:block;font-family:var(--f-display);font-weight:400;font-size:25px;line-height:1.3;margin:2px 0 12px;overflow-wrap:anywhere}
+.kmc q,.kmb q{display:block;quotes:none;text-align:left;line-height:1.7;overflow-wrap:anywhere}
+.kmc q{font-size:20px;font-weight:700}
+.kmb q{font-size:16px}
+.kmc q mark,.kmb q mark{font-size:inherit!important;margin:0;padding:0 2px;background:var(--hl);color:#111;border:0;box-shadow:none;-webkit-text-stroke:0;text-shadow:none;font-family:inherit;transform:none;display:inline}
+.kmc p{margin:12px 0 0;font-size:14px;line-height:1.5}
+.kmc p strong{font-family:var(--f-display);font-weight:400;font-size:26px;margin-left:6px}
+.kmc cite,.kmb cite{display:block;margin-top:10px;font-style:normal;font-size:12px;color:var(--muted);text-align:right}
+.kmb cite a{color:inherit}
+.kmb{text-align:left;border:1px solid var(--line);border-radius:4px;padding:12px;margin:10px 0}
+.kmb small{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.kmb dl{margin:10px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+.kmb dt{font-size:13px;color:var(--muted)}
+.kmb dd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 0 0;font-size:15px}
+.kmb dd span{overflow-wrap:anywhere}
+.kmb dd b{flex:none;font-weight:400}
+.kmb dd.w b{font-weight:700;font-size:19px}
+@keyframes kmIn{from{transform:scale(.7);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kmc{animation:none}}
+</style>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
