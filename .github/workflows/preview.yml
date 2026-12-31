@@ -44,6 +44,11 @@ jobs:
           mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/
           (cd /tmp/ort && npm pack onnxruntime-web@1.31.1 --silent && tar -xzf onnxruntime-web-1.31.1.tgz)
           cp /tmp/ort/package/dist/ort.wasm.bundle.min.mjs /tmp/ort/package/dist/ort-wasm-simd-threaded.wasm public/lib/eye/; ls -la public/lib/eye
+      - name: カメラの文字を読む部品を置く（PP-OCRv6 small、Apache-2.0。計算の部品は lib/eye のものを使う。NOTICE.txt に書いた版と合わせる）
+        run: |
+          mkdir -p public/lib/ocr && cp ../lib/ocr/* public/lib/ocr/
+          python3 -m venv /tmp/ocr && /tmp/ocr/bin/pip -q install onnx numpy && /tmp/ocr/bin/pip -q download rapidocr==3.10.1 --no-deps -d /tmp/ocr/whl
+          /tmp/ocr/bin/python ../tools/ocr_model.py /tmp/ocr/whl/rapidocr-3.10.1-*.whl public/lib/ocr; ls -la public/lib/ocr
       - name: 「スキャン」の辞書を作る（重いので Git には入れない）
         env:
           GH_TOKEN: ${{ github.token }}

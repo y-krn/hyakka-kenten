@@ -3,6 +3,8 @@
 //   GET  /api/hall              … 王者の殿堂：全部の王者と記録（王者キラー・最も挑まれた王者）
 //   POST /api/challenge         … {title, name, client, proof} で王者に挑む。proof は /api/see が返した「撮った証し」。勝敗はサーバーで計算し直して決める
 //   GET  /api/field            … 分野の王座：分野ごとのいまの王者（/api/field/one?k=分野 は詳しい中身、/api/field/reigns?ids=番号 は王者だったモノのその後）
+//   GET  /api/day              … 今日の王者（/api/day/past は、きのうまでの「その日の王者」）
+//   POST /api/field/name       … {reign, name, client} 自分が取った王座に名前を刻む
 //   POST /api/field/challenge  … {title, field, champ, name, client, proof} でその分野の王者に挑む（src/field.mjs）
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
@@ -11,6 +13,7 @@
 //   POST /api/dh               … {w, l, nm} 大物食いの勝ちを1つ届ける。勝敗と閲覧数はサーバーで計算し直して確かめる
 //   POST /api/plays             … {n, k:{t,m,f,d}, client} 自由対戦などの対戦数（ブラウザでまとめて数えたもの）を足す。k は遊び方ごとの内訳
 //   GET  /og/c/番号.jpg          … 王座戦の試合ごとの共有画像
+//   POST /api/see               … {word, client} 端末が読んだ言葉の記事と「撮った証し」を返す
 //   POST /api/see               … {img, client} 写真1枚に写ったモノの名前を、画像AIに答えてもらい、記事と「撮った証し」を返す（スキャン）。写真は残さない
 //                                 {eye:[記事名], client} 端末の中で見分けられたときは、写真を送らずに記事名だけを届ける
 //   GET  /api/og/pending        … 画像がまだない挑戦の一覧（管理用。GitHub Actions が使う）
@@ -25,7 +28,7 @@
 //   それ以外（data/ や画像）は静的ファイルとしてそのまま配る（Workerを通らないので無料枠を使わない）
 import * as E from './engine.mjs';
 import { morningHour } from './holiday.mjs';
-import { thing, monoMap } from '../../lib/ocr/names.mjs';
+import { thing, monoMap, boxNo } from '../../lib/ocr/names.mjs';
 import { NAMES, TITLES } from './mono.mjs';
 import { eye, eyeHas, shelfT } from './eye.mjs';
 import * as FL from './field.mjs';
@@ -881,13 +884,27 @@ async function seeEye(env, req, ctx, body) {
   const hits = await Promise.all(T.map(async t => ({ w: t.replace(/ \(.*$/, ''), title: t, proof: await proof(env, t, body.client) })));
   return json(env, req, { kind: 'thing', names: hits.map(h => h.w), shelf: shelfT(T[0]), hits });
 }
+// 端末が読んだ言葉：映像も写真も届かない。辞書（data/sn/）にある言葉かを確かめて、その記事の「撮った証し」を返すだけ。画像AIは使わない
+//   本当にカメラで読んだかは確かめられない（端末の答えを信じる）。人物は辞書で [記事名] と書いてあり、言葉からだけ呼び出せる
+async function seeWord(env, req, ctx, body) {
+  const k = body.word; if (!k || k.length > 60) return json(env, req, { error: 'bad' }, 400);
+  const day = now().slice(0, 10), who = 'e' + (pfCl(body.client) ? await ipHash(env, { headers: { get: () => 'client:' + body.client } }) : await ipHash(env, req));
+  const q = () => seeAdd(env, day, who, 1).first(); let r; try { r = await q(); } catch (_) { await seeTable(env); r = await q(); }
+  if (r.n > SEE_EYE) return json(env, req, { error: 'many' }, 429);
+  let o; try { if (SNS === null) SNS = (await dfetch(env, dataBase(env) + 'sn/m.json').then(r => r.json())).seed; o = await snBox(env, boxNo(k, SNS)); } catch (_) { return json(env, req, { error: 'dic' }, 502); }
+  if (!Object.prototype.hasOwnProperty.call(o, k)) return json(env, req, { error: 'none' }, 404);
+  seeKind(env, ctx, day, 'txt');
+  const t = Array.isArray(o[k]) ? o[k][0] : o[k] || k, w = t.replace(/ \(.*$/, '');
+  return json(env, req, { kind: 'thing', names: [w], shelf: '', hits: [{ w, title: t, proof: await proof(env, t, body.client) }] });
+}
 const seeAdd = (env, day, who, n) => env.DB.prepare('INSERT INTO see_use (day, who, n) VALUES (?,?,?) ON CONFLICT(day, who) DO UPDATE SET n = n + excluded.n RETURNING n').bind(day, who, n);
-// どの目で決まったかを、日ごとの合計だけ数える（dev＝端末、eye＝軽い目、gem＝Gemma）。無料枠であと何回できるかを見るため。だれのものかは残さない
+// どの目で決まったかを、日ごとの合計だけ数える（dev＝端末、txt＝端末が読んだ言葉、eye＝軽い目、gem＝Gemma）。無料枠であと何回できるかを見るため。だれのものかは残さない
 const seeKind = (env, ctx, day, k) => ctx.waitUntil(seeAdd(env, day, 'k:' + k, 1).run().catch(() => {}));
 async function see(env, req, ctx) {
   if (!env.AI) return json(env, req, { error: 'off' }, 503);
   if (+(req.headers.get('Content-Length') || 0) > SEE_BYTES + 1000) return json(env, req, { error: 'big' }, 413);
   let body; try { body = await req.json(); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+  if (typeof body.word === 'string') return seeWord(env, req, ctx, body);
   if (Array.isArray(body.eye)) return seeEye(env, req, ctx, body);
   const img = String(body.img || ''); if (img.length > SEE_BYTES) return json(env, req, { error: 'big' }, 413);
   if (!/^\/9j\/[A-Za-z0-9+/]{200,}={0,2}$/.test(img)) return json(env, req, { error: 'bad' }, 400);   // JPEG だけ
@@ -946,6 +963,9 @@ export default {
       if (u.pathname === '/api/today' && req.method === 'GET') return await todayGet(env, req, ctx);
       if (u.pathname === '/api/challenge' && req.method === 'POST') return await challenge(env, req, ctx);
       if (u.pathname === '/api/field' && req.method === 'GET') return await FL.all(FDX, env, req, ctx);
+      if (u.pathname === '/api/day' && req.method === 'GET') return await FL.day(FDX, env, req, ctx);
+      if (u.pathname === '/api/day/past' && req.method === 'GET') return await FL.past(FDX, env, req);
+      if (u.pathname === '/api/field/name' && req.method === 'POST') return await FL.name(FDX, env, req);
       if (u.pathname === '/api/field/one' && req.method === 'GET') return await FL.one(FDX, env, req, u.searchParams.get('k'));
       if (u.pathname === '/api/field/reigns' && req.method === 'GET') return await FL.reigns(FDX, env, req, u.searchParams.get('ids'));
       if (u.pathname === '/api/field/challenge' && req.method === 'POST') return await FL.challenge(FDX, env, req, ctx);

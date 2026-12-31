@@ -5421,6 +5421,217 @@ for _t in ['フライパン','マグカップ','電子レンジ','スリッパ',
     assert _n.count("'"+_t+"'")==1, _t; _n=_n.replace("'"+_t+"',",'').replace(",'"+_t+"'",'')
 rep(_l,_n)
 
+# ---- 243. かざしたものが、そのまま戦う。今日の王者を倒せ（2026-12-31 試作。作者「140万の記事が活躍できる×Wikipedia版バーコードバトラー×直感的」に立ち返る案に「進めてみて」）
+#   ・モノに加えて、書いてある言葉も読む（216番で外した文字の読み取りを戻す）。1つのカメラで、大きく写した文字が囲まれていればその言葉、なければモノが選手になる。勝手には始めず、必ず「撮る」を押す
+#   ・相手は全員共通の「今日の王者」だけ。最初の王者は日替わりの記事（tools/daily.txt）で、だれかが勝つと替わる。その日の最後の王者は「歴代の王者」に残る。仕組みは worker/src/field.mjs
+#   ・大物の体力を削る遊び・さがしもの・金の印・12分野の王座は、この1つにまとめて画面から外した。PLiCy 版は今までどおり
+#   ・どの王者にもほぼ勝てる言葉がないことを先に測った（2026-12-31。219の記事を相手に、言葉 約6.9万語で平均46%、98%以上は0語、90%以上は約0.3%）
+DL = [l for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#']
+assert len(DL) == len(set(DL)) and len(DL) > 100
+open(os.path.join(os.path.dirname(dst), 'daily.mjs'), 'w', encoding='utf-8').write('/* 日替わりの最初の王者（tools/daily.txt から自動生成。直接編集しない）。1つ目が 2026-12-31 */\nexport const DAILY = ' + json.dumps(DL, ensure_ascii=False, separators=(',', ':')) + ';\n')
+def cut(start, end, b=''):
+    """start から end の手前までを置き換える（end は残す）"""
+    global s
+    assert s.count(start) == 1, (s.count(start), start[:60])
+    i = s.index(start); j = s.index(end, i + len(start)); s = s[:i] + b + s[j:]
+
+# --- 入口の文 ---
+rep('<p class="sub">身のまわりのモノで、百科の大物に挑む。</p>', '<p class="sub">かざしたものが、そのまま戦う。</p>')
+rep('<small>大物図鑑・技図鑑・称号</small>', '<small>技図鑑・称号</small>')
+
+# --- 記録と称号：大物・さがしものの代わりに、王者になった回数と、その日の王者として残った日 ---
+rep("[['mr1','見つけた種類'],['mr2','倒した大物'],['mr3','王座に就いた回数']]", "[['mr1','見つけた種類'],['mr3','王者になった回数'],['mr2','その日の王者']]")
+rep("[['bsbtn','大物図鑑','bsp'],['dexbtn','技図鑑','dexp']", "[['dexbtn','技図鑑','dexp']")
+rep("setTimeout(mrDraw,0); bsBind(); dexBind();", "setTimeout(mrDraw,0); dexBind();")
+cut("/* 大物・さがしもの・王座の記録（この端末だけ。", "async function achState()", r"""/* 王座の記録（この端末だけ。hk-mrec = {th:王者になった回数, dy:{日付:その日の最後の王者だった自分の記事}, df:防いだ回数, low・wd:一度でもあれば1}） */
+const mrGet=()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem('hk-mrec')||'null'); }catch(_){} o=o&&typeof o==='object'&&!Array.isArray(o)?o:{}; if(!o.dy||typeof o.dy!=='object') o.dy={}; return o; };
+const mrPut=o=>{ try{ localStorage.setItem('hk-mrec',JSON.stringify(o)); }catch(_){} mrDraw(); }, mrDays=o=>Object.keys(o.dy).length;
+function mrDraw(){ const o=mrGet(), put=(q,n)=>{ const e=$(q); if(e) e.textContent=n.toLocaleString('ja-JP'); }; put('#mr1',mnList().length); put('#mr2',mrDays(o)); put('#mr3',+o.th||0); }
+const mrState=()=>{ if(window.HK_ORIGIN) return {}; const o=mrGet(), L=mnList(), sc={}, P=L.map(e=>e[1][4]).filter(n=>n>0); for(const e of L){ const k=mcOf(e[0],e[1]); sc[k]=(sc[k]||0)+1; } return {m:L.length,sc,sh:MC.filter(m=>sc[m[0]]).length,hi:Math.max(0,...P),lo:Math.min(1e9,...P),dy:mrDays(o),r:o}; };
+""")
+rep("setTimeout(()=>{ if(!window.HK_ORIGIN&&scDone()&&mrGet().d!==jstDay()) mrScan(scGet()); achCheck(false); },1500);", "setTimeout(()=>achCheck(false),1500);")
+cut(" ['x1','はじめての1枚'", " ['d10','技マニア見習い'", """ ['x1','はじめての1枚','はじめて呼び出した',s=>s.m>=1,'図鑑'],['x10','見習い収集家','10種類集めた',s=>s.m>=10],['x30','収集家','30種類集めた',s=>s.m>=30],['x100','百種の主','100種類集めた',s=>s.m>=100],['x300','歩く百科事典','300種類集めた',s=>s.m>=300],
+ ['xs6','棚めぐり','6つの棚をうめた',s=>s.sh>=6],['xs12','全館制覇','すべての棚をうめた',s=>s.sh>=MC.length],['xa','小さな動物園','生きものを10種類集めた',s=>s.sc.a>=10],['xf','食いしん坊','食べもの・飲みものを10種類集めた',s=>s.sc.f>=10],['xt','道具箱','文具と道具を10種類集めた',s=>s.sc.s>=10],['xh','歴史の証人','歴史とできごとを5種類集めた',s=>s.sc.H>=5],
+ ['xp','規格外','戦闘力10,000以上を呼び出した',s=>s.hi>=10000],['xl','能ある鷹','戦闘力500未満を呼び出した',s=>s.lo<500],
+ ['th1','王座奪取','今日の王者になった',s=>s.r.th>=1,'王者'],['th5','王座の常連','今日の王者に5回なった',s=>s.r.th>=5],['th30','王の中の王','今日の王者に30回なった',s=>s.r.th>=30],['kl','大金星','王者の3分の1以下の戦闘力で勝った',s=>s.r.low],['kt','言葉の力','書いてある言葉で王者になった',s=>s.r.wd],
+ ['df5','鉄壁','挑戦を5回しりぞけた',s=>s.r.df>=5],['dy1','歴代の王者','その日の最後の王者になった',s=>s.dy>=1],['dy7','七つの王冠','その日の最後の王者に7回なった',s=>s.dy>=7],
+""")
+
+# --- 試合の画面：体力の数字と「○○削った」をやめ、ほかの王座戦と同じ見せ方にする ---
+rep("r=live?scView(an.r,live):an.r,", "r=an.r,")
+rep("${live?`<span class=\"pwt\">体力 <b id=\"scM\">${scNum(live.p)}</b></span>`:''}${live&&an.type==='kurabe'?'<span class=\"hpbar\"><i id=\"hpA\" style=\"width:100%\"></i></span>':''}", "")
+rep("${live?`<span class=\"pwt\">体力 <b id=\"scH\">${scNum(live.h0)}</b></span>`:''}${live&&an.type==='kurabe'?'<span class=\"hpbar\"><i id=\"hpB\" style=\"width:100%\"></i></span>':''}", "")
+rep("if(live){ $('#scM').textContent=scNum(l.hp[0]); $('#scH').textContent=scNum(l.hp[1]); ['A','B'].forEach((s,j)=>{ $('#hp'+s).style.width=(l.hp[j]/r.max[j]*100)+'%'; }); }", "")
+rep(" if(live){ if(live.dead) return; s.className='kostamp'; s.textContent=live.win?'会心！':'−'+scNum(live.dmg); } sb.append(s);", " sb.append(s);")
+rep("if(lv){ scEnd(lv); return; }", "if(lv&&current.orig.k==='scan'){ scEnd(lv); return; }")
+rep("""${M.res.field&&!M.replay?(M.res.result==='win'?'<button type="button" class="btn big" id="shsc">スキャンに戻る</button><button type="button" class="btn" id="thr">王座を見る</button>':'<button type="button" class="btn big" id="thr">別のモノで挑む</button><button type="button" class="btn" id="shsc">スキャンに戻る</button>'):`<button""", """${!window.HK_ORIGIN?`<button type="button" class="btn big" id="thr">${M.replay?'いまの王者に挑む':M.res.result==='win'?'王座を見る':'次を撮る'}</button>`:`<button""")
+rep("const x=M.res; $('#thr').onclick=()=>{ ringClose(); if(x.field) shOpen(x.field); else shGo(''); }; if($('#shsc')) $('#shsc').onclick=()=>{ ringClose(); $('#scan').scrollIntoView({block:'start'}); }; }", "$('#thr').onclick=()=>{ const L=current.orig&&current.orig.live; if(L) L.go=M.res.result==='win'?'home':'again'; ringClose(); if(!L) $('#scan').scrollIntoView({block:'start'}); }; }")
+rep("`「${fdNm(x.field)}」の王者に。`", "`${fdNm(x.field)}の王者に。`")
+repall('id="toscan">大物に挑む</button>', 'id="toscan">王者に挑む</button>')
+rep("setTimeout(()=>{ if(scDone()) scAgain(); scSee(); },350);", "setTimeout(scSee,350);")
+repall("スキャンに戻る", "もどる")
+
+# --- 相手：日替わりの大物をやめる ---
+cut("const SC_BOSS=[", "/* ---------- 拾った言葉（この端末だけ。")
+
+# --- 図鑑：言葉で呼び出した人物・歴史・作品の棚を足す ---
+rep("地平線|水平線|風景|地球|惑星|流星|日食|桜島|草原|湿原|干潟|サンゴ礁|恒星\"]], MC_V='1',", "地平線|水平線|風景|地球|惑星|流星|日食|桜島|草原|湿原|干潟|サンゴ礁|恒星\"],[\"P\",\"人物\",\"\"],[\"H\",\"歴史とできごと\",\"\"],[\"W\",\"作品\",\"\"]], MC_V='2',")
+rep("C=(g.cc||[]).filter(x=>!/^パラメータ|^参照方法$|^正確性$/.test(x)); if(", """C=(g.cc||[]).filter(x=>!/^パラメータ|^参照方法$|^正確性$/.test(x)); if(c==='ヒト') return 'P';
+  if(/戦争|戦い|合戦|内戦|事件|内乱|反乱|革命|条約|一揆|政変|歴史上の|時代$|幕府|王朝|帝国|クーデター|かつて存在した国/.test(c)||/の(乱|変|戦い|役)$/.test(b)) return 'H'; if(/漫画|アニメ|映画|ドラマ|番組|楽曲|アルバム|シングル|小説|文学作品|戯曲|物語|随筆|童話|ゲーム作品|コンピュータゲーム|フランチャイズ|架空|登場人物|キャラクター/.test(c)) return 'W'; if(""")
+repall("モノ図鑑", "図鑑")
+rep("'撮ったモノが、写真つきでここに残る'", "'かざしたものが、写真つきでここに残る'")
+rep(">選んだモノを消す<", ">選んだものを消す<")
+rep("${shMy().filter(y=>y.t===one[0]&&shMine(y.k)).map(y=>`<small class=\"sh-t\">${fdNm(y.k)}の王者</small>`).join('')}", "${dyMine()&&DAY.champ.title===one[0]?'<small class=\"sh-t\">今日の王者</small>':''}${Object.entries(mrGet().dy).filter(e=>e[1]===one[0]).slice(-3).map(e=>`<small class=\"sh-t\">${mdJ(e[0])}の王者</small>`).join('')}")
+cut("    ${one[0]===scBoss()?''", "<div class=\"fsub\" id=\"wdmsg\"", """    ${DAY&&DAY.champ.title===one[0]?'':DAY&&DAY.met.includes(one[0])?'<button type="button" class="btn big" disabled>挑戦ずみ</button>':'<button type="button" class="btn big" id="wdbk">王者に挑む</button>'}${FREE?'<button type="button" class="btn" id="wdfr">自由対戦に出す</button>':''}""")
+rep("$('#wdbk').onclick=()=>bkGo(t);\n  if($('#wdth')) $('#wdth').onclick=()=>goThrone(t); }", "$('#wdbk').onclick=()=>bkGo(t); }")
+
+# --- 今日の王者 ---
+cut("/* 分野の王座。SH = ", "/* 自分のモノのその後。", """/* 今日の王者。DAY = /api/day の中身 {k:日付の印, seed:最初の王者, champ:いまの王者, recent:最近の試合, met:いまの王者ともう戦った記事}
+   hk-fdk = [{r:王者の番号, k:日付の印, t:記事名, n:表示名, df:最後に見た防衛の回数}] この端末から送り出した王者 */
+const FDL=""" + json.dumps([x[:2] for x in FL], ensure_ascii=False, separators=(',', ':')) + r""", fdNm=k=>/^d\d/.test(k)?mdJ(k.slice(1)):(FDL.find(x=>x[0]===k)||[0,''])[1];   // FDL：前の「分野の王座」の試合のリンクを開いたときの名前
+const SH_KEY='hk-fdk'; let DAY=null, DAYAT=0, SHN=[], DYF='';
+const shMy=()=>{ const L=lsJ(SH_KEY); return Array.isArray(L)?L.filter(x=>x&&x.r>0&&/^d\d/.test(x.k)):[]; }, shPut=L=>lsJ(SH_KEY,L.slice(-24)), dyMine=()=>!!(DAY&&DAY.champ.id&&shMy().some(x=>x.r===DAY.champ.id));
+async function dyGet(re){ if(DAY&&!re) return DAY; const d=await fetch(API+'/api/day').then(r=>r.json()); if(!d.champ) throw new Error('day'); DAY=d; DAYAT=Date.now(); return d; }
+// 王者が替わったときの写し（old：いま倒した王者は、続けては挑めない）
+function dyTo(c,old){ if(!c) return; if(c.k!==DAY.k) DAY={k:c.k,seed:'',champ:c,recent:[],met:[]}; else if(c.id!==DAY.champ.id||c.title!==DAY.champ.title) DAY={...DAY,champ:c,met:old?[old]:[]}; else DAY.champ=c; }
+async function shLoad(){ if(!API) return; try{ await dyGet(true); }catch(_){ return; } scHeadUp(); wdDraw(); shNews(); dyPast(); }
+const shGo=t=>{ if(t&&mnProof(t)) return bkGo(t); $('#scan').scrollIntoView({behavior:'smooth',block:'start'}); };
+/* きのうまでの、その日の最後の王者 */
+async function dyPast(all){ const el=$('#throne'); if(!el||window.HK_ORIGIN) return; if(!dyPast.L||dyPast.d!==DAY.k){ try{ const d=await fetch(API+'/api/day/past').then(r=>r.json()); dyPast.L=d.list||[]; dyPast.d=DAY.k; }catch(_){ return; } }
+  const L=dyPast.L, me=mrGet().dy; el.hidden=!L.length; if(!L.length) return; el.innerHTML=`<div class="sechead"><h2>歴代の王者</h2></div><ol class="dy-p">${L.slice(0,all?60:7).map(c=>`<li><small>${fdNm(c.k)}</small><div><b>${esc(c.display)}</b><small>${[me[c.k.slice(1)]===c.title?'あなた':dyWho(c),c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).join('・')}</small></div></li>`).join('')}</ol>${!all&&L.length>7?'<div><button type="button" class="btn small" id="dypa">すべて見る</button></div>':''}`; if($('#dypa')) $('#dypa').onclick=()=>dyPast(true); }
+const dyWho=c=>c.own&&c.holder&&c.holder!=='名無しの挑戦者'?esc(c.holder):'';
+""")
+# 自分の王者のその後：日付が替わるまで守り切ったら、その日の王者として1回知らせて、記録に残す
+rep("if(r.st==='on'){ if(up>0)", "if(up>0) df+=up; if(r.st==='on'&&DAY&&x.k<DAY.k){ dy[x.k.slice(1)]=x.t; N.push({...x,st:'crown',up,df:r.defenses}); } else if(r.st==='on'){ if(up>0)")
+rep("by=new Map((d.list||[]).map(r=>[r.id,r])), N=[], keep=[];", "by=new Map((d.list||[]).map(r=>[r.id,r])), N=[], keep=[], dy={}; let df=0;")
+rep("shPut(keep); if(N.length){ const o={lost:0,def:1};", "shPut(keep); if(df||Object.keys(dy).length){ const o=mrGet(); o.df=(+o.df||0)+df; Object.assign(o.dy,dy); mrPut(o); achCheck(true); } if(N.length){ const o={crown:0,lost:1,def:2};")
+rep("T={lost:x=>[`${esc(x.by)}に敗れた`,fdNm(x.k)+'の王座'+df(x)],", "T={crown:x=>[fdNm(x.k)+'の王者！','最後まで守り抜いた'+df(x)],lost:x=>[`${esc(x.by)}に敗れた`,fdNm(x.k)+'の王座'+df(x)],")
+rep("<h2>あなたのモノ</h2>", "<h2>あなたの王者</h2>")
+rep("${x.st==='lost'?`<button type=\"button\" class=\"btn small\" data-sn=\"${j}\">取り返す</button>`:''}", "${x.st==='lost'&&DAY&&x.k===DAY.k?`<button type=\"button\" class=\"btn small\" data-sn=\"${j}\">取り返す</button>`:''}")
+rep("b.onclick=()=>shOpen(SHN[+b.dataset.sn].k));", "b.onclick=()=>scSee());")
+rep("const d=$('#shdlg'); if(d&&d.open) d.close(); const w=$('#wddlg');", "const w=$('#wddlg');")
+cut("/* 撮ったモノで、どの王座に挑むかを選ぶ */", "const wdPut=", "document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!window.HK_ORIGIN&&Date.now()-DAYAT>60000&&!ringOn()) shLoad(); });\n")
+
+# --- 入口のカード ---
+cut("const scGet=()=>{", "const scWait=")
+cut("const scNum=n=>", "/* まず1戦観る：", r"""const scNum=n=>n.toLocaleString('ja-JP');
+function scHead(){ const c=DAY&&DAY.champ, my=dyMine(); if(c&&TIX[c.title]===undefined) loadTitle(c.title).then(i=>{ if(i>=0) scHeadUp(); }).catch(()=>{});
+  return `<div class="sechead"><h2>今日の王者</h2><span id="scdy">${DAY?fdNm(DAY.k):''}</span></div><div class="sc-boss${my?' my':''}">${c?`${my?mnPic(mnGet(),c.title,c.display):''}<b style="font-size:min(${Math.floor(76/Math.max(...fellNm(c.display).map(x=>x.length)))}vw,40px)">${fellNm(c.display).map(esc).join('<wbr>')}</b>${TIX[c.title]>=0?pwTx(TIX[c.title]):'<span class="pwt">　</span>'}<small>${[my?'あなたの王座':dyWho(c),c.defenses?`防衛${c.defenses}回`:''].filter(Boolean).join('・')}</small>`:'<b>　</b><span class="pwt">　</span>'}</div>`; }
+const scRec=()=>{ const R=DAY?DAY.recent.slice(0,3):[]; return R.length?`<b>最近の試合</b>${R.map(x=>`<p><a class="rp" href="?c=${x.id}" data-c="${x.id}">${esc(x.display)} 対 ${esc(x.cdisplay)}</a><small>${RES[x.result]||''}　${x.name&&x.name!=='名無しの挑戦者'?esc(x.name)+'・':''}${esc(dt(x.at))}</small></p>`).join('')}`:''; };
+const scHeadUp=()=>{ const e=$('#scan .sc-boss'), r=$('#scrc'); if(!e) return; const d=document.createElement('div'); d.innerHTML=scHead(); e.replaceWith(d.querySelector('.sc-boss')); $('#scdy').textContent=d.querySelector('#scdy').textContent; if(r){ r.innerHTML=scRec(); r.querySelectorAll('[data-c]').forEach(a=>a.onclick=e=>{ e.preventDefault(); shReplay(a.dataset.c); }); } };
+const bwLb=()=>(tdRaw(BW_K)[jstDay()]||{}).done?'もう一度観る':'まず1戦観る';
+function scIdle(msg,pic){ const er=/\n/.test(msg||''); const el=$('#scan'); if(!el) return; el.innerHTML=scHead()+`${er?scEr(msg,pic):`<div class="sc-msg" aria-live="polite">${esc(msg||'')}</div>`}<button type="button" class="btn big" id="scopen">カメラを開く</button><button type="button" class="btn" id="scbw">${bwLb()}</button><div class="wd-f"><button type="button" class="btn small" id="scob">写真を選ぶ</button><input type="file" id="scobf" accept="image/*" hidden>${bkList().length?'<button type="button" class="btn small" id="scbk">図鑑から選ぶ</button>':''}</div><div class="sc-msg">端末で見分けられない写真は、画像AIに送ります</div><div class="sh-r" id="scrc"></div>`; scHeadUp(); if(er){ scBuzz(); const r=el.querySelector('.sc-er').getBoundingClientRect(); if(r.top<0||r.bottom>innerHeight) el.querySelector('.sc-er').scrollIntoView({block:'center'}); }
+  $('#scob').onclick=()=>{ scAudio(); $('#scobf').click(); }; $('#scobf').onchange=e=>{ const f=e.target.files[0]; if(f) scObFile(f); };
+  $('#scopen').onclick=()=>scSee(); $('#scbw').onclick=()=>bwOpen(); if($('#scbk')) $('#scbk').onclick=()=>bkOpen(); }
+""")
+
+# --- まず1戦観る：相手は、今日の最初の王者 ---
+rep("const b=await loadTitle(scBoss()); if(b<0) return null; const want=hash('bw/'+d)%2===1, sg=sgDay();", "const y=await dyGet(), b=await loadTitle(y.seed||y.champ.title); if(b<0) return null; const want=hash('bw/'+d)%2===1;")
+rep("BW_L.filter(t=>!sg.includes(t)).sort(", "[...BW_L].sort(")
+rep("if(i<0||BLOCK.has(i)||isChamp(i)) continue;", "if(i<0||i===b||BLOCK.has(i)) continue;")
+rep("<h2>本日の大物</h2>", "<h2>まず1戦</h2>")
+
+rep("'【百科拳典 本日の大物】'", "'【百科拳典 今日の王者】'")
+rep("(c.orig.k==='scan'||c.orig.k==='watch')?'本日の大物に挑戦'", "(c.orig.k==='scan'||c.orig.k==='watch')?'まず1戦'")
+rep("かわりに、本日の大物に挑めます", "かわりに、今日の王者に挑めます")
+rep("'「図鑑から選ぶ」で、集めたモノが挑めます'", "'文字を写すか、「図鑑から選ぶ」で挑めます'")
+# --- 図鑑から挑む ---
+cut("const scAgain=()=>", "const bkPic=", "const bkList=()=>{ const f=new Set(DAY?[DAY.champ.title,...DAY.met]:[]); return mnList().filter(e=>!f.has(e[0])); };\n")
+rep("/* 図鑑のモノで、本日の大物に挑む */", "/* 図鑑から、今日の王者に挑む */")
+rep("scAudio(); scStop(); if(scDone()) scAgain(); scIdle(); const my=++SCT, pic=await bkPic(t),", "scAudio(); scStop(); scIdle(); const my=++SCT, pic=await bkPic(t),")
+
+# --- カメラ：モノと文字の両方を見る ---
+rep("const SC_OB='モノを大きく写して、撮ってください', SC_NO={paper:'紙に書いたものは呼び出せません\\nモノを写してください',person:'人は呼び出せません\\nモノを写してください',none:'何が写っているか分かりません\\n明るい所で、モノを大きく写してください'};",
+    "const SC_OB='モノか文字を大きく写して、撮ってください', SC_NO={paper:'文字が読めませんでした\\n文字を大きく、まん中に写してください',person:'人は呼び出せません\\nほかのものを写してください',none:'何が写っているか分かりません\\n明るい所で、大きく写してください'};")
+rep("""const H=Array.isArray(d.hits)?d.hits:[], g=sgGot(), L=sgDay(), sg=H.find(h=>L.includes(h.title)&&!g.includes(h.title)), h=sg||H[0];
+  return h?{...h,k:h.title,sg:!!sg||L.includes(h.title),shelf:h===H[0]&&MC.some(m=>m[0]===d.shelf)?d.shelf:''}:""", """const h=(Array.isArray(d.hits)?d.hits:[])[0];
+  return h?{...h,k:h.title,shelf:MC.some(m=>m[0]===d.shelf)?d.shelf:''}:""")
+rep("の記事が見つかりません\\nほかのモノを写してください`}; }\n", r"""の記事が見つかりません\nほかのものを写してください`}; }
+/* 文字：カメラのまん中の帯（横2：縦1）だけを、端末の中で読み続ける（lib/ocr/worker.mjs）。映像はどこにも送らない。部品（約7MB）はカメラを開いてから裏で読み込み、それまではモノだけを撮れる
+   大きく写した言葉だけを選手にする（字の高さが、画面の幅の4.5%以上）。缶やラベルの小さな字に、モノを横取りされないように */
+let OCW=null, OCR=false, OCN=0, TXW=null, TXH='';   // TXW：いま囲んでいる言葉。TXH：いま断った言葉（ほかの言葉を写すまで、断りの札を残す）
+const OCQ=new Map(), OCNO=new Set();
+const ocAsk=(m,tr)=>new Promise(f=>{ if(!OCW) return f(null); const id=++OCN; OCQ.set(id,f); OCW.postMessage({id,...m},tr||[]); });
+function ocOn(){ if(OCW!==null||window.HK_ORIGIN||typeof DecompressionStream==='undefined'||navigator.connection&&navigator.connection.saveData) return; const off=v=>{ if(OCW) OCW.terminate(); OCW=v; OCR=false; OCQ.forEach(f=>f(null)); OCQ.clear(); };
+  try{ OCW=new Worker('lib/ocr/worker.mjs?v='+VER+'&w=5&e='+EY_V,{type:'module'}); OCW.onerror=()=>off(false); OCW.onmessage=e=>{ const d=e.data, f=OCQ.get(d.id); if(f){ OCQ.delete(d.id); f(d.ok?d:null); } };
+    ocAsk({type:'load',base:new URL('./',location.href).href.replace(/[?#].*$/,'')}).then(r=>{ if(r) OCR=true; else if(OCW) off(null); }); }catch(_){ OCW=false; } }
+async function ocLoop(v,my,tx,ov){ const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let miss=9, idle=0;
+  const show=(w,q,W)=>{ const n=w?w.w:''; if((TXH||(TXW?TXW.w:'')!==n)&&(w?w.k!==TXH:!TXH)){ tx.innerHTML=w?`<b class="sc-w">${esc(n)}</b>`:esc(SC_OB); TXH=''; } TXW=w; ov.innerHTML=w?`<path d="M${q.map(([x,y])=>(x/W*1000).toFixed(0)+' '+(y/W*1000).toFixed(0)).join('L')}Z"/>`:''; };
+  while(my===SCT&&v.isConnected&&OCW!==false){ const vw=v.videoWidth, vh=v.videoHeight; if(!OCR||!vw||v.paused||document.hidden||ringOn()){ await scWait(150); continue; }
+    const z=Math.min(vw,vh), W=Math.min(1280,z&~1), H=W>>1; if(F.width!==W||F.height!==H){ F.width=W; F.height=H; } fx.drawImage(v,(vw-z)/2,(vh-z/2)/2,z,z/2,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256);
+    const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data, r=await ocAsk({type:'read',full:a,W,H,small:s,w:512,h:256,ax:.5,ay:.5},[a.buffer,s.buffer]); if(my!==SCT) return; if(!r||v.paused){ await scWait(150); continue; }
+    let w=r.pick>=0?r.words[r.pick]:null; if(w&&(w.p<.5||OCNO.has(w.k)||Math.hypot(w.q[3][0]-w.q[0][0],w.q[3][1]-w.q[0][1])<W*.045)) w=null;
+    if(w){ const t=await ocAsk({type:'title',k:w.k}); if(my!==SCT) return; if(v.paused) continue; if(!t||t.title===null){ if(t) OCNO.add(w.k); w=null; } }
+    if(w){ miss=0; idle=0; show({w:w.w,k:w.k,q:w.q,W},w.q,W); } else { idle++; if(++miss===2) show(null); }   // 1回読めなかっただけでは消さない
+    await scWait(idle>8?300:30); } }
+// 言葉の写真：囲んだ言葉のまわりを、正方形に切り抜く
+function ocPic(v,w,vw=v.videoWidth,vh=v.videoHeight,top=.25){ const z=Math.min(vw,vh), k=z/w.W, X=w.q.map(p=>p[0]*k), Y=w.q.map(p=>p[1]*k+z*top), n=Math.min(z,Math.max((Math.max(...X)-Math.min(...X))*1.12,(Math.max(...Y)-Math.min(...Y))*1.5,z*.35)), at=A=>Math.max(0,Math.min(z-n,(Math.max(...A)+Math.min(...A)-n)/2)), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(v,(vw-z)/2+at(X),(vh-z)/2+at(Y),n,n,0,0,512,512); return c; }
+// 選んだ写真：まん中の正方形の文字を全部読み、いちばん大きく写った言葉を選ぶ。なければ null（モノとして見分ける）
+async function ocShot(im,my){ ocOn(); for(let k=0;k<80&&OCW&&!OCR&&my===SCT;k++) await scWait(100); if(!OCR||my!==SCT) return null; const vw=im.width, vh=im.height, z=Math.min(vw,vh), W=Math.min(1280,z), F=document.createElement('canvas'), S=document.createElement('canvas'), px=(c,n)=>{ c.width=c.height=n; const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(im,(vw-z)/2,(vh-z)/2,z,z,0,0,n,n); return x.getImageData(0,0,n,n).data; }, a=px(F,W), s=px(S,512);
+  const r=await ocAsk({type:'read',all:true,full:a,W,H:W,small:s,w:512,h:512},[a.buffer,s.buffer]); for(const l of r&&r.all||[]) for(const w of [...l.words].sort((p,q)=>q.k.length-p.k.length)){ if(w.p<.6||Math.hypot(w.q[3][0]-w.q[0][0],w.q[3][1]-w.q[0][1])<W*.045) continue; const t=await ocAsk({type:'title',k:w.k}); if(t&&t.title!==null) return {w:w.w,k:w.k,q:w.q,W}; } return null; }
+// 読んだ言葉 → 記事と「撮った証し」。送るのは、選んだ言葉だけ
+async function scWord(w){ let d, st=0; try{ const r=await fetch(API+'/api/see',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word:w.k,client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした\n通信の状態を確かめて、もう一度試してください'}; }
+  if(st===429) return {say:'今日はもう、文字を読めません\nまた明日、写してください'}; const h=d.hits&&d.hits[0]; return h?{...h,k:h.title,shelf:'',txt:1}:{say:st===404?`「${w.w}」は呼び出せません\nほかのものを写してください`:'読み取れませんでした\nもう一度試してください'}; }
+""")
+rep("async function scSee(){ scAudio(); eyOn(); const el=$('#scan'), my=++SCT;", "async function scSee(){ scAudio(); eyOn(); ocOn(); TXW=null; TXH=''; const el=$('#scan'), my=++SCT;")
+rep("<video playsinline muted autoplay></video></div><div class=\"sc-txt\" id=\"sctx\"", "<video playsinline muted autoplay></video><svg viewBox=\"0 0 1000 500\" preserveAspectRatio=\"none\" aria-hidden=\"true\"></svg></div><div class=\"sc-txt\" id=\"sctx\"")
+rep("width:{ideal:1280},height:{ideal:960}", "width:{ideal:1920},height:{ideal:1080}")
+rep("loadTitle(scBoss()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false;", "dyGet().then(()=>scHeadUp()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false; ocLoop(v,my,tx,el.querySelector('.sc-cam svg'));")
+rep("const c=scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); tx.textContent='見分けています…';\n    const r=await scName(c);", "const W=TXW, c=W?ocPic(v,W):scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList.add('on'); if(!W) tx.textContent='見分けています…';\n    const r=W?await scWord(W):await scName(c);")
+rep("else { tx.textContent=r.w; if(await scPick({...r,pic:c},r.title,c,my)) return; }\n    if(my!==SCT) return; v.play().catch(()=>{});", "else { tx.textContent=r.w; if(await scPick({...r,pic:c},r.title,c,my)) return; }\n    if(my!==SCT) return; TXH=tx.querySelector('.sc-er')?W?W.k:'-':''; if(!TXH){ TXW=null; el.querySelector('.sc-cam svg').innerHTML=''; } v.play().catch(()=>{});")
+
+rep("async function scObFile(f){ eyOn(); const my=++SCT, el=$('#scan'); let c=null;\n  try{ const im=await createImageBitmap(f);", "async function scObFile(f){ eyOn(); const my=++SCT, el=$('#scan'); let c=null, im=null;\n  try{ im=await createImageBitmap(f);")
+rep("const r=await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say,c);", "const W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){ c=ocPic(im,W,im.width,im.height,0); c._ph=true; const e=el.querySelector('.sc-pv canvas'); if(e) e.replaceWith(c); $('#sctx').textContent=W.w; }\n    const r=W?await scWord(W):await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say,c);")
+# --- 挑む ---
+cut("// ピッ → 1戦 → カメラへ戻る。", "/* 戦闘力：記事の基礎の力", r"""// ピッ → 今日の王者と1戦 → カメラへ戻る。カメラは試合の画面の裏で開いたまま待つ。王座を見に行くときと、写真・図鑑で断るときは true を返して、この回を終える
+async function scPick(w,t,F,my){ const tx=$('#sctx')||$('#scan .sc-msg'), say=x=>{ if(F._ph){ scIdle(x,w.pic); return true; } if(tx) tx.innerHTML=scEr(x); scBuzz(); return false; }, nx=w.bk?'ほかのものを選んでください':'ほかのものを写してください';
+  scBeep(); if(tx) tx.textContent=w.w; let i=-1; try{ [i]=await Promise.all([loadTitle(t),dyGet()]); }catch(_){}
+  if(my!==SCT) return true; if(i<0||!DAY) return say('読み込めませんでした\n通信の状態を確かめて、もう一度試してください'); if(BLOCK.has(i)) return say(`「${w.w}」は、いま使えません\n${nx}`);
+  const name=F_name(i), p=scPw(i), isNew=!w.bk&&!!w.proof&&wdAdd(t,name,w.proof,p,w.shelf); if(w.proof&&!w.bk){ mnPut(t,w.pic); wdDraw(); }
+  if(t===DAY.champ.title) return say(`「${name}」は、いまの王者です\n${nx}`); if(DAY.met.includes(t)) return say(`「${name}」は、もう王者と戦いました\n${nx}`);
+  const cam=!!$('#scan .sc-cam'), L={name,p,isNew,t,cam,nx:cam?'次を撮る':w.bk?'次を選ぶ':'次を撮る',go:''}, [d]=await Promise.all([dyAsk(t,w.proof||mnProof(t)),scCall(L,w.pic)]); if(my!==SCT) return true;
+  if(d.error){ if(d.known) DAY.met.push(t); scHeadUp(); return say(/。/.test(d.error)?d.error.replace('。','\n'):d.error+'\n'+nx); }
+  const win=d.result==='win', S=shMy(), old=S.find(x=>x.r===d.champ.id), b=await loadTitle(d.champ.title).catch(()=>-1); if(old){ if(win) S.splice(S.indexOf(old),1); else if(!d.gone) old.df=(old.df||0)+1; }   // 自分どうしの試合は、あとで知らせない
+  if(win){ if(d.reign) S.push({r:d.reign,k:d.field,t,n:name,df:0}); const o=mrGet(); o.th=(+o.th||0)+1; if(w.txt) o.wd=1; if(b>=0&&p*3<=scPw(b)) o.low=1; mrPut(o); } shPut(S);
+  const key=d.field+'/'+d.champ.id; Object.assign(L,{d,win,foe:d.champ.display,first:DYF!==key}); DYF=key; dyTo(d.cur,win?d.champ.title:''); if(!win&&DAY.champ.id===d.champ.id) DAY.met.push(t); if(my!==SCT) return true;
+  if(b>=0) await new Promise(done=>{ L.done=done; MODE={res:d,no:d.reignNo}; ORIG={k:'scan',live:L}; startBattle([i,b]); if(!ringOn()) done(); }); else L.go='home';
+  w.go=L.go; dyGet(true).then(()=>scHeadUp()).catch(()=>{}); if(my!==SCT) return true; wdDraw(); if(L.go==='home'){ scStop(); scIdle(); $('#scan').scrollIntoView({block:'start'}); return true; } scHeadUp(); if(tx) tx.textContent=SC_OB; return false; }
+// 挑戦を送る。送る間に王者が替わっていたら、新しい王者に1回だけ挑み直す
+async function dyAsk(t,proof,re){ let d, name=''; try{ name=localStorage.getItem('hk-name')||''; }catch(_){} const c=DAY.champ;
+  try{ d=await fetch(API+'/api/field/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t,field:DAY.k,champ:{no:c.no,title:c.title},name,client:clientId(),proof,...statTag()})}).then(r=>r.json()); }catch(_){ return {error:'つながりませんでした。通信の状態を確かめて、もう一度試してください'}; }
+  if(d.changed&&d.champ){ dyTo(d.champ); return re||d.champ.title===t?{error:`王者が「${d.champ.display}」に替わりました`}:dyAsk(t,proof,1); } return d; }
+""")
+cut("/* 1戦：実際の試合をして削る量を決め、", "/* 音：名前が出るときの上がる3音と、")
+rep("tg=L.up?'さがしもの発見！':L.isNew?'はじめて！':'';", "tg=L.isNew?'はじめて！':'';")
+# 王座を奪ったときの演出：討伐の演出（217・231番）を、そのまま使う
+rep("const N=fellNm(scBn()), fs=", "const N=fellNm(L.foe), fs=")
+rep("al=L.o.used.slice(0,-1).map(u=>u[0]).filter((t,k,a)=>a.indexOf(t)===k&&t!==L.t&&G[t]).slice(-12), at=al.slice(-6), hit=at.length?at.map((t,k)=>.55+k*.6/Math.max(4,at.length)):[.5,.72,.94];", "hit=[.5,.72,.94];")
+cut("${at.map((t,k)=>{ const a=k*2.4+.6;", "${im(L.t,' class=\"fat z\"')}")
+rep("<b>討</b><b>伐</b>${L.isNew?'<i class=\"gm\">金</i>':''}</div>", "<b>王</b><b>座</b></div>")
+rep("<small>とどめ</small>", "<small>新しい王者</small>")
+cut("${al.length?`<div class=\"fal\">", "</div><canvas></canvas><div class=\"ffl\">")
+rep("mute=fellSnd(hit,L.isNew); try{ fellFx(e,N,hit,L.isNew); }catch(_){}", "mute=fellSnd(hit,false); try{ fellFx(e,N,hit,false); }catch(_){}")
+cut("function scEnd(L){", "/* 戦闘力の札。どの画面でも", r"""function scEnd(L){ const rs=$('#res'), fl=$('#fnl'); if(!rs) return; rs.hidden=true; if(fl) fl.hidden=true; const d=L.d, r=current.an.r, hp=Math.max(1,Math.round(r.hp[1]/r.max[1]*100)), foe=esc(L.foe), nm=d.name&&d.name!=='名無しの挑戦者'?d.name:'', e=document.createElement('div'); e.className='reshold sc-end card';
+  const late=(d.result==='late'||d.gone)&&d.now?`そのすきに、王者は「${esc(d.now.display)}」に替わっていた`:'';
+  e.innerHTML=L.win?`<h3>${esc(L.name)}が、<wbr>今日の王者！</h3>${d.reign?`<form id="scnf"${nm?' hidden':''}><input id="scnm" maxlength="16" placeholder="あなたの名前" aria-label="あなたの名前" value="${esc(nm)}"><button type="submit" class="btn">名前を刻む</button></form><small id="scns" role="status">${nm?`王座に「${esc(nm)}」と刻んだ`:''}</small>`:''}<button type="button" class="btn big" id="scnx">王座を見る</button><div class="wd-f c">${d.reign&&nm?'<button type="button" class="btn small" id="scnc">名前を変える</button>':''}<button type="button" class="btn small" id="scrs">結果を見る</button></div>`
+    :`<h3>${late?`${esc(L.name)}の${d.result==='late'?'勝ち':'挑戦'}`:d.result==='draw'?'引き分け':`${foe}が、<wbr>王座を守った`}</h3><small>${late||(d.result==='draw'?`王座は${foe}のまま`:`${foe}の体力　残り ${hp}%`)}${L.isNew?`<br>図鑑の「${mcNm(mcOf(L.t,wdGet()[L.t]))}」に追加`:''}</small><button type="button" class="btn big" id="scnx">${L.nx}</button><div class="wd-f c"><button type="button" class="btn small" id="scrs">結果を見る</button></div>`;
+  rs.before(e); $('#scnx').onclick=()=>{ L.go=L.win?'home':'again'; ringClose(); }; $('#scrs').onclick=()=>{ $('#scrs').parentNode.remove(); rs.hidden=false; if(fl) fl.hidden=false; rs.scrollIntoView({behavior:'smooth',block:'start'}); };
+  if($('#scnc')) $('#scnc').onclick=()=>{ $('#scnf').hidden=false; $('#scnc').remove(); $('#scns').textContent=''; $('#scnm').focus(); };
+  if($('#scnf')) $('#scnf').onsubmit=async ev=>{ ev.preventDefault(); const f=$('#scnf'), b=f.querySelector('button'), m=$('#scns'), v=$('#scnm').value.trim(); if(!v||b.disabled) return; b.disabled=true; m.textContent=''; let x=null; try{ x=await fetch(API+'/api/field/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reign:d.reign,name:v,client:clientId()})}).then(r=>r.json()); }catch(_){}
+    b.disabled=false; if(!x||x.error){ m.textContent=x&&x.error||'つながりませんでした。もう一度押してください'; return; } try{ localStorage.setItem('hk-name',x.name); }catch(_){} if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=`王座に「${x.name}」と刻んだ`; };
+  e.scrollIntoView({block:'center'}); if(L.win&&!L.fell){ L.fell=true; scFell(L); } }
+""")
+
+# --- 見た目 ---
+cut(".sc-boss{display:grid;", ".sc-cam{position:relative;", """.sc-boss{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 12px 14px;border:3px solid var(--ink);border-radius:8px;background:var(--paper);text-align:center}.sc-boss.my{background:var(--hl);color:#111}.sc-boss>b{font-family:var(--f-display);font-weight:400;line-height:1.2;overflow-wrap:anywhere;word-break:keep-all}.sc-boss small{font-size:13px;color:var(--muted)}.sc-boss small:empty{display:none}.sc-boss.my :is(small,.pwt,.pwt b){color:#111}.sc-boss .pwt{font-size:13px}.sc-boss .pwt b{font-size:20px}
+.sc-boss .ph{width:112px;height:112px;border:3px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--paper);margin-bottom:4px}.sc-boss .ph img{display:block;width:100%;height:100%;object-fit:cover}.sc-boss .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:56px}
+#scrc{margin:4px 0 0}#scrc:empty{display:none}#scrc a.rp{color:inherit;text-underline-offset:3px}
+.sc-cam svg{position:absolute;left:0;top:25%;width:100%;height:50%;z-index:2}.sc-cam svg path{fill:rgba(255,225,77,.35);stroke:#ffe14d;stroke-width:7;stroke-linejoin:round}.sc-w{display:block;font-family:var(--f-display);font-weight:400;font-size:28px;line-height:1.3;text-align:center}
+.sc-end form{display:flex;gap:8px;justify-content:center}.sc-end input{flex:1;min-width:0;width:0;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}.sc-end small:empty{display:none}.wd-f.c{justify-content:center}
+#throne .dy-p{list-style:none;margin:0;padding:0}.dy-p li{display:flex;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}.dy-p li>small{flex:0 0 5.2em;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.dy-p b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.dy-p div small{font-size:12px;color:var(--muted)}.dy-p div small:empty{display:none}
+""")
+_a=s.index(".sc-boss .sc-sg{"); s=s[:_a]+s[s.index("\n",_a)+1:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

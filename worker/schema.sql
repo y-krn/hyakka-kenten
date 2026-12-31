@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS daily_stats (day TEXT NOT NULL, ev TEXT NOT NULL, k T
 -- 今週のダークホース：あまり読まれていない記事が、10倍以上読まれている記事に勝った組み合わせ（week は日本時間の週の月曜。name は最初に届けた人が名乗った名前）。worker も表がなければ作る
 CREATE TABLE IF NOT EXISTS dh_win (week TEXT NOT NULL, w TEXT NOT NULL, wd TEXT NOT NULL, wpv INTEGER NOT NULL, l TEXT NOT NULL, ld TEXT NOT NULL, lpv INTEGER NOT NULL, name TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (week, w, l));
 -- 分野の王座：分野ごとの王者と試合（own＝1 は人が撮ったモノ。変換したIPとブラウザの番号は25時間で消す）。worker も表がなければ作る（src/field.mjs）
+--   今日の王者（2026-12-31〜）も同じ表を使う。field に「d2026-12-31」のような日付の印が入る。その日のいちばん大きい no が、その日の最後の王者
 CREATE TABLE IF NOT EXISTS field_reigns (id INTEGER PRIMARY KEY AUTOINCREMENT, field TEXT NOT NULL, no INTEGER NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, holder TEXT NOT NULL, own INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, ended_at TEXT, ended_by TEXT, ended_ch INTEGER, defenses INTEGER NOT NULL DEFAULT 0, UNIQUE(field, no));
 CREATE TABLE IF NOT EXISTS field_challenges (id INTEGER PRIMARY KEY AUTOINCREMENT, reign_id INTEGER NOT NULL, field TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, result TEXT NOT NULL, how TEXT, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT, UNIQUE(reign_id, title));
 CREATE INDEX IF NOT EXISTS fdr_open ON field_reigns(ended_at, field);

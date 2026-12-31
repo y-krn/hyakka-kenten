@@ -4,9 +4,17 @@
    ・勝敗の計算は、今までの王座戦と同じ（engine.mjs の verdict）。1つのモノが同じ王者に挑めるのは1回
    ・誰の挑戦かは持たない。自分のモノのその後は、端末が覚えた王者の番号で聞きに来る。変換したIPとブラウザの番号は、回数の上限のためだけで、25時間で消す
    ・今までの1つの王座（reigns・challenges）とは表も番号も別。試合の番号は、頭に f を付けて区別する（?c=f12） */
+/* 今日の王者（2026-12-31 試作）：王座は1日に1つ。上の分野の代わりに「d日付」を印にして、同じ表と同じ決まりで動かす
+   ・その日の最初の王者は、日替わりの記事（daily.mjs。元は tools/daily.txt）。かざした言葉やモノで挑み、勝てば王者になる
+   ・日付（日本時間）が替わると、前の日の王座は閉じ、最後の王者が「その日の王者」として残る。前の日の王座には挑めない */
 import { FIELDS } from './fields.mjs';
+import { DAILY } from './daily.mjs';
 const FD = new Map(FIELDS.map(([k, name, seed]) => [k, { name, seed }]));
 export const KEYS = [...FD.keys()];
+const DAY0 = '2026-12-31';   // 今日の王者を始めた日（daily.mjs の1行目）
+const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dkey = () => 'd' + today();
+const isDay = k => /^d\d{4}-\d{2}-\d{2}$/.test(k), seedOf = k => { if (!isDay(k)) return FD.get(k).seed; const n = DAILY.length, d = Math.round((Date.parse(k.slice(1)) - Date.parse(DAY0)) / 86400000); return DAILY[(d % n + n) % n]; };
+const has = k => FD.has(k) || isDay(k) && k.slice(1) >= DAY0 && k <= dkey();
 const M10 = 30, DAY = 200, IP10 = 150, IPDAY = 1000;   // 挑戦の回数の上限（ブラウザごと・回線ごと）
 const show = t => t.replace(/ \(.*\)$/, '');
 
@@ -23,7 +31,7 @@ export async function tables(env) {   // 表がなければ作る（同じもの
   ].map(q => env.DB.prepare(q)));
   OK = true;
 }
-const seedRow = k => { const t = FD.get(k).seed; return { id: 0, field: k, no: 1, title: t, display: show(t), holder: '', own: 0, defenses: 0 }; };
+const seedRow = k => { const t = seedOf(k); return { id: 0, field: k, no: 1, title: t, display: show(t), holder: '', own: 0, defenses: 0 }; };
 const pub = r => ({ id: r.id, k: r.field, no: r.no, title: r.title, display: r.display, holder: r.holder, own: r.own, defenses: r.defenses });
 const COLS = 'id, field, no, title, display, holder, own, started_at, ended_at, defenses';
 const open = (env, k) => env.DB.prepare('SELECT ' + COLS + ' FROM field_reigns WHERE ended_at IS NULL AND field = ? ORDER BY no DESC LIMIT 1').bind(k).first();
@@ -33,21 +41,52 @@ const KEY = 'https://hyakkakenten.com/__cache/field2/';
 export async function all(X, env, req, ctx) {
   try { const h = await caches.default.match(KEY); if (h) return X.json(env, req, await h.json()); } catch (_) {}
   await tables(env);
-  const by = new Map((await env.DB.prepare('SELECT ' + COLS + ' FROM field_reigns WHERE ended_at IS NULL').all()).results.map(r => [r.field, r]));
+  const by = new Map((await env.DB.prepare("SELECT " + COLS + " FROM field_reigns WHERE ended_at IS NULL AND field NOT LIKE 'd20%'").all()).results.map(r => [r.field, r]));
   const body = { list: KEYS.map(k => pub(by.get(k) || seedRow(k))) };
   try { const p = caches.default.put(KEY, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=15' } })); if (ctx) ctx.waitUntil(p); } catch (_) {}
   return X.json(env, req, body);
 }
 // GET /api/field/one?k=分野 … その分野の王者・最近の試合・いまの王者ともう戦ったモノ（挑んだモノと、王座を奪われた前の王者）
 export async function one(X, env, req, k) {
-  if (!FD.has(k)) return X.json(env, req, { error: 'bad' }, 400);
+  if (!has(k)) return X.json(env, req, { error: 'bad' }, 400);
+  return X.json(env, req, await oneBody(env, k));
+}
+async function oneBody(env, k) {
   await tables(env);
   const c = await open(env, k) || seedRow(k);
   const [rec, met] = await env.DB.batch([
     env.DB.prepare('SELECT c.id, c.display, c.name, c.result, c.at, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE c.field = ? ORDER BY c.id DESC LIMIT 8').bind(k),
     env.DB.prepare('SELECT title AS t FROM field_challenges WHERE reign_id = ? UNION SELECT title FROM field_reigns WHERE field = ? AND no = ?').bind(c.id, k, c.no - 1),
   ]);
-  return X.json(env, req, { champ: pub(c), recent: rec.results.map(x => ({ ...x, id: 'f' + x.id })), met: met.results.map(x => x.t) });
+  return { champ: pub(c), recent: rec.results.map(x => ({ ...x, id: 'f' + x.id })), met: met.results.map(x => x.t) };
+}
+// GET /api/day … 今日の王者・最近の試合・いまの王者ともう戦ったもの。10秒だけ使い回す
+const DK = 'https://hyakkakenten.com/__cache/day/';
+export async function day(X, env, req, ctx) {
+  const k = dkey();
+  try { const h = await caches.default.match(DK + k); if (h) return X.json(env, req, await h.json()); } catch (_) {}
+  const body = { k, seed: seedOf(k), ...await oneBody(env, k) };
+  try { const p = caches.default.put(DK + k, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=10' } })); if (ctx) ctx.waitUntil(p); } catch (_) {}
+  return X.json(env, req, body);
+}
+// GET /api/day/past … きのうまでの「その日の王者」（新しい順に60日ぶん）。だれも挑まなかった日は、最初の王者がそのまま残る
+export async function past(X, env, req) {
+  await tables(env);
+  const t = Date.parse(today()), L = []; for (let i = 1; i <= 60; i++) { const d = new Date(t - i * 86400000).toISOString().slice(0, 10); if (d < DAY0) break; L.push('d' + d); }
+  if (!L.length) return X.json(env, req, { list: [] });
+  const q = await env.DB.prepare('SELECT r.id, r.field, r.no, r.title, r.display, r.holder, r.own, r.defenses FROM field_reigns r JOIN (SELECT field, MAX(no) AS no FROM field_reigns WHERE field >= ? AND field <= ? GROUP BY field) m ON m.field = r.field AND m.no = r.no').bind(L[L.length - 1], L[0]).all();
+  const by = new Map(q.results.map(r => [r.field, r])); return X.json(env, req, { list: L.map(k => pub(by.get(k) || seedRow(k))) });
+}
+// POST /api/field/name … {reign, name, client} で、自分が取った王座に名前を刻む。挑んだブラウザの番号が合うときだけ（番号は25時間で消えるので、そのあとは変えられない）
+export async function name(X, env, req) {
+  let b; try { b = await req.json(); } catch (_) { return X.json(env, req, { error: '送信内容を読めませんでした' }, 400); }
+  const nm = X.cleanName(b && b.name); if (nm.error) return X.json(env, req, { error: nm.error }, 400);
+  await tables(env); const cl = await X.clHash(env, b.client);
+  const r = cl && await env.DB.prepare('SELECT r.id, r.field, c.id AS cid FROM field_reigns r JOIN field_reigns p ON p.field = r.field AND p.no = r.no - 1 JOIN field_challenges c ON c.id = p.ended_ch WHERE r.id = ? AND r.own = 1 AND c.client = ?').bind(+b.reign || 0, cl).first();
+  if (!r) return X.json(env, req, { error: '名前を刻めませんでした' }, 403);
+  await env.DB.batch([env.DB.prepare('UPDATE field_reigns SET holder = ? WHERE id = ?').bind(nm.name, r.id), env.DB.prepare('UPDATE field_challenges SET name = ? WHERE id = ?').bind(nm.name, r.cid)]);
+  try { await caches.default.delete(DK + r.field); } catch (_) {}
+  return X.json(env, req, { name: nm.name });
 }
 // GET /api/field/reigns?ids=1,2 … 王者だったモノのその後（端末が、自分のモノの番号で聞く。聞かれたことは残さない）
 export async function reigns(X, env, req, ids) {
@@ -71,8 +110,8 @@ export async function challenge(X, env, req, ctx) {
   const E = X.E, out = (b, s) => X.json(env, req, b, s);
   let body; try { body = await req.json(); } catch (_) { return out({ error: '送信内容を読めませんでした' }, 400); }
   const title = String(body && body.title || '').trim().slice(0, 200), k = String(body && body.field || '');
-  if (!title || !FD.has(k)) return out({ error: '挑むモノを選んでください' }, 400);
-  if (env.AI && !await X.proofOk(env, title, body.client, body.proof)) return out({ error: '王座に挑めるのは、撮ったモノだけです' }, 403);
+  if (!title || !has(k)) return out({ error: '挑むモノを選んでください' }, 400);
+  if (env.AI && !await X.proofOk(env, title, body.client, body.proof)) return out({ error: '王座に挑めるのは、カメラにかざしたものだけです' }, 403);
   const nm = X.cleanName(body.name); if (nm.error) return out({ error: nm.error }, 400);
   await tables(env);
   const ih = await X.ipHash(env, req), cl = await X.clHash(env, body.client);
@@ -84,6 +123,7 @@ export async function challenge(X, env, req, ctx) {
   if (a.m >= IP10 || a.d >= IPDAY) return out({ error: 'この回線からの挑戦が集中しています。しばらく待ってから挑んでください' }, 429);
 
   await X.meta(env);
+  if (isDay(k) && k !== dkey()) { const n = await open(env, dkey()) || seedRow(dkey()); return out({ error: '日付が替わり、王者が「' + n.display + '」になりました', changed: true, champ: pub(n) }, 409); }
   const t = X.now(); let c = await open(env, k);
   if (!c) {   // はじめての挑戦：最初の王者を置く
     const s = seedRow(k);
@@ -111,7 +151,7 @@ export async function challenge(X, env, req, ctx) {
     if (up.meta.changes) { const n = await env.DB.prepare('SELECT id FROM field_reigns WHERE field = ? AND no = ?').bind(k, c.no + 1).first(); mine = n ? n.id : 0; }
     else { result = 'late'; await env.DB.prepare("UPDATE field_challenges SET result = 'late' WHERE id = ?").bind(cid).run(); }
   } else { const df = await env.DB.prepare('UPDATE field_reigns SET defenses = defenses + 1 WHERE id = ? AND ended_at IS NULL').bind(c.id).run(); gone = !df.meta.changes; }
-  try { await caches.default.delete(KEY); } catch (_) {}
+  try { await caches.default.delete(isDay(k) ? DK + k : KEY); } catch (_) {}
   await X.count(env, result, body);
   const [q1, q2] = await env.DB.batch([env.DB.prepare('SELECT defenses FROM field_reigns WHERE id = ?').bind(c.id), env.DB.prepare('SELECT ' + COLS + ' FROM field_reigns WHERE ended_at IS NULL AND field = ?').bind(k)]);
   const cur = q2.results[0] ? pub(q2.results[0]) : null;
