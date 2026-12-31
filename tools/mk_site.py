@@ -5673,6 +5673,38 @@ rep("\n</style>\n</head>", r"""
 </style>
 </head>""")
 
+# ---- 246. 撮影のときの拡大・縮小（2026-12-31。作者「撮影時に拡大、縮小できないかな？」）
+#   ・映像を2本の指でつまむ。見えている範囲が、そのまま写真と文字の読み取りに使われる
+#   ・カメラの拡大（zoom）が使える端末は、指を離したらカメラに任せる（細かい字がつぶれない）。使えない端末は、映像を切り抜いて拡大する
+#   ・元より広く写せるのは、カメラの zoom の下限が1倍より小さい端末だけ
+rep("const scWait=ms=>", r"""// 拡大・縮小。z：見た目の倍率、n：カメラに任せた倍率、d：残りを画面で拡大する倍率（写真と文字の読み取りも、この倍率で切り抜く）、c：変わった回数
+let SCZ={z:1,n:1,d:1,c:0,lo:1,hi:3};
+function scZoomOn(tr){ let k=null, b=1; try{ k=(tr.getCapabilities?tr.getCapabilities():{}).zoom; b=tr.getSettings().zoom||1; }catch(_){} if(!k||!(k.max>k.min)) k=null; SCZ={z:1,n:1,d:1,c:0,lo:k?Math.min(1,k.min/b):1,hi:k?Math.max(3,Math.min(5,k.max/b)):3,k,b,tr,busy:false}; }
+function scZoomTo(z,end){ const Z=SCZ; Z.z=Math.max(Z.lo,Math.min(Z.hi,z)); if(Math.abs(Z.z-1)<.04) Z.z=1; scZoomDraw(); if(Z.k&&(end||Z.z<Z.n)) scZoomCam(Z); }
+async function scZoomCam(Z){ if(Z.busy) return; Z.busy=true; try{ for(let n;Z===SCZ&&Z.k&&(n=Math.max(Z.k.min,Math.min(Z.k.max,Z.z*Z.b)))!==Z.n*Z.b;){ await Z.tr.applyConstraints({advanced:[{zoom:n}]}); Z.n=n/Z.b; if(Z===SCZ) scZoomDraw(); } }catch(_){ Z.k=null; Z.lo=Math.min(1,Z.n); if(Z===SCZ) scZoomTo(Math.max(Z.z,Z.n)); } Z.busy=false; }
+function scZoomDraw(){ const Z=SCZ, v=$('#scan .sc-cam video'); if(!v||v.paused) return; const d=Math.max(1,Z.z/Z.n), e=$('#scan .sc-zm'); Z.d=d; Z.c++; v.style.transform=d>1?`scale(${d})`:''; e.textContent=Z.z===1?'':Z.z.toFixed(1)+'×';
+  $('#scan .sc-cam svg').innerHTML=''; if(TXW){ TXW=null; if($('#sctx .sc-w')) $('#sctx').textContent=SC_OB; } }
+function scPinch(cam,v){ let l=0, z=1; const len=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1, o={passive:false};
+  cam.addEventListener('touchstart',e=>{ if(e.touches.length===2){ if(e.cancelable) e.preventDefault(); l=v.paused?0:len(e.touches); z=SCZ.z; } },o);
+  cam.addEventListener('touchmove',e=>{ if(e.touches.length<2) return; if(e.cancelable) e.preventDefault(); if(l&&!v.paused) scZoomTo(z*len(e.touches)/l); },o);
+  for(const t of ['touchend','touchcancel']) cam.addEventListener(t,e=>{ if(l&&e.touches.length<2){ l=0; scZoomTo(SCZ.z,true); } });
+  cam.addEventListener('gesturestart',e=>e.preventDefault()); }
+const scWait=ms=>""")
+rep("const scSq=(src,w,h)=>{ const z=Math.min(w,h),", "const scSq=(src,w,h,d=1)=>{ const z=Math.min(w,h)/d,")
+rep("vh=v.videoHeight,top=.25){ const z=Math.min(vw,vh),", "vh=v.videoHeight,top=.25,d=1){ const z=Math.min(vw,vh)/d,")
+rep("const z=Math.min(vw,vh), W=Math.min(1280,z&~1), H=W>>1;", "const z=Math.min(vw,vh)/SCZ.d, W=Math.min(1280,Math.max(SCZ.d>1?512:0,z&~1)), H=W>>1, zc=SCZ.c;")
+rep("if(!r||v.paused){ await scWait(150); continue; }", "if(!r||v.paused){ await scWait(150); continue; } if(zc!==SCZ.c) continue;")
+rep("if(v.paused) continue; if(!t||t.title===null)", "if(v.paused||zc!==SCZ.c) continue; if(!t||t.title===null)")
+rep('aria-hidden="true"></svg><div class="sc-txt" id="sctx"', 'aria-hidden="true"></svg><span class="sc-zm" aria-hidden="true"></span><div class="sc-txt" id="sctx"')
+rep("SCS=st; }\n    v.srcObject=SCS;", "SCS=st; scZoomOn(st.getVideoTracks()[0]); }\n    v.srcObject=SCS;")
+rep("b.disabled=false; ocLoop(v,my,", "b.disabled=false; scPinch(cam,v); scZoomDraw(); ocLoop(v,my,")
+rep("sq=scSq(v,v.videoWidth,v.videoHeight); let c=W?ocPic(v,W):sq;", "sq=scSq(v,v.videoWidth,v.videoHeight,SCZ.d); let c=W?ocPic(v,W,v.videoWidth,v.videoHeight,.25,SCZ.d):sq;")
+rep("innerHTML=''; } v.play().catch(()=>{}); b.disabled=false;", "innerHTML=''; } v.play().catch(()=>{}); if(SCZ.d!==Math.max(1,SCZ.z/SCZ.n)) scZoomDraw(); b.disabled=false;")
+rep("\n</style>\n</head>", r"""
+.sc-cam{touch-action:pan-y}.sc-zm{position:absolute;right:8px;top:8px;z-index:3;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-size:14px;font-weight:700;line-height:1.4;pointer-events:none}.sc-zm:empty{display:none}
+</style>
+</head>""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

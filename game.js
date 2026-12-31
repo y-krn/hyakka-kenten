@@ -2267,6 +2267,18 @@ const wdPut=o=>{ try{ localStorage.setItem(WD_KEY,JSON.stringify(o)); }catch(_){
 if(LAND==='pref') $('#prefx').hidden=false; if(FREE) $('#setupx').hidden=false;
 if(window.HK_ORIGIN){ $('#shnews').remove(); $('#offs').before($('#recx')); $('#recb').className='card'; $('#recb').style.padding='16px'; $('#oshi').className='card'; for(const q of ['.moreh','#prefx','#dhx']) $(q).hidden=false; const w=$('#words'), f=$('#offs'), p=$('.sub'), o=$('#oshi'), r=$('#setup'), x=$('#setupx'), d=$('#today'), th=$('#throne'); if(w) w.remove(); if(f) f.hidden=false; if(d&&r&&th){ d.after(r); r.after(th); if(o) r.after(o); } if(x) x.remove(); if(p) p.textContent='Wikipediaの記事が、事実だけで殴り合う。'; } else wdDraw();
 let SCS=null, SCA=null, SCT=0;   // カメラの映像・音・撮影の回（閉じたら進めて、前の回を止める）
+// 拡大・縮小。z：見た目の倍率、n：カメラに任せた倍率、d：残りを画面で拡大する倍率（写真と文字の読み取りも、この倍率で切り抜く）、c：変わった回数
+let SCZ={z:1,n:1,d:1,c:0,lo:1,hi:3};
+function scZoomOn(tr){ let k=null, b=1; try{ k=(tr.getCapabilities?tr.getCapabilities():{}).zoom; b=tr.getSettings().zoom||1; }catch(_){} if(!k||!(k.max>k.min)) k=null; SCZ={z:1,n:1,d:1,c:0,lo:k?Math.min(1,k.min/b):1,hi:k?Math.max(3,Math.min(5,k.max/b)):3,k,b,tr,busy:false}; }
+function scZoomTo(z,end){ const Z=SCZ; Z.z=Math.max(Z.lo,Math.min(Z.hi,z)); if(Math.abs(Z.z-1)<.04) Z.z=1; scZoomDraw(); if(Z.k&&(end||Z.z<Z.n)) scZoomCam(Z); }
+async function scZoomCam(Z){ if(Z.busy) return; Z.busy=true; try{ for(let n;Z===SCZ&&Z.k&&(n=Math.max(Z.k.min,Math.min(Z.k.max,Z.z*Z.b)))!==Z.n*Z.b;){ await Z.tr.applyConstraints({advanced:[{zoom:n}]}); Z.n=n/Z.b; if(Z===SCZ) scZoomDraw(); } }catch(_){ Z.k=null; Z.lo=Math.min(1,Z.n); if(Z===SCZ) scZoomTo(Math.max(Z.z,Z.n)); } Z.busy=false; }
+function scZoomDraw(){ const Z=SCZ, v=$('#scan .sc-cam video'); if(!v||v.paused) return; const d=Math.max(1,Z.z/Z.n), e=$('#scan .sc-zm'); Z.d=d; Z.c++; v.style.transform=d>1?`scale(${d})`:''; e.textContent=Z.z===1?'':Z.z.toFixed(1)+'×';
+  $('#scan .sc-cam svg').innerHTML=''; if(TXW){ TXW=null; if($('#sctx .sc-w')) $('#sctx').textContent=SC_OB; } }
+function scPinch(cam,v){ let l=0, z=1; const len=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)||1, o={passive:false};
+  cam.addEventListener('touchstart',e=>{ if(e.touches.length===2){ if(e.cancelable) e.preventDefault(); l=v.paused?0:len(e.touches); z=SCZ.z; } },o);
+  cam.addEventListener('touchmove',e=>{ if(e.touches.length<2) return; if(e.cancelable) e.preventDefault(); if(l&&!v.paused) scZoomTo(z*len(e.touches)/l); },o);
+  for(const t of ['touchend','touchcancel']) cam.addEventListener(t,e=>{ if(l&&e.touches.length<2){ l=0; scZoomTo(SCZ.z,true); } });
+  cam.addEventListener('gesturestart',e=>e.preventDefault()); }
 const scWait=ms=>new Promise(r=>setTimeout(r,ms));
 // 見分けたときの「ピッ」。音はボタンを押したときに用意しておく（あとからでは鳴らせない端末がある）
 function scAudio(){ try{ SCA=SCA||new (window.AudioContext||window.webkitAudioContext)(); if(SCA.state==='suspended') SCA.resume(); }catch(_){} }
@@ -2304,7 +2316,7 @@ function bkOpen(){ let dl=$('#bkdlg'); if(!dl){ dl=document.createElement('dialo
   $('#bkx').onclick=()=>dl.close(); dl.querySelectorAll('[data-wd]').forEach(a=>{ a.removeAttribute('aria-pressed'); a.onclick=e=>{ e.preventDefault(); dl.close(); bkGo(a.dataset.wd); }; }); if(!dl.open) dl.showModal(); dl.scrollTop=0; mnFill(L); }
 /* モノを見分ける：まん中の正方形を1枚撮り、端末の目か画像AIが答えた名前の記事で1戦する。写真はどこにも残さない */
 const SC_OB='モノか文字を大きく写してください', SC_NO={paper:'文字が読めませんでした\n文字を大きく、まん中に写してください',person:'人は呼び出せません\nほかのものを写してください',none:'何が写っているか分かりません\n明るい所で、大きく写してください'};
-const scSq=(src,w,h)=>{ const z=Math.min(w,h), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
+const scSq=(src,w,h,d=1)=>{ const z=Math.min(w,h)/d, c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(src,(w-z)/2,(h-z)/2,z,z,0,0,512,512); return c; };
 // 写真 → {w:名前, k, title:記事名} か、{say:伝える言葉, off:今日はもう使えない}
 const EY_V=2; let EYW=null, EYR=false, EYN=0; const EYQ=new Map();
 function eyOn(){ if(EYW!==null||window.HK_ORIGIN||navigator.connection&&navigator.connection.saveData) return; const off=()=>{ if(EYW) EYW.terminate(); EYW=false; EYR=false; EYQ.forEach(f=>f(null)); EYQ.clear(); };
@@ -2334,14 +2346,14 @@ function ocOn(){ if(OCW!==null||window.HK_ORIGIN||typeof DecompressionStream==='
 async function ocLoop(v,my,tx,ov){ const F=document.createElement('canvas'), S=document.createElement('canvas'), fx=F.getContext('2d',{willReadFrequently:true}), sx=S.getContext('2d',{willReadFrequently:true}); S.width=512; S.height=256; let miss=9, idle=0;
   const show=(w,q,W)=>{ const n=w?w.w:''; if((TXH||(TXW?TXW.w:'')!==n)&&(w?w.k!==TXH:!TXH)){ tx.innerHTML=w?`<b class="sc-w">${esc(n)}</b>`:esc(SC_OB); TXH=''; } TXW=w; ov.innerHTML=w?`<path d="M${q.map(([x,y])=>(x/W*1000).toFixed(0)+' '+(y/W*1000).toFixed(0)).join('L')}Z"/>`:''; };
   while(my===SCT&&v.isConnected&&OCW!==false){ const vw=v.videoWidth, vh=v.videoHeight; if(!OCR||!vw||v.paused||document.hidden||ringOn()){ await scWait(150); continue; }
-    const z=Math.min(vw,vh), W=Math.min(1280,z&~1), H=W>>1; if(F.width!==W||F.height!==H){ F.width=W; F.height=H; } fx.drawImage(v,(vw-z)/2,(vh-z/2)/2,z,z/2,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256);
-    const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data, r=await ocAsk({type:'read',full:a,W,H,small:s,w:512,h:256,ax:.5,ay:.5},[a.buffer,s.buffer]); if(my!==SCT) return; if(!r||v.paused){ await scWait(150); continue; }
+    const z=Math.min(vw,vh)/SCZ.d, W=Math.min(1280,Math.max(SCZ.d>1?512:0,z&~1)), H=W>>1, zc=SCZ.c; if(F.width!==W||F.height!==H){ F.width=W; F.height=H; } fx.drawImage(v,(vw-z)/2,(vh-z/2)/2,z,z/2,0,0,W,H); sx.imageSmoothingQuality='high'; sx.drawImage(F,0,0,512,256);
+    const a=fx.getImageData(0,0,W,H).data, s=sx.getImageData(0,0,512,256).data, r=await ocAsk({type:'read',full:a,W,H,small:s,w:512,h:256,ax:.5,ay:.5},[a.buffer,s.buffer]); if(my!==SCT) return; if(!r||v.paused){ await scWait(150); continue; } if(zc!==SCZ.c) continue;
     let w=r.pick>=0?r.words[r.pick]:null; if(w&&(w.p<.5||OCNO.has(w.k)||Math.hypot(w.q[3][0]-w.q[0][0],w.q[3][1]-w.q[0][1])<W*.045)) w=null;
-    if(w){ const t=await ocAsk({type:'title',k:w.k}); if(my!==SCT) return; if(v.paused) continue; if(!t||t.title===null){ if(t) OCNO.add(w.k); w=null; } }
+    if(w){ const t=await ocAsk({type:'title',k:w.k}); if(my!==SCT) return; if(v.paused||zc!==SCZ.c) continue; if(!t||t.title===null){ if(t) OCNO.add(w.k); w=null; } }
     if(w){ miss=0; idle=0; show({w:w.w,k:w.k,q:w.q,W},w.q,W); } else { idle++; if(++miss===2) show(null); }   // 1回読めなかっただけでは消さない
     await scWait(idle>8?300:30); } }
 // 言葉の写真：囲んだ言葉のまわりを、正方形に切り抜く
-function ocPic(v,w,vw=v.videoWidth,vh=v.videoHeight,top=.25){ const z=Math.min(vw,vh), k=z/w.W, X=w.q.map(p=>p[0]*k), Y=w.q.map(p=>p[1]*k+z*top), n=Math.min(z,Math.max((Math.max(...X)-Math.min(...X))*1.12,(Math.max(...Y)-Math.min(...Y))*1.5,z*.35)), at=A=>Math.max(0,Math.min(z-n,(Math.max(...A)+Math.min(...A)-n)/2)), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(v,(vw-z)/2+at(X),(vh-z)/2+at(Y),n,n,0,0,512,512); return c; }
+function ocPic(v,w,vw=v.videoWidth,vh=v.videoHeight,top=.25,d=1){ const z=Math.min(vw,vh)/d, k=z/w.W, X=w.q.map(p=>p[0]*k), Y=w.q.map(p=>p[1]*k+z*top), n=Math.min(z,Math.max((Math.max(...X)-Math.min(...X))*1.12,(Math.max(...Y)-Math.min(...Y))*1.5,z*.35)), at=A=>Math.max(0,Math.min(z-n,(Math.max(...A)+Math.min(...A)-n)/2)), c=document.createElement('canvas'), x=c.getContext('2d'); c.width=c.height=512; x.imageSmoothingQuality='high'; x.drawImage(v,(vw-z)/2+at(X),(vh-z)/2+at(Y),n,n,0,0,512,512); return c; }
 // 選んだ写真：まん中の正方形の文字を全部読み、いちばん大きく写った言葉を選ぶ。なければ null（モノとして見分ける）
 async function ocShot(im,my){ ocOn(); for(let k=0;k<80&&OCW&&!OCR&&my===SCT;k++) await scWait(100); if(!OCR||my!==SCT) return null; const vw=im.width, vh=im.height, z=Math.min(vw,vh), W=Math.min(1280,z), F=document.createElement('canvas'), S=document.createElement('canvas'), px=(c,n)=>{ c.width=c.height=n; const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(im,(vw-z)/2,(vh-z)/2,z,z,0,0,n,n); return x.getImageData(0,0,n,n).data; }, a=px(F,W), s=px(S,512);
   const r=await ocAsk({type:'read',all:true,full:a,W,H:W,small:s,w:512,h:512},[a.buffer,s.buffer]); for(const l of r&&r.all||[]) for(const w of [...l.words].sort((p,q)=>q.k.length-p.k.length)){ if(w.p<.6||OCNO.has(w.k)||Math.hypot(w.q[3][0]-w.q[0][0],w.q[3][1]-w.q[0][1])<W*.045) continue; const t=await ocAsk({type:'title',k:w.k}); if(t&&t.title!==null) return {w:w.w,k:w.k,q:w.q,W}; } return null; }
@@ -2349,17 +2361,17 @@ async function ocShot(im,my){ ocOn(); for(let k=0;k<80&&OCW&&!OCR&&my===SCT;k++)
 async function scWord(w){ let d, st=0; try{ const r=await fetch(API+'/api/see',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({word:w.k,client:clientId()})}); st=r.status; d=await r.json(); }catch(_){ return {say:'つながりませんでした\n通信の状態を確かめて、もう一度試してください'}; }
   if(st===429) return {say:'今日はもう、文字を読めません\nまた明日、写してください'}; const h=d.hits&&d.hits[0]; return h?{...h,k:h.title,shelf:'',txt:1}:{say:st===404?`「${w.w}」は呼び出せません\nほかのものを写してください`:'読み取れませんでした\nもう一度試してください'}; }
 async function scSee(){ scAudio(); eyOn(); ocOn(); TXW=null; TXH=''; const el=$('#scan'), my=++SCT;
-  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div></div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
+  el.innerHTML=scHead()+'<div class="sc-cam"><video playsinline muted autoplay></video><svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg><span class="sc-zm" aria-hidden="true"></span><div class="sc-txt" id="sctx" aria-live="polite">準備しています…</div></div><button type="button" class="btn big" id="scsh" disabled>撮る</button><div><button type="button" class="btn small" id="scx">閉じる</button></div>';
   $('#scx').onclick=()=>{ scStop(); scIdle(); }; const v=el.querySelector('video'), cam=el.querySelector('.sc-cam'), tx=$('#sctx'), b=$('#scsh'); el.scrollIntoView({block:'start'});
   try{ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('none');
-    if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; }
+    if(!SCS||!SCS.getTracks().some(t=>t.readyState==='live')){ const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}); if(my!==SCT){ st.getTracks().forEach(t=>t.stop()); return; } SCS=st; scZoomOn(st.getVideoTracks()[0]); }
     v.srcObject=SCS; await v.play().catch(()=>{}); while(my===SCT&&!v.videoWidth) await scWait(50); }
   catch(e){ if(my!==SCT) return; scStop(); scIdle(e&&e.name==='NotAllowedError'?'カメラが許可されていません\nブラウザの設定で許可するか、写真を選んでください':e&&e.name==='NotFoundError'?'カメラが見つかりません\nスマホで開くか、撮った写真を選んでください':'このブラウザではカメラが使えません\n写真を選ぶか、SafariやChromeで開いてください'); return; }
-  if(my!==SCT) return; dyGet().then(()=>scHeadUp()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false; ocLoop(v,my,tx,el.querySelector('.sc-cam svg'));
-  b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; scAudio(); const W=TXW, sq=scSq(v,v.videoWidth,v.videoHeight); let c=W?ocPic(v,W):sq; v.pause(); cam.classList.add('on'); if(!W) tx.textContent='見分けています…';
+  if(my!==SCT) return; dyGet().then(()=>scHeadUp()).catch(()=>{}); tx.textContent=SC_OB; b.disabled=false; scPinch(cam,v); scZoomDraw(); ocLoop(v,my,tx,el.querySelector('.sc-cam svg'));
+  b.onclick=async()=>{ if(b.disabled) return; b.disabled=true; scAudio(); const W=TXW, sq=scSq(v,v.videoWidth,v.videoHeight,SCZ.d); let c=W?ocPic(v,W,v.videoWidth,v.videoHeight,.25,SCZ.d):sq; v.pause(); cam.classList.add('on'); if(!W) tx.textContent='見分けています…';
     const r=W?await scRead(W,sq):await scName(c); if(r.sq) c=sq; if(my!==SCT) return; cam.classList.remove('on');
     if(r.say){ if(r.off){ scStop(); scIdle(r.say); return; } tx.innerHTML=scEr(r.say); scBuzz(); } else { tx.textContent=r.w; if(await scPick({...r,pic:c},r.title,c,my)) return; }
-    if(my!==SCT) return; TXH=tx.querySelector('.sc-er')?W?W.k:'-':''; if(!TXH){ TXW=null; el.querySelector('.sc-cam svg').innerHTML=''; } v.play().catch(()=>{}); b.disabled=false; }; }
+    if(my!==SCT) return; TXH=tx.querySelector('.sc-er')?W?W.k:'-':''; if(!TXH){ TXW=null; el.querySelector('.sc-cam svg').innerHTML=''; } v.play().catch(()=>{}); if(SCZ.d!==Math.max(1,SCZ.z/SCZ.n)) scZoomDraw(); b.disabled=false; }; }
 async function scShot(f){ const b=new Uint8Array(await f.arrayBuffer()), v=new DataView(b.buffer), n=b.length;
   const read=o=>{ try{ const le=b[o]===0x49, u2=p=>v.getUint16(p,le), u4=p=>v.getUint32(p,le); if(!(le&&b[o+1]===0x49||b[o]===0x4d&&b[o+1]===0x4d)||u2(o+2)!==42) return false;
       const ifd=q=>{ const R=new Map(), c=u2(q); for(let k=0;k<c&&k<300;k++){ const e=q+2+k*12; R.set(u2(e),e); } return R; };
