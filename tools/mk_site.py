@@ -5655,7 +5655,7 @@ rep("c=W?ocPic(v,W):scSq(v,v.videoWidth,v.videoHeight); v.pause(); cam.classList
 rep("const r=W?await scWord(W):await scName(c); if(my!==SCT) return; if(r.say) return scIdle(r.say,c);", "const r=W?await scRead(W,sq):await scName(c); if(my!==SCT) return; if(r.sq) c=sq; if(r.say) return scIdle(r.say,c);")
 rep("const W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){", "const sq=c, W=await ocShot(im,my).catch(()=>null); if(my!==SCT) return; if(W){")
 rep("if(w.p<.6||", "if(w.p<.6||OCNO.has(w.k)||")
-rep("端末で見分けられない写真は、画像AIに送ります", "名前を調べるため、写真を画像AIに送ることがあります")
+rep("端末で見分けられない写真は、画像AIに送ります", "写真を画像AIに送って調べることがあります")
 
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
