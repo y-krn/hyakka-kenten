@@ -13,14 +13,14 @@
 //   meta.json の build も変える（ブラウザに残っている古いデータと混ざらないように）
 import fs from 'fs'; import zlib from 'zlib'; import path from 'path'; import { fileURLToPath } from 'url';
 import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
-const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's4', W = 4;
+const here = path.dirname(fileURLToPath(import.meta.url)), MARK = 's5', W = 4;
 // 技の名前 → 種類は、画面の元（page_src.html）の MAP から読む
 const MAPN = {}, KIND = {}; for (const m of fs.readFileSync(path.join(here, 'page_src.html'), 'utf8').matchAll(/^ (P\d+):\['([A-Z])','([^']+)'/gm)) { MAPN[m[1]] = m[3]; KIND[m[3]] = m[2]; }
 const BOSS = ['富士山', '国際宇宙ステーション', '太陽の塔', '太平洋', 'アポロ計画', 'スペースシャトル', '明石海峡大橋', 'バチカン宮殿', '太陽', 'ストーンヘンジ', 'サターンV', '東京都', 'ギザの大ピラミッド', '木星', 'サハラ砂漠', 'コロッセオ', '東京ドーム', '青函トンネル', 'アンコール・ワット', 'ノイシュヴァンシュタイン城', '名古屋城', '桜島', '万里の長城', '月', 'ナイアガラの滝', '琵琶湖', 'タージ・マハル', '摩周湖'];
 const rows = f => fs.readFileSync(path.join(here, f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t'));
 const MONO = new Set([...rows('shelf.txt').flatMap(r => r[2].split('|')), ...rows('fine.txt').flatMap(r => r[1].split('|'))]);
 const FOE = new Set([...rows('fields.txt').flatMap(r => r[3].split('|')), ...BOSS].filter(t => !MONO.has(t)));
-const HW = new Map(rows('hissatsu.txt').map(r => [r[0], r])), HWR = +(process.env.HWR || 3);   // HWR：本文から作った必殺技の強さ。言葉の記事の数を数えていないので一律（ほかのモノの真ん中あたり）
+const HW = new Map(rows('hissatsu.txt').map(r => [r[0], r])), HWR = +(process.env.HWR || 3);   // HWR：本文から作った必殺技の強さ。数える言葉がなければ一律。あれば、10記事のときを同じ強さとし、記事が少ないほど強くするが、差は4割に縮める（手で選んだ珍しい言葉ばかりなので、そのままだとほかのモノより勝ちすぎる）
 const read = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString());
 const qk = x => Array.isArray(x) ? x[2] || x[0] : x;
 const bare = t => String(t).replace(/\s*[（(][^（）()]*[）)]$/, ''), lab = x => bare(Array.isArray(x) ? x[0] : x);
@@ -70,7 +70,7 @@ if (isMainThread) {
       const qt = quote[t]; if (qt) { const [mv, n, w, q] = qt, v = r2(cl(5 - Math.log10(n))), name = mv || w;   // mv が空のものは、本文の言葉をそのまま技の名前にする
         if (!mv) { const d = '記事の本文：' + w; r.f[7].push(['STRIKE', name, w, d, 3, 0, 0]); r.sr = { ...r.sr, [name]: v }; r.sn = { ...r.sn, [d]: q }; } else r.sn = { ...r.sn, ['n:' + w]: q };
         r.sk = [name, v, n, w]; r.sq = { t: q, k: w }; }
-      const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k, w] = hw, d = '記事の本文：' + fact, n = w && q.includes(w) && hc[w] || 0, v = n ? r2(cl(5 - Math.log10(n))) : HWR;   // w：数える言葉（7列目）
+      const hw = HW.get(t); if (hw) { const [, name, fact, line, q, k, w] = hw, d = '記事の本文：' + fact, n = w && q.includes(w) && hc[w] || 0, v = n ? r2(HWR + 0.4 * (1 - Math.log10(n))) : HWR;   // w：数える言葉（7列目）
         r.f[7].push(['STRIKE', name, fact, d, 3, 0, '{A}の【{N}】！ ' + line]); r.sr = { ...r.sr, [name]: v }; r.sk = [name, v, n, n ? w : fact]; r.sq = { t: q, k: n ? w : k }; r.sn = { ...r.sn, [d]: q, ...(n ? { ['n:' + w]: q } : {}) }; } }
     if (mode === 'write') fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(o), { level: 6 })); }
   parentPort.postMessage(mode === 'count' ? { c: [...c], mono, foe } : n);
