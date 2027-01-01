@@ -940,15 +940,11 @@ function introGone(){ document.querySelectorAll('.intro').forEach(o=>{ if(o.data
 const kmLast=r=>{ if(r.w===null) return null; const L=r.log.filter(l=>l.side>=0&&l.d>0), x=L[L.length-1]; return x&&x.mv&&x.mv[9]!==undefined&&x.hp&&x.hp[1-x.side]<=0?x:null; };
 const kmTx=i=>{ const q=SQ[i], a=q.t.indexOf(q.k); return a<0?esc(q.t):esc(q.t.slice(0,a))+'<mark>'+esc(q.k)+'</mark>'+esc(q.t.slice(a+q.k.length)); };
 const kmN=i=>SK[i][2]===1?'この記事だけ':fmt(SK[i][2])+'記事';
-// 必殺技の瞬間：記事の一文を大きく見せる。押すか、読み終わるころに閉じて、一撃が入る
-const KM_K='hk-km', kmKey=i=>fnv(F[i][1]+'|'+SQ[i].t).toString(36), kmSeen=()=>{ try{ const a=JSON.parse(localStorage.getItem(KM_K)||'[]'); return Array.isArray(a)?a:[]; }catch(_){ return []; } };
-function kmShow(i,side,mv,done){ const key=kmKey(i), sn=kmSeen().includes(key); const o=document.createElement('div'); o.className='kmov '+side; o.innerHTML=`<div class="kmc">${sn?'<button type="button" class="btn small">スキップ</button>':''}<small>${esc(F[i][0])}の必殺技</small><b>${esc(mv[8]||mv[1])}</b><q>${kmTx(i)}</q>${SK[i][2]?`<p>「${esc(SQ[i].k)}」が出てくるのは<br>Wikipedia全体で<strong>${kmN(i)}</strong></p>`:''}<cite>Wikipedia「${esc(F[i][1])}」</cite></div>`;
-  let t=0; const end=()=>{ if(!t) return; clearTimeout(t); t=0; o.remove(); window.__kmX=null; try{ localStorage.setItem(KM_K,JSON.stringify([key,...kmSeen().filter(x=>x!==key)].slice(0,600))); }catch(_){} done(); }; window.__kmX=()=>{ clearTimeout(t); t=0; o.remove(); window.__kmX=null; }; if(sn) { const t0=Date.now(); o.querySelector('button').onclick=()=>{ if(Date.now()-t0>350) end(); }; } t=setTimeout(end,1500+38*SQ[i].t.length); document.body.append(o); }
 // 結果に残す決め手。相手の言葉のほうが多くの記事に出てくるときは、並べて見せる
 function kmBox(ai,bi,r){ const x=kmLast(r); if(!x) return ''; const w=x.side===0?ai:bi, l=w===ai?bi:ai; if(!SQ[w]) return '';
   const cp=SK[w][2]&&SQ[l]&&SK[l][2]>SK[w][2]?[w,l]:SK[w][2]?[w]:[];
   return `<div class="kmb"><small>決め手</small><q>${kmTx(w)}</q><cite>Wikipedia「<a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(F[w][1])}" target="_blank" rel="noopener">${esc(F[w][1])}</a>」（CC BY-SA 4.0）</cite>${cp.length?`<dl><dt>この言葉が出てくる記事</dt>${cp.map(i=>`<dd${i===w?' class="w"':''}><span>${esc(SQ[i].k)}</span><b>${kmN(i)}</b></dd>`).join('')}</dl>`:''}</div>`; }
-function startBattle(pair){ if(window.__kmX) window.__kmX();
+function startBattle(pair){
   clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
   if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const HD=ORIG&&ORIG.k==='scan'&&ORIG.live&&ORIG.live.hit?ORIG.live:null, S0=HD?{i:ai,n:0}:MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null; const H0=MODE&&MODE.res&&MODE.res.field&&MODE.res.df?{[bi]:WEAR(MODE.res.df)}:undefined; let an=analyze(ai,bi,false,S0,H0); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
@@ -1017,7 +1013,7 @@ function startBattle(pair){ if(window.__kmX) window.__kmX();
   <ol class="log" id="log">${r.log.map(liOf=l=>{
     if(l.side<0) return `<li class="${l.kai?'kai':'sys'} hide"><span class="t"></span><div class="bub">${mark(l.s)}</div></li>`;
     const tgt=l.side===0?F[bi][0]:F[ai][0]; const rem=l.side===0?l.hp[1]:l.hp[0];
-    return `<li class="${l.side===0?'A':'B'} hide"><span class="t">${l.t}</span><div class="bub"><div>${mark(l.s)}${fnOf(l)}</div>${l.d>0?`<div class="dmg"><b>−${l.d.toLocaleString('ja-JP')}</b>${esc(tgt)}</div>`:'<div class="dmg">ダメージなし</div>'}</div></li>`;}).join('')}</ol>
+    return `<li class="${l.side===0?'A':'B'} hide"><span class="t">${l.t}</span><div class="bub"><div>${mark(l.mv&&l.mv[9]!==undefined&&SQ[l.side?bi:ai]?l.s.replace('「'+SQ[l.side?bi:ai].t+'」',''):l.s)}${fnOf(l)}</div>${l.d>0?`<div class="dmg"><b>−${l.d.toLocaleString('ja-JP')}</b>${esc(tgt)}</div>`:'<div class="dmg">ダメージなし</div>'}</div></li>`;}).join('')}</ol>
   <div id="res"></div><div class="ringend"><button type="button" class="btn ringx">トップに戻る</button></div>${fnHtml()}`;
   ring.scrollIntoView({behavior:'smooth',block:'start'}); settleTo(ring);
   let items=[...ring.querySelectorAll('#log li')]; let k=0;
@@ -1070,9 +1066,7 @@ function startBattle(pair){ if(window.__kmX) window.__kmX();
     else if(kd==='HASTE'){ add(A,'fxhaste','<i>ビュン！</i>加速！',1300); if(A){ A.classList.remove('fxfast'); void A.offsetWidth; A.classList.add('fxfast'); setTimeout(()=>A.classList.remove('fxfast'),1300); } }
     else if(kd==='SLOW'||kd==='BIND'){ const bd=kd==='BIND'; add(D,'fxslow'+(bd?' bind':''),bd?'<i>ギチッ</i>縛った！':'<i>ズーン…</i>鈍った…',1500); if(D){ const c=bd?'fxbound':'fxslowed'; D.classList.remove('fxbound','fxslowed'); void D.offsetWidth; D.classList.add(c); setTimeout(()=>D.classList.remove(c),1500); } }
     else if(an.type==='kurabe'&&kd==='K'){ const m=desc.match(/：(.+?) 対 (.+)$/); if(m){ const c=document.createElement('div'); c.className='fxcmp '+atk; c.innerHTML='<span class="w">'+esc(m[1])+'</span><span class="v">対</span><span class="l">'+esc(m[2])+'</span>'; sb.querySelectorAll('.fxcmp').forEach(e=>e.remove()); sb.append(c); setTimeout(()=>c.remove(),900); } } };
-  let kmAt=-1; const step=()=>{ { const l=r.log[k], i=l&&l.side>=0&&l.mv&&l.mv[9]!==undefined?(l.side===0?ai:bi):-1; if(i>=0&&SQ[i]&&kmAt!==k&&l.mv[1]===SK[i][0]){ kmAt=k; if(k===finIdx) held=true; clearInterval(timer); timer=null;
-      kmShow(i,l.side===0?'A':'B',l.mv,()=>{ if(!ringOn()||current.an!==an) return; step(); timer=setInterval(step,window.__fnIv); }); return; } }
-    if(k===finIdx&&!held&&!reduce&&timer){ held=true; clearInterval(timer); ring.classList.add('tension'); setTimeout(()=>{ ring.classList.remove('tension'); step(); timer=setInterval(step,window.__fnIv); },900); return; }
+  const step=()=>{ if(k===finIdx&&!held&&!reduce&&timer&&r.log[k].mv[9]===undefined){ held=true; clearInterval(timer); ring.classList.add('tension'); setTimeout(()=>{ ring.classList.remove('tension'); step(); timer=setInterval(step,window.__fnIv); },900); return; }
     if(k>=items.length){ hOff(); clearInterval(timer); stamp(); hEnd(()=>{ showResult(); resHold(follow); }); return; }   /* 最後まで自動で追っていたら、決着の判を見せてから結果へ送る */ items[k].classList.remove('hide'); items[k].classList.add('pop'); setHP(k); trSync(k); { const nw=dexRec(k); if(nw){ const b=items[k].querySelector('.bub'); if(b) b.insertAdjacentHTML('afterbegin','<span class="dexnewl">はじめて見た技</span>'); } fxHit(k,nw); } fxKind(k); if(hbt) setTimeout(hDraw,0); if(follow&&k) items[k].scrollIntoView({block:'nearest',behavior:'smooth'}); k++; };
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let follow=true; const unf=()=>{ follow=false; }; ['wheel','touchmove','keydown'].forEach(ev=>addEventListener(ev,unf,{once:true,passive:true}));
@@ -1086,7 +1080,7 @@ function startBattle(pair){ if(window.__kmX) window.__kmX();
     o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); window.__introT=introT; }
   $('#spd').onclick=()=>{ const n=(spdGet()+1)%3; try{ localStorage.setItem(spdKey(),String(n)); }catch(_){} $('#spd').textContent='速さ：'+SPD_LB[n];
     window.__fnIv=reduce&&!HD?350:spdIv(); if(timer&&current&&!current.shown&&k<items.length){ clearInterval(timer); timer=setInterval(step,window.__fnIv); } };
-  $('#skip').onclick=()=>{ if(window.__kmX) window.__kmX(); { const p=document.querySelector('.reshold'); if(p){ p.remove(); const rs=$('#res'), fl=$('#fnl'); if(rs) rs.hidden=false; if(fl) fl.hidden=false; } }   /* 「結果を見る」が出ていれば、それも開く */ if(introT){ clearTimeout(introT); introT=null; window.__introT=null; introGone(); } clearInterval(timer); hOff(); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); if(HD){ hEnd(()=>{ showResult(); resHold(); }); return; } showResult(); if(live){ resHold(); return; } { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
+  $('#skip').onclick=()=>{ { const p=document.querySelector('.reshold'); if(p){ p.remove(); const rs=$('#res'), fl=$('#fnl'); if(rs) rs.hidden=false; if(fl) fl.hidden=false; } }   /* 「結果を見る」が出ていれば、それも開く */ if(introT){ clearTimeout(introT); introT=null; window.__introT=null; introGone(); } clearInterval(timer); hOff(); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); if(HD){ hEnd(()=>{ showResult(); resHold(); }); return; } showResult(); if(live){ resHold(); return; } { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
 }
 /* 実況の速さ（0 ゆっくり・1 ふつう・2 はやい） */
 const SPD_LB=['ゆっくり','ふつう','はやい'], SPD_IV=[1800,1000,500], SPD_HD=[2600,1800,1200];   // SPD_HD：遊び手が打つ試合。相手の残りを見て決められる速さ
@@ -2170,7 +2164,7 @@ const ringEl=()=>document.getElementById('ring');
 const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
 const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
 // pop：戻る操作で閉じたとき（履歴はもう戻っている）
-function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); fellGone(); if(window.__kmX) window.__kmX(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); fellGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
   if(HALLRET){ HALLRET=false; setTimeout(()=>openHall(),400); }
   { const L=current&&current.orig&&current.orig.live; if(L&&L.done){ const f=L.done; L.done=null; setTimeout(f,0); } }   // 大物との試合を閉じたら、カメラへ戻る
   if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
