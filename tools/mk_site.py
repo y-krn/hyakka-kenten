@@ -5750,94 +5750,52 @@ rep("</style>", """.kmb q{display:block;quotes:none;text-align:left;line-height:
 .kmb dd.w b{font-weight:700;font-size:19px}
 </style>""")
 
-# ---- 250. 必殺技を打つ瞬間を、遊び手が決める（2026-12-31 試作。preview だけ。作者「全部直せるところ直そうよ」＝批評の1番「遊び手の仕事が、シャッターで終わる」）
-#   ・王座戦の間だけ、画面の下に「必殺！」のボタンを出す。待つほど威力が増し（SKC）、4回目の行動で自動で出る。その前に倒されたら打てない
-#   ・いま打てば削れる量は、相手の体力バーのしま模様で見せる。数字や説明は出さない
-#   ・計算に足すのは st＝{i 打つ側の番号, n 何回目の行動で打つか} だけ。st がない試合（自由対戦・前の記録の再生）は今までと同じ
-#   ・打った瞬間にサーバーへ送り、勝敗はサーバーが同じ計算で決める（worker/src/field.mjs の settle）。同じモノが同じ王者に挑めるのは1回なので、やり直しはできない
-rep("const skX=v=>0.8+0.4*v;", "const skX=v=>0.8+0.4*v, SKC=[.6,.8,1,1.2];   // SKC：何回目の行動で打つかによる、必殺技の威力の倍率\n")
-rep("const left=x=>x.moves.filter(m=>!x.used[m[1]]);", "const ST=opt.st, isS=m=>m[9]!==undefined, hand=x=>!!ST&&x.i===ST.i, sN=ST?Math.max(1,Math.min(SKC.length,ST.n||SKC.length)):0;\n  const skOf=x=>x.moves.find(m=>isS(m)&&!x.used[m[1]]), left=x=>x.moves.filter(m=>!x.used[m[1]]&&!(hand(x)&&isS(m)));   // 遊び手の側は、必殺技を自分では選ばない")
+# ---- 250. 必殺技が自動で派手に決まる（2027-01-01。preview だけ）
+#   ・2026-12-31 に「必殺！」のボタン（打つ瞬間を遊び手が選ぶ）を試作したが、作者「なくても困らない」で外した（2027-01-01）
+#   ・王座戦（st を渡す試合）は、いつも殴り合いで見せる。必殺技は、とどめを刺せるとき・追い込まれたとき（体力が SKLOW 以下）・ほかの技を出し尽くしたときに、どちらの側も自動で出す
+#   ・st＝{i 挑戦した側の番号, n 必殺技の出し方}。n＝5 は自動（いまの王座戦）。1〜4 はボタンがあったころの記録で、挑戦した側がその回の行動で打つ（再生のために計算を残す。威力は SKC）
+#   ・st がない試合（自由対戦・さらに前の記録の再生）は今までと同じ
+rep("const skX=v=>0.8+0.4*v;", "const skX=v=>0.8+0.4*v, SKC=[.6,.8,1,1.2], SKLOW=.35;   // SKC：ボタンがあったころの記録で、何回目の行動で打ったかによる威力の倍率。SKLOW：追い込まれて必殺技を出す体力の割合\n")
+rep("const left=x=>x.moves.filter(m=>!x.used[m[1]]);", "const ST=opt.st, isS=m=>m[9]!==undefined, AU=!!ST&&ST.n>SKC.length, hand=x=>!!ST&&!AU&&x.i===ST.i, sN=ST?Math.max(1,Math.min(SKC.length,ST.n||SKC.length)):0;\n  const skOf=x=>x.moves.find(m=>isS(m)&&!x.used[m[1]]), left=x=>x.moves.filter(m=>!x.used[m[1]]&&!(hand(x)&&isS(m)));   // hand：ボタンで打っていた側は、必殺技を自分では選ばない")
 rep("const yn=plain(y,x,y.n+1)[0]; if(guard", "const yn=hand(y)&&y.n+1===SKC.length&&skOf(y)||plain(y,x,y.n+1)[0]; if(guard")   # 相手が構えるのは、見えている技に対してだけ。打つ瞬間は読まれない
-rep("const act=(x,y,tick)=>{ x.n++; const [mv,tag]=choose(x,y);", """/* いま打ったときに、必殺技で削れる量（相手の体力バーのしま模様に使う） */
+rep("const act=(x,y,tick)=>{ x.n++; const [mv,tag]=choose(x,y);", """/* くらべ合いで負ける技は、威力が控えめになる（勝ち抜き戦が使う） */
   const clashW=(x,y,m)=>{ const c=CLASH[m[1]], a=QT[x.i], b=QT[y.i]; return c&&a&&b&&a[c[0]]>0&&b[c[0]]>a[c[0]]&&jn(b[c[0]]-a[c[0]])!=='0'?.6:1; };
-  const aim=pend=>{ if(!ST) return undefined; const x=A.i===ST.i?A:B, y=x===A?B:A, n=x.n-(pend?1:0), m=pend?x.moves.find(isS):skOf(x); if(!m||n>=SKC.length||!A.hp||!B.hp) return null; let d=Math.max(1,Math.round(Math.round(baseDmg(x,y)*skX(m[9])*SKC[n])*clashW(x,y,m))); if(x.first&&riv) d=Math.round(d*1.5); if(y.guard) d-=Math.round(d*y.guard); return {n:n+1,d}; };   // pend：同時に動く番で、自分の一撃をまだ見せていない
   const act=(x,y,tick)=>{ x.n++; let [mv,tag]=hand(x)&&x.n===sN&&skOf(x)?[skOf(x),'']:choose(x,y);""")
 rep("d=Math.round(b0*skX(mv[9]));", "d=Math.round(b0*skX(mv[9])*(hand(x)?SKC[x.n-1]:1));")
-rep("let tick; const used={[ai]:[],[bi]:[]};", "let tick; const used={[ai]:[],[bi]:[]}, aim0=aim();")
-rep("hp:[A.hp,B.hp],mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); } }", "hp:[A.hp,B.hp],mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); if(ST) log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } }")
-rep("max:[A.maxhp,B.maxhp],riv,used,summoned};", "max:[A.maxhp,B.maxhp],riv,used,summoned,...(ST?{aim0,st:ST}:{})};")
+rep("if(sk) return [!ot.length||est(x,y,sk)*(1-(y.guard||0))>=y.hp?sk:ot[0],''];", "if(sk) return [!ot.length||est(x,y,sk)*(1-(y.guard||0))>=y.hp||AU&&x.hp<=x.maxhp*SKLOW?sk:ot[0],''];")
+rep("max:[A.maxhp,B.maxhp],riv,used,summoned};", "max:[A.maxhp,B.maxhp],riv,used,summoned,...(ST?{st:ST}:{})};")
 rep("function analyze(ai,bi,lite){ if(lt(ai,bi)) return analyze0(ai,bi,lite);\n  const an=analyze0(bi,ai,lite),", "function analyze(ai,bi,lite,st){ if(lt(ai,bi)) return analyze0(ai,bi,lite,st);\n  const an=analyze0(bi,ai,lite,st),")
 rep("function analyze0(ai,bi,lite){", "function analyze0(ai,bi,lite,st){")
 rep("const r=koLast(simC(ai,bi)); const base=", "const so=st?{st}:{}, r=koLast(simC(ai,bi,so)); const base=")
 rep("simC(ai,bi,{disable:{[i]:m}})", "simC(ai,bi,{disable:{[i]:m},...so})")
 rep("const c=simC(ai,bi,{noRiv:true}); if(c.w!==r.w", "const c=simC(ai,bi,{noRiv:true,...so}); if(c.w!==r.w")
-# 遊び手が打つ試合は、いつも殴り合いで見せる（比べ合い・瞬殺・泥仕合に変えると、打つ場面がなくなる）。解説も挟まない
+# 王座戦は、いつも殴り合いで見せる（比べ合い・瞬殺・泥仕合に変えると、必殺技を出す場面がなくなる）。解説も挟まない
 rep("function matchType(ai,bi,an){ const r=an.r;", "function matchType(ai,bi,an){ const r=an.r; if(r.st) return 'normal';")
 rep("log:[...midKai(r.log,K0,ai,bi),kai(", "log:[...(r.st?r.log:midKai(r.log,K0,ai,bi)),kai(")
 
 # --- 画面 ---
-rep("const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,", "const HD=ORIG&&ORIG.k==='scan'&&ORIG.live&&ORIG.live.hit?ORIG.live:null, S0=HD?{i:ai,n:0}:MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null; let an=analyze(ai,bi,false,S0); current={ai,bi,an,mode:MODE,")   # HD：遊び手が打つ試合
-rep("&&current.orig.live||null, r=an.r, bigM=r.big||r.max; const ring=$('#ring');", "&&current.orig.live||null, ring=$('#ring'); let r=an.r; const bigM=r.big||r.max;")
-rep("""<ol class="log" id="log">${r.log.map(l=>{
-    if(l.side<0)""", """<ol class="log" id="log">${r.log.map(liOf=l=>{
-    if(l.side<0)""")
-rep("  ring.innerHTML=`<div class=\"ringbar\">", "  let liOf; ring.innerHTML=`<div class=\"ringbar\">")
-_a=s.index("${FN.length?`<div class=\"fnl\" id=\"fnl\" hidden>"); _b=s.index(":''}`;\n  ring.scrollIntoView(", _a); _f=s[_a+2:_b]+":''"; s=s[:_a]+"${fnHtml()}`;\n  ring.scrollIntoView("+s[_b+len(":''}`;\n  ring.scrollIntoView("):]
-rep("  let liOf; ring.innerHTML=", "  let liOf; const fnHtml=()=>"+_f+";\n  ring.innerHTML=")
-rep("const items=[...ring.querySelectorAll('#log li')]; let k=0;", "let items=[...ring.querySelectorAll('#log li')]; let k=0;")
-rep("const finIdx=(()=>{ let f=-1; r.log.forEach((l,i)=>{ if(l.side>=0&&!l.kai&&l.d>0) f=i; }); return f; })(); let held=false;", "const finOf=()=>{ let f=-1; r.log.forEach((l,i)=>{ if(l.side>=0&&!l.kai&&l.d>0) f=i; }); return f; }; let finIdx=finOf(), held=false;")
-rep("  ring.querySelectorAll('#log li.kai .bub').forEach(b=>{", "  const kaiUp=()=>{ ring.querySelectorAll('#log li.kai:not(:has(.judge)) .bub').forEach(b=>{")
-rep("  const judgeSvg=f=>{ const eye=", "  };\n  const judgeSvg=f=>{ const eye=")
-rep("ring.querySelectorAll('#log li.kai').forEach((li,i)=>{ const b=li.querySelector('.bub');", "const faceUp=()=>ring.querySelectorAll('#log li.kai:not(:has(.judge))').forEach((li,i)=>{ const b=li.querySelector('.bub');")
-rep("  const fxKind=idx=>{ const l=r.log[idx];", r"""  kaiUp(); faceUp();
-  /* 必殺！のボタン：押すと、次の自分の行動で打つ。押した時点までの実況は変わらない（計算は、見せたところまで同じになる最初の行動で打つ） */
-  let hbt=null, hsg=null; const hOff=()=>{ if(hbt){ hbt.remove(); hbt=null; } if(hsg){ hsg.remove(); hsg=null; } ring.classList.remove('hit'); };
-  const hDraw=()=>{ if(!hbt) return; const m=k?r.log[k-1].aim:r.aim0; if(k&&r.log[k-1].side<0&&m===undefined&&!r.log.slice(0,k).some(l=>l.side>=0)) return hDrawAt(r.aim0,r.max); if(!m) return hOff(); hDrawAt(m,r.log[k-1]&&r.log[k-1].hp||r.max); };
-  const hDrawAt=(m,hp)=>{ const h=hp[1], fin=m.d>=h; if(hbt.dataset.n!==String(m.n)){ hbt.dataset.n=m.n; if(m.n>1&&!reduce){ hbt.classList.remove('up'); void hbt.offsetWidth; hbt.classList.add('up'); } } hbt.classList.toggle('fin',fin); hbt.style.setProperty('--p',m.n*25+'%'); hsg.classList.toggle('fin',fin); hsg.style.right=Math.max(0,(h-m.d)/r.max[1]*100)+'%'; hsg.style.width=Math.min(h,m.d)/r.max[1]*100+'%'; };
-  const hGo=()=>{ if(!hbt||!ringOn()) return; const base=r.log.slice(0,k), me=base.filter(l=>l.side===0).length; let n=me+1, a2=an;
-    for(;n<=SKC.length;n++){ a2=analyze(ai,bi,false,{i:ai,n}); if(base.every((l,j)=>{ const q=a2.r.log[j]; return q&&q.s===l.s&&q.side===l.side; })) break; } if(n>SKC.length) return;
-    HD.hit(n); hOff(); try{ navigator.vibrate&&navigator.vibrate(30); }catch(_){} an=a2; r=an.r; current.an=an; items.slice(k).forEach(e=>e.remove()); $('#log').insertAdjacentHTML('beforeend',r.log.slice(k).map(liOf).join('')); items=[...ring.querySelectorAll('#log li')]; finIdx=finOf(); held=false; kaiUp(); faceUp(); { const f=$('#fnl'); if(f) f.remove(); ring.insertAdjacentHTML('beforeend',fnHtml()); }
-    clearInterval(timer); step(); if(timer!==null&&k<=items.length) { clearInterval(timer); timer=setInterval(step,window.__fnIv); } };
-  const hEnd=f=>{ if(HD&&!HD.d.result) HD.wait(()=>{ if(ringOn()&&current.an===an) f(); }); else f(); };   // 勝敗は、サーバーの返事を待ってから出す
-  ring.classList.toggle('hit',!!HD); if(HD){ hbt=document.createElement('button'); hbt.type='button'; hbt.className='btn big hitb'; hbt.innerHTML='<span>必殺！</span>'; hbt.hidden=true; hbt.onclick=hGo; ring.append(hbt); hsg=document.createElement('u'); hsg.className='hsg'; $('#hpB').parentElement.append(hsg); }
-  const fxKind=idx=>{ const l=r.log[idx];""")
-rep("fxKind(k); if(follow&&k) items[k]", "fxKind(k); if(hbt) setTimeout(hDraw,0); if(follow&&k) items[k]")
-rep("introGone(); step(); window.__fnStep=step;", "introGone(); if(!HD) step(); window.__fnStep=step;")   # 最初の一撃の前にも、打つ間をあける
-rep("const begin=()=>{ introT=null;", "const begin=()=>{ if(hbt){ hbt.hidden=false; hDrawAt(r.aim0,r.max); } introT=null;")
-rep("while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; }", "hOff(); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; }")
-rep("if(k>=items.length){ clearInterval(timer); stamp();", "if(k>=items.length){ hOff(); clearInterval(timer); stamp();")
-rep("SPD_IV=[1800,1000,500];", "SPD_IV=[1800,1000,500], SPD_HD=[2600,1800,1200];   // SPD_HD：遊び手が打つ試合。相手の残りを見て決められる速さ\n")
-rep("const spdSc=()=>!!(current&&current.orig&&current.orig.live), spdKey=()=>spdSc()?'hk-speed-sc':'hk-speed';", "const spdHd=()=>!!(current&&current.orig&&current.orig.live&&current.orig.live.hit), spdSc=()=>!!(current&&current.orig&&current.orig.live), spdKey=()=>spdHd()?'hk-speed-hd':spdSc()?'hk-speed-sc':'hk-speed';")
-rep("const df=spdSc()?2:1;", "const df=spdSc()&&!spdHd()?2:1;")
-rep("function spdIv(){ return SPD_IV[spdGet()]; }", "function spdIv(){ return (spdHd()?SPD_HD:SPD_IV)[spdGet()]; }")
-rep("stamp(); showResult(); resHold(follow); return; }", "stamp(); hEnd(()=>{ showResult(); resHold(follow); }); return; }")
-rep("stamp(); showResult(); if(live){ resHold(); return; }", "stamp(); if(HD){ hEnd(()=>{ showResult(); resHold(); }); return; } showResult(); if(live){ resHold(); return; }")
-rep("window.__fnIv=reduce?350:spdIv(); timer=setInterval", "window.__fnIv=reduce&&!HD?350:spdIv(); timer=setInterval")
-rep("window.__fnIv=reduce?350:spdIv(); if(timer", "window.__fnIv=reduce&&!HD?350:spdIv(); if(timer")
-
-# --- 挑む流れ：始める → 打つ（または自動）→ 勝敗を受け取る ---
-_a=s.index("  const win=d.result==='win', S=shMy(), old="); _b=s.index("  if(b>=0) await new Promise(done=>{ L.done=done; MODE={res:d,no:d.reignNo};", _a)
-s=s[:_a]+r"""  const b=await loadTitle(d.champ.title).catch(()=>-1), key=d.field+'/'+d.champ.id; Object.assign(L,{d,win:false,foe:d.champ.display,first:DYF!==key}); DYF=key; if(DAY.champ.id===d.champ.id) DAY.met.push(t); if(my!==SCT) return true;
-  // 打った瞬間（打たなければ試合の終わり）に1回だけ送り、返ってきた勝敗で王座と図鑑を直す
-  let sent=null; const got=x=>{ const win=x.result==='win', S=shMy(), old=S.find(y=>y.r===x.champ.id); Object.assign(d,x); L.win=win; if(old){ if(win) S.splice(S.indexOf(old),1); else if(!x.gone) old.df=(old.df||0)+1; }   // 自分どうしの試合は、あとで知らせない
-    if(win){ if(x.reign) S.push({r:x.reign,k:x.field,t,n:name,df:0}); const o=mrGet(); o.th=(+o.th||0)+1; if(w.txt) o.wd=1; if(b>=0&&p*3<=scPw(b)) o.low=1; mrPut(o); } shPut(S); dyTo(x.cur,win?x.champ.title:''); };
-  L.hit=n=>{ L.n=L.n||n; return sent||(sent=dyHit(d.id,L.n).then(x=>{ if(!x) sent=null; else got(x); return x; })); };
-  L.wait=async f=>{ const x=await L.hit(0); if(x){ f(); return; } const rs=$('#res'); if(!rs||!ringOn()) return; rs.hidden=true; const fl=$('#fnl'); if(fl) fl.hidden=true; const e=document.createElement('div'); e.className='reshold sc-end card'; e.innerHTML='<h3>結果を送れませんでした</h3><small>通信の状態を確かめてください</small><button type="button" class="btn big">もう一度送る</button>'; rs.before(e); e.scrollIntoView({block:'center'}); e.querySelector('button').onclick=()=>{ e.remove(); L.wait(f); }; };
-"""+s[_b:]
-rep("if(!ringOn()) done(); }); else L.go='home';", "if(!ringOn()) done(); }); else L.go='home'; if(!d.result) await L.hit(0);")
-rep("// 挑戦を送る。送る間に王者が替わっていたら、", """// 必殺技を打った回（0 は打たずに終わった）を送る。届かなければ、間をあけて3回まで
-async function dyHit(id,n){ for(let j=0;j<3;j++){ try{ const x=await fetch(API+'/api/field/strike',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,n,client:clientId(),...statTag()})}).then(r=>r.json()); if(x.result) return x; if(x.error) return null; }catch(_){} await scWait(600*(j+1)); } return null; }
-// 挑戦を送る。送る間に王者が替わっていたら、""")
-
-# --- 見た目 ---
+rep("const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,", "const S0=MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null, an=analyze(ai,bi,false,S0); current={ai,bi,an,mode:MODE,")
+#   ・出た瞬間は、技の名前を画面いっぱいの帯でたたきつける（.hsk）。光・揺れ・音・振動も付ける。試合は止めない（押しても下の画面に届く）
+rep("if(mv){ sb.querySelectorAll('.cutin')", """const isk=!!(l.mv&&l.mv[9]!==undefined); if(isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); skShow(mv,atk,String(l.mv[2]||'').trim(),reduce); }
+    if(mv&&!isk){ sb.querySelectorAll('.cutin')""")
+rep("(l.mv[9]!==undefined?'<small>必殺</small>':'')+", "")
+rep("if(big&&!reduce){ ring.classList.remove('flash');", "if((big||isk)&&!reduce){ ring.classList.remove('flash');")
+rep("function startBattle(pair){", r"""/* 必殺技が出た瞬間の帯。A・B は技を出した側。still：動きを減らす設定なら、動かさずに出す */
+function skShow(nm,side,fact,still){ document.querySelectorAll('.hsk').forEach(e=>e.remove()); const N=nm.length<8?[nm]:fellNm(nm), top=Math.max(...N.map(x=>x.length)), e=document.createElement('div'); e.className='hsk '+side+(still?' still':''); e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="hb"><small>必殺！</small><b style="font-size:min(${Math.floor(88/top)}vw,84px)">${N.map(esc).join('<br>')}</b>${fact&&fact!==nm&&fact.length<=24?`<em>${esc(fact)}</em>`:''}</div>`; document.body.append(e); setTimeout(()=>e.remove(),1000);
+  scTone([[0,110,.35,'sawtooth'],[.05,880,.1],[.12,1175,.1],[.19,1568,.3]],.07); try{ navigator.vibrate&&navigator.vibrate([0,120]); }catch(_){} }
+function startBattle(pair){""")
 _i=s.rindex("\n</style>\n</head>"); s=s[:_i]+r"""
-#ring .hitb{position:fixed;z-index:11;left:var(--rx);right:var(--rx);bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:hidden;background:#111;color:#fff;border-color:#111;user-select:none;-webkit-user-select:none;touch-action:manipulation;box-shadow:0 0 0 3px var(--bg)}#ring .hitb[hidden]{display:none}
-#ring .hitb::before{content:'';position:absolute;inset:0;width:var(--p,25%);background:#b3161f;transition:width .35s ease-out}#ring .hitb span{position:relative}
-#ring .hitb.fin{background:var(--hl);color:#111;border-color:#111}#ring .hitb.fin::before{background:var(--hl)}
-#ring .hitb.up{animation:hitUp .4s cubic-bezier(.3,1.8,.5,1)}@keyframes hitUp{0%{transform:scale(.94)}}
-#ring.hit{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}#ring.hit .log li{scroll-margin-bottom:100px}
-.hsg{position:absolute;top:0;bottom:0;z-index:2;background:repeating-linear-gradient(135deg,#111 0 3px,var(--hl) 3px 7px);transition:right .35s ease,width .35s ease}.hsg.fin{animation:hsgF .5s ease-in-out infinite alternate}@keyframes hsgF{to{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.hsg.fin,#ring .hitb.up{animation:none}.hsg,#ring .hitb::before{transition:none}}
+.hsk{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;--k:#1746c8;--t:#ffe14d}.hsk.B{--k:#d3131d}
+.hsk::before{content:'';position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(0,0,0,.55) 0 1.6deg,transparent 1.6deg 6deg,rgba(0,0,0,.35) 6deg 7deg,transparent 7deg 11deg);-webkit-mask:radial-gradient(circle,transparent 22%,#000 46%);mask:radial-gradient(circle,transparent 22%,#000 46%);animation:hskL 1s steps(8) both}
+.hsk::after{content:'';position:absolute;inset:0;background:#fff;animation:hskF .32s ease-out both}
+.hb{position:absolute;left:-12%;right:-12%;top:50%;padding:20px 12% 24px;text-align:center;background:var(--k);border:solid #111;border-width:6px 0;box-shadow:0 -8px 0 var(--t),0 8px 0 var(--t);transform:translateY(-50%) rotate(-7deg);animation:hskB 1s cubic-bezier(.15,.9,.3,1) both}.hsk.B .hb{--x:100%}
+.hb small{display:block;font-family:var(--f-display);font-size:24px;line-height:1.2;letter-spacing:.2em;color:#fff;text-shadow:2px 2px 0 #111}
+.hb b{display:block;font-family:var(--f-display);font-weight:400;line-height:1.1;white-space:nowrap;color:var(--t);-webkit-text-stroke:6px #111;paint-order:stroke fill;text-shadow:5px 5px 0 #111;animation:hskN .34s .06s cubic-bezier(.2,1.5,.4,1) both}
+.hb em{display:block;margin-top:6px;font-style:normal;font-weight:700;font-size:16px;line-height:1.4;color:#fff;text-shadow:1px 1px 0 #111}
+@keyframes hskB{0%{transform:translate(var(--x,-100%),-50%) rotate(-7deg)}16%,80%{transform:translate(0,-50%) rotate(-7deg)}100%{transform:translate(0,-50%) rotate(-7deg) scaleY(0)}}
+@keyframes hskN{0%{transform:scale(3.4);opacity:0}100%{transform:none;opacity:1}}@keyframes hskF{0%{opacity:.9}100%{opacity:0}}@keyframes hskL{0%{transform:rotate(0);opacity:1}80%{opacity:1}100%{transform:rotate(24deg);opacity:0}}
+.hsk.still::after{display:none}.hsk.still::before,.hsk.still .hb,.hsk.still .hb b{animation:none}
 """+s[_i+1:]
 # ---- 250 ここまで
 
@@ -5914,9 +5872,7 @@ rep("L=w===ai?B:A, hp=[r.max[0],r.max[1]];", "L=w===ai?B:A, hp=[r.h0[0],r.h0[1]]
 rep("d:r.max[w===ai?1:0],hp,", "d:r.h0[w===ai?1:0],hp,")
 rep("const hp=[r.max[0],r.max[1]]; const need=Math.ceil(n/2)+1;\n    const step=[Math.ceil(r.max[0]/need),Math.ceil(r.max[1]/need)];", "const hp=[r.h0[0],r.h0[1]]; const need=Math.ceil(n/2)+1;\n    const step=[Math.ceil(r.h0[0]/need),Math.ceil(r.h0[1]/need)];")
 # サーバーの判定にも渡す
-rep("let an=analyze(ai,bi,false,S0); current=", "const H0=MODE&&MODE.res&&MODE.res.field&&MODE.res.df?{[bi]:WEAR(MODE.res.df)}:undefined; let an=analyze(ai,bi,false,S0,H0); current=")
-rep("a2=analyze(ai,bi,false,{i:ai,n});", "a2=analyze(ai,bi,false,{i:ai,n},H0);")
-rep("return hDrawAt(r.aim0,r.max);", "return hDrawAt(r.aim0,r.h0);"); rep("hDrawAt(m,r.log[k-1]&&r.log[k-1].hp||r.max);", "hDrawAt(m,r.log[k-1]&&r.log[k-1].hp||r.h0);"); rep("hbt.hidden=false; hDrawAt(r.aim0,r.max);", "hbt.hidden=false; hDrawAt(r.aim0,r.h0);")
+rep(", an=analyze(ai,bi,false,S0); current=", ", H0=MODE&&MODE.res&&MODE.res.field&&MODE.res.df?{[bi]:WEAR(MODE.res.df)}:undefined, an=analyze(ai,bi,false,S0,H0); current=")
 # 試合の画面：始まりの体力から見せる
 rep("if(live&&s==='B') h.style.width=t.style.width=(live.h0/live.max*100)+'%'; }", "h.style.width=t.style.width=(r.h0[s==='A'?0:1]/r.max[s==='A'?0:1]*100)+'%'; }")
 
@@ -5956,7 +5912,7 @@ rep("</style>", """.wear{display:flex;width:min(220px,80%);height:12px;margin:4p
 .dy-p .ph{flex:none;align-self:center;width:44px;height:44px;border:2px solid var(--ink);border-radius:5px;overflow:hidden;background:var(--paper)}.dy-p .ph img{display:block;width:100%;height:100%;object-fit:cover}.dy-p .ph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-family:var(--f-display);font-size:22px}
 </style>""")
 #   サーバー用の書き出し（下）の verdict は、始まりの体力を受け取る
-rep("mrPut(o); } shPut(S); dyTo(", "mrPut(o); } shPut(S); wlFight(t,d); dyTo(")
+rep("mrPut(o); } shPut(S);\n  const key=", "mrPut(o); } shPut(S); wlFight(t,d);\n  const key=")
 
 # ---- 252. 試合中の実況には、必殺技の一文を流さない（2027-01-01。作者「読まずに流してしまったかな」）。一文は結果の「決め手」で読める
 rep("${mark(l.s)}${fnOf(l)}", "${mark(l.mv&&l.mv[9]!==undefined&&SQ[l.side?bi:ai]?l.s.replace('「'+SQ[l.side?bi:ai].t+'」',''):l.s)}${fnOf(l)}")
@@ -5972,12 +5928,12 @@ RUSH = os.environ.get('HK_RUSH', '0') == '1'
 # --- 計算（どちらの形でも入れておく。run を渡さない試合は、今までと同じ） ---
 rep("maxhp:s[0],hp:hp0(i,s[0]),atk", "maxhp:RN&&i!==RN.i?Math.max(1,Math.round(s[0]*RN.s)):s[0],hp:RN?(i===RN.i?RN.hp:Math.max(1,Math.round(s[0]*RN.s))):hp0(i,s[0]),atk")
 rep("function simulate(ai,bi,opt={}){ disamb(ai,bi); ", "// opt.run：勝ち抜き戦の1試合 {i 遊び手, hp 始まりの体力, s 相手の体力の倍率, a 相手の攻撃の倍率, c・f 遊び手・相手の会心の割合, hit 何手目のあとに必殺技を打つか（-1 は打たない）}\nfunction simulate(ai,bi,opt={}){ const RN=opt.run; if(!RN) disamb(ai,bi); ")
-rep("hand=x=>!!ST&&x.i===ST.i,", "hand=x=>!!ST&&x.i===ST.i||!!RN&&x.i===RN.i,")
+rep("hand=x=>!!ST&&!AU&&x.i===ST.i,", "hand=x=>!!ST&&!AU&&x.i===ST.i||!!RN&&x.i===RN.i,")
 rep("const act=(x,y,tick)=>{ x.n++; let [mv,tag]=hand(x)", "const act=(x,y,tick,sk)=>{ x.n++; let [mv,tag]=sk?[sk,'']:!RN&&hand(x)")
 rep("*(hand(x)?SKC[x.n-1]:1))", "*(sk?RSP.sk:hand(x)?SKC[x.n-1]:1))")
 rep("    if(x.first&&riv&&d>0)", "    let cr=0; if(RN&&d>0){ if(x.i!==RN.i) d=Math.max(1,Math.round(d*RN.a)); if(!sk&&hash(F[x.i][2]+'>'+F[y.i][2]+'#'+x.n)%1000<(x.i===RN.i?RN.c:RN.f)*1000){ cr=1; d*=2; } }\n    if(x.first&&riv&&d>0)")
 rep("    return {d,line,mv}; };", "    return {d,line,mv,cr}; };")
-rep("aim0=aim();\n", """aim0=aim();
+rep("let tick; const used={[ai]:[],[bi]:[]};", """let tick; const used={[ai]:[],[bi]:[]};
   /* 勝ち抜き戦：遊び手の必殺技は、押した瞬間（acts 手目のあと）に割り込む */
   const P=RN&&B.i===RN.i?B:A, O=P===A?B:A; let acts=0;
   const aimR=()=>{ const m=P.moves.find(x=>isS(x)&&!P.used[x[1]]); if(!m||!P.hp||!O.hp) return 0; let d=Math.max(1,Math.round(Math.round(baseDmg(P,O)*skX(m[9])*RSP.sk)*clashW(P,O,m))); if(O.guard) d-=Math.round(d*O.guard); return d; }, aimA=RN?aimR():0;
@@ -5985,8 +5941,8 @@ rep("aim0=aim();\n", """aim0=aim();
 """)
 rep("  for(tick=1;tick<=15;tick++){ const bA", "  for(tick=1;tick<=(RN?60:15);tick++){ if(A.hp===0||B.hp===0) break; const bA")
 rep("else groups=[actors];", "else groups=[actors]; if(RN) groups=groups.flatMap(g=>g.length>1?[[P],[O]]:[g]);   // 勝ち抜き戦に相打ちはない。同時なら遊び手が先")
-rep("mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]);", "mv:r.mv}); acts++; if(r.mv) used[x.i].push(r.mv[1]); if(RN){ log[log.length-1].cr=r.cr; log[log.length-1].aim=aimR(); }")
-rep("log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } }", "log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } if(RN) cut(); }")
+rep("mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]); } }", "mv:r.mv}); acts++; if(r.mv) used[x.i].push(r.mv[1]); if(RN){ log[log.length-1].cr=r.cr; log[log.length-1].aim=aimR(); } } }")
+rep("log[log.length-1].aim=aimR(); } } }", "log[log.length-1].aim=aimR(); } } if(RN) cut(); }")
 rep("h0,riv,used,summoned,...(", "h0,riv,used,summoned,...(RN?{aimA}:{}),...(")
 rep("function analyze(ai,bi,lite,st,hp0){", r"""/* ---------- 勝ち抜き戦 ---------- */
 // hp・at：k人目の相手の体力と攻撃の倍率。heal：勝つたびに戻る体力。cr：会心（2倍）の割合。calm：はじめの何人かは会心を出さない（撮ってすぐ一撃で終わらないように）。sk：必殺技の倍率（2027-01-01 測った。docs/balance.md）

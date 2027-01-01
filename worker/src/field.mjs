@@ -8,10 +8,9 @@
    ・その日の最初の王者は、日替わりの記事（daily.mjs。元は tools/daily.txt）。かざした言葉やモノで挑み、勝てば王者になる
    ・王者は守るたびに傷を負い、次の試合は体力が減った状態で始まる。強い言葉が座っても、いろいろなもので挑めば崩せる。使った防衛の回数は field_challenges.df に残し、あとで試合を見直すときも同じ体力から始める
    ・日付（日本時間）が替わると、前の日の王座は閉じ、最後の王者が「その日の王者」として残る。前の日の王座には挑めない */
-/* 必殺技を打つ瞬間を遊び手が決める（2026-12-31 試作）：試合は2段階
-   ・始める（challenge）：記録を result='open' で置く。同じモノが同じ王者に挑めるのは1回なので、ここで先に使い切る（読み込み直してやり直すことはできない）
-   ・打つ（strike）：何回目の行動で打ったか（strike 列。1〜4）を受け取り、settle が同じ計算で勝敗を決める。二度送っても、最初の結果を返す
-   ・打たずに閉じた試合は、3分たったあとの最初の読み込みで、自動で打ったものとして決める（sweep）。strike が空の記録は、この仕組みより前の試合 */
+/* 必殺技は自動（2027-01-01）：挑んだその場で勝敗を決めて返す。2026-12-31 に試した「必殺！」のボタン（始める・打つの2段階）は、作者「なくても困らない」で外した
+   ・field_challenges.strike は必殺技の出し方。5＝自動（いまの試合）、1〜4＝ボタンで打った回、空＝さらに前の試合。試合を見直すときに、同じ計算で再生するために残す
+   ・記録は result='open' で置いてから勝敗を書く。途中で止まって残ったものは、3分たったあとの最初の読み込みで決める（sweep） */
 import { FIELDS } from './fields.mjs';
 import { DAILY } from './daily.mjs';
 import { WEAR } from './engine.mjs';   // 防衛の回数 → 王者の始まりの体力
@@ -21,8 +20,9 @@ const DAY0 = '2026-12-31';   // 今日の王者を始めた日（daily.mjs の1�
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dkey = () => 'd' + today();
 const isDay = k => /^d\d{4}-\d{2}-\d{2}$/.test(k), seedOf = k => { if (!isDay(k)) return FD.get(k).seed; const n = DAILY.length, d = Math.round((Date.parse(k.slice(1)) - Date.parse(DAY0)) / 86400000); return DAILY[(d % n + n) % n]; };
 const has = k => FD.has(k) || isDay(k) && k.slice(1) >= DAY0 && k <= dkey();
+const AUTO = 5;   // 必殺技は自動（engine.mjs の st.n）
 const M10 = 30, DAY = 200, IP10 = 150, IPDAY = 1000;   // 挑戦の回数の上限（ブラウザごと・回線ごと）
-const LATE = 180000;   // 始めた試合の勝敗を、遊び手の操作なしで決めるまでの時間（3分）
+const LATE = 180000;   // 決まらずに残った試合を、片付けるまでの時間（3分）
 const show = t => t.replace(/ \(.*\)$/, '');
 
 let OK = false;
@@ -151,16 +151,17 @@ export async function challenge(X, env, req, ctx) {
   const ins = await env.DB.prepare("INSERT OR IGNORE INTO field_challenges (reign_id, field, title, display, name, result, at, iphash, client, df) VALUES (?,?,?,?,?,'open',?,?,?,?)")
     .bind(c.id, k, B.title, B.name, nm.name, t, ih, cl, c.defenses).run();
   if (!ins.meta.changes) { const s = await env.DB.prepare('SELECT id FROM field_challenges WHERE reign_id = ? AND title = ?').bind(c.id, B.title).first(); return again(s && s.id); }
-  return out({ id: 'f' + ins.meta.last_row_id, field: k, reignNo: c.no, df: c.defenses, open: true, champ: { id: c.id, title: c.title, display: c.display, defenses: c.defenses }, challenger: { title: B.title, display: B.name }, name: nm.name });
+  const id = ins.meta.last_row_id, one1 = () => env.DB.prepare(OPEN + 'c.id = ?').bind(id).first(); await settle(X, env, await one1(), body);
+  return out(await told(env, await one1()));
 }
 const OPEN = 'SELECT c.id, c.reign_id, c.field, c.title, c.display, c.name, c.result, c.how, c.at, c.iphash, c.client, c.strike, c.df, r.no, r.title AS ctitle, r.display AS cdisplay FROM field_challenges c JOIN field_reigns r ON r.id = c.reign_id WHERE ';
-// 始めた試合の勝敗を決める。n：何回目の行動で打ったか（0 は打たずに終わった。自動で打つ回になる）
-async function settle(X, env, x, n, b) {
+// 置いた試合の勝敗を決める
+async function settle(X, env, x, b) {
   const E = X.E, t = X.now(); await X.meta(env);
   const ai = await E.loadOne(x.ctitle), bi = await E.loadOne(x.title), v = bi < 0 || E.info(bi).blocked ? { w: x.ctitle, kind: '不戦敗', how: '挑戦者が収録から外れていたため不戦敗' }
-    : ai < 0 || E.info(ai).blocked ? { w: x.title, kind: '不戦勝', how: '王者が収録から外れていたため不戦勝' } : E.verdict(ai, bi, { i: bi, n }, { [ai]: WEAR(x.df) });
+    : ai < 0 || E.info(ai).blocked ? { w: x.title, kind: '不戦勝', how: '王者が収録から外れていたため不戦勝' } : E.verdict(ai, bi, { i: bi, n: AUTO }, { [ai]: WEAR(x.df) });
   let result = v.w === x.title ? 'win' : v.w === null ? 'draw' : 'lose';
-  const up0 = await env.DB.prepare("UPDATE field_challenges SET result = ?, how = ?, strike = ? WHERE id = ? AND result = 'open'").bind(result, v.how, n || 4, x.id).run();
+  const up0 = await env.DB.prepare("UPDATE field_challenges SET result = ?, how = ?, strike = ? WHERE id = ? AND result = 'open'").bind(result, v.how, AUTO, x.id).run();
   if (!up0.meta.changes) return false;   // ほかの読み込みが先に決めた
   if (result === 'win') {   // 前の王者を降ろすのと、新しい王者を置くのは、必ず一緒に行う（ended_ch が自分の試合のときだけ置く）
     const [up] = await env.DB.batch([
@@ -173,22 +174,17 @@ async function settle(X, env, x, n, b) {
   if (b) await X.count(env, result, b);
   return true;
 }
-// 打たずに閉じた試合を片付ける。1回の読み込みで2試合まで
+// 決まらずに残った試合を片付ける。1回の読み込みで2試合まで
 async function sweep(X, env) {
   await tables(env);
   const q = await env.DB.prepare(OPEN + "c.result = 'open' AND c.at < ? ORDER BY c.at LIMIT 2").bind(new Date(Date.now() - LATE).toISOString()).all();
-  for (const x of q.results) await settle(X, env, x, 0, null);
+  for (const x of q.results) await settle(X, env, x, null);
 }
-// POST /api/field/strike … {id, n, client} で、必殺技を打った回を送る。勝敗が返る
-export async function strike(X, env, req) {
-  const out = (b, s) => X.json(env, req, b, s); let body; try { body = await req.json(); } catch (_) { return out({ error: '送信内容を読めませんでした' }, 400); }
-  const id = +String(body && body.id || '').replace(/^f/, ''), n = Number.isInteger(body && body.n) && body.n >= 1 && body.n <= 4 ? body.n : 0; if (!Number.isInteger(id) || id < 1) return out({ error: 'その試合はありません' }, 404);
-  await tables(env); const get1 = () => env.DB.prepare(OPEN + 'c.id = ?').bind(id).first(); let x = await get1(); if (!x) return out({ error: 'その試合はありません' }, 404);
-  const cl = await X.clHash(env, body.client); if (x.client ? x.client !== cl : x.iphash !== await X.ipHash(env, req)) return out({ error: 'その試合はありません' }, 404);   // 始めたブラウザだけが打てる
-  if (x.result === 'open') { await settle(X, env, x, Date.now() - Date.parse(x.at) > LATE ? 0 : n, body); x = await get1(); }
+// 決まった試合を、挑んだ画面に返す形にする
+async function told(env, x) {
   const [q1, q2, q3] = await env.DB.batch([env.DB.prepare('SELECT defenses, ended_ch FROM field_reigns WHERE id = ?').bind(x.reign_id), env.DB.prepare('SELECT ' + COLS + ' FROM field_reigns WHERE ended_at IS NULL AND field = ?').bind(x.field), env.DB.prepare('SELECT id FROM field_reigns WHERE field = ? AND no = ?').bind(x.field, x.no + 1)]);
   const r = q1.results[0], cur = q2.results[0] ? pub(q2.results[0]) : null, win = x.result === 'win', gone = !win && x.result !== 'late' && !!r.ended_ch;   // gone：試合のあいだに、王者が別の挑戦者に倒されていた
-  return out({ id: 'f' + x.id, field: x.field, reignNo: x.no, df: x.df || 0, reign: win && q3.results[0] ? q3.results[0].id : 0, result: x.result, gone, now: x.result === 'late' || gone ? cur : null, cur, champ: { id: x.reign_id, title: x.ctitle, display: x.cdisplay, defenses: r.defenses }, challenger: { title: x.title, display: x.display }, how: x.how, strike: x.strike, name: x.name });
+  return { id: 'f' + x.id, field: x.field, reignNo: x.no, df: x.df || 0, reign: win && q3.results[0] ? q3.results[0].id : 0, result: x.result, gone, now: x.result === 'late' || gone ? cur : null, cur, champ: { id: x.reign_id, title: x.ctitle, display: x.cdisplay, defenses: r.defenses }, challenger: { title: x.title, display: x.display }, how: x.how, strike: x.strike, name: x.name };
 }
 // 1時間ごとの片付け：回数の上限のための番号を25時間で消す
 export async function clean(env, before) { await tables(env); await env.DB.prepare("UPDATE field_challenges SET iphash = '', client = NULL WHERE at < ? AND (iphash <> '' OR client IS NOT NULL)").bind(before).run(); }
