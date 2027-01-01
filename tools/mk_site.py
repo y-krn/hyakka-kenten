@@ -6217,6 +6217,18 @@ rep("写真を画像AIに送って調べることがあります</div>", "写真
 rep('placeholder="あなたの名前" aria-label="あなたの名前" value="${esc(nm)}"', 'placeholder="みんなに見える名前" aria-label="みんなに見える名前" value="${esc(nm)}"')
 rep("入力は記事を探すためだけに使い、サーバーには送りません。", "入力は記事を探すためだけに使い、百科拳典のサーバーには送りません。出身地が一覧にないときだけ、日本語版Wikipediaで探します。")
 
+# ---- 258. 消したものは残さず、画面に出さないものは送らない（2027-01-01）：①図鑑から消すと見た目の特徴も消す ②入れた名前を消せる ③今週のダークホースは、画面に出している版（PLiCy）だけが届ける
+rep("wdPut(o); mnSave(mnGet()); wdDraw(); mnList().length?wdOpen():dl.close(); };", "wdPut(o); mnSave(mnGet()); emPut(Object.fromEntries(Object.entries(emGet()).filter(e=>o[e[0]]))); wdDraw(); mnList().length?wdOpen():dl.close(); };")
+rep("lsJ('hk-wl',{}); mnSave({});", "lsJ('hk-wl',{}); mnSave({}); emPut({});")
+rep("function dhSend(w,l){ if(!API||NOSTAT) return Promise.resolve(null);", "function dhSend(w,l){ if(!API||NOSTAT||!window.HK_ORIGIN) return Promise.resolve(null);")
+rep("""</span></button>`).join('')}</div>`; setTimeout(mrDraw,0);""", """</span></button>`).join('')}</div><div class="mrnm" id="mrnm" hidden></div>`; setTimeout(mrDraw,0);""")
+rep("put('#mr3',+o.th||0); }", """put('#mr3',+o.th||0); let nm=''; try{ nm=localStorage.getItem('hk-name')||''; }catch(_){} const e=$('#mrnm'); if(!e) return; e.hidden=!nm; e.innerHTML=nm?`<span>王座に刻む名前<b>${esc(nm)}</b></span><button type="button" class="btn small">消す</button>`:'';
+  if(nm) e.querySelector('button').onclick=()=>{ try{ localStorage.removeItem('hk-name'); }catch(_){} mrDraw(); }; }   // 消すと、次の挑戦からは名前なし""")
+# 王座に刻んだ名前は、空にして送ると消える（サーバーでは「名無しの挑戦者」に戻る）
+rep("v=$('#scnm').value.trim(); if(!v||b.disabled) return;", "v=$('#scnm').value.trim(), h=(()=>{ try{ return localStorage.getItem('hk-name')||''; }catch(_){ return ''; } })(); if(!v&&!h||b.disabled) return;")
+rep("try{ localStorage.setItem('hk-name',x.name); }catch(_){} if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=`王座に「${x.name}」と刻んだ`;", "try{ if(v) localStorage.setItem('hk-name',x.name); else localStorage.removeItem('hk-name'); }catch(_){} mrDraw(); if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=v?`王座に「${x.name}」と刻んだ`:'名前を消した';")
+_i = s.rindex("\n</style>\n</head>"); s = s[:_i] + "\n.mrnm{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:13px;color:var(--muted)}.mrnm[hidden]{display:none}#mrnm b{margin-left:.7em;font:700 14px/1.4 var(--f-body);color:var(--ink);overflow-wrap:anywhere}" + s[_i:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
