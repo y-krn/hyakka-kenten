@@ -5730,7 +5730,7 @@ function kmBox(ai,bi,r){ const x=kmLast(r); if(!x) return ''; const w=x.side===0
   const cp=SK[w][2]&&SQ[l]&&SK[l][2]>SK[w][2]?[w,l]:SK[w][2]?[w]:[];
   return `<div class="kmb"><small>決め手</small><q>${kmTx(w)}</q><cite>Wikipedia「<a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(F[w][1])}" target="_blank" rel="noopener">${esc(F[w][1])}</a>」（CC BY-SA 4.0）</cite>${cp.length?`<dl><dt>この言葉が出てくる記事</dt>${cp.map(i=>`<dd${i===w?' class="w"':''}><span>${esc(SQ[i].k)}</span><b>${kmN(i)}</b></dd>`).join('')}</dl>`:''}</div>`; }
 function startBattle(pair){""")
-rep("if(k===finIdx&&!held&&!reduce&&timer){", "if(k===finIdx&&!held&&!reduce&&timer&&r.log[k].mv[9]===undefined){")   # 必殺技は、決まり手でも間を置かずに出す
+rep("if(k===finIdx&&!held&&!reduce&&timer){", "if(k===finIdx&&!held&&!reduce&&timer&&!(r.log[k].mv&&r.log[k].mv[9]!==undefined)){")   # 必殺技は、決まり手でも間を置かずに出す
 rep("""${an.type==='kurabe'||recMis?'':lines.length?""", """${recMis||spMis?'':kmBox(ai,bi,r)}${an.type==='kurabe'||recMis||kmLast(r)&&SQ[w]?'':lines.length?""")
 _a="const late=(d.result==='late'||d.gone)&&d.now?"; rep(_a, "const km=kmBox(current.ai,current.bi,r); "+_a)
 rep("""<h3>${esc(L.name)}が、<wbr>今日の王者！</h3>""", """<h3>${esc(L.name)}が、<wbr>今日の王者！</h3>${km}""")

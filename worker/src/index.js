@@ -821,7 +821,7 @@ async function holds(env, req, ctx) {
 //   Cloudflare Workers AI の無料枠（1日10,000ニューロン。日本時間の朝9時に戻る）の中で使う。超えて料金が出ないよう、SEE_MAX で止める
 //   写真は画像AIに渡すだけで、保存も記録もしない。残すのは、使いすぎを防ぐための回数だけ（番号とIPは復元できない形にして、日が変わったら消す）
 const SEE_MODEL = '@cf/google/gemma-4-26b-a4b-it';
-const SEE_MAX = 9000, SEE_RES = 5;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は、軽い目で決まれば約0.04、Gemma に聞くと約4.2。使った分がわかったら直す）
+const SEE_RES = 5, seeMax = env => +env.SEE_MAX || 8500;            // 1日に使うニューロンの上限と、1回分の仮押さえ（実測は、軽い目で決まれば約0.04、Gemma に聞くと約4.2。使った分がわかったら直す）
 const SEE_FREE = 10000, SEE_WARN = 8000;      // 無料枠と、管理者のスマホに知らせる所（80%。1日1回だけ）
 const SEE_CL = 150, SEE_IP = 800;             // ブラウザ・回線ごとの1日の回数（携帯の回線は大勢で同じIPを使うので、ブラウザより多くする）
 const SEE_EYE = 1000;                         // 端末の目で決まった分の、ブラウザごとの1日の回数（画像AIは使わないので多め）
@@ -881,7 +881,7 @@ async function seeWarn(env, req, day, n) {
   try {
     const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST', signal: AbortSignal.timeout(10000),
       headers: { 'Authorization': 'Bearer ' + env.GH_DISPATCH_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'hyakka-kenten (https://github.com/y-krn)', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event_type: 'ai-quota', client_payload: { n: Math.round(n), free: SEE_FREE, stop: SEE_MAX, pre: new URL(req.url).hostname === 'hyakkakenten.com' ? 0 : 1 } }) });
+      body: JSON.stringify({ event_type: 'ai-quota', client_payload: { n: Math.round(n), free: SEE_FREE, stop: seeMax(env), pre: new URL(req.url).hostname === 'hyakkakenten.com' ? 0 : 1 } }) });
     st = r.status;
   } catch (_) {}
   // 頼めたら印に結果を残す。だめなら印を消し、次の1回でもう一度頼む
@@ -930,7 +930,7 @@ async function see(env, req, ctx) {
   if (r[0].results[0].n === SEE_RES) await env.DB.prepare("DELETE FROM see_use WHERE day < ? AND who NOT LIKE 'k:%'").bind(day).run();   // その日の1回目：前の日の回数を消す
   const got = r.map(x => x.results[0].n), back = n => { const p = add('all', n).run().catch(() => {}); ctx.waitUntil(p); return p; };   // 数え直しは、答えを待たせずに裏で
   if (got[0] >= SEE_WARN) ctx.waitUntil(seeWarn(env, req, day, got[0]).catch(() => {}));
-  if (got[0] > SEE_MAX) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
+  if (got[0] > seeMax(env)) { await back(-SEE_RES); return json(env, req, { error: 'full' }, 429); }
   if (got[1] > (cl ? SEE_IP : SEE_CL) || cl && got[2] > SEE_CL) { await back(-SEE_RES); return json(env, req, { error: 'many' }, 429); }
   // まず軽い目で見る。自信がなければ（文字が写っているときも）Gemma に聞く。軽い目が使えなくても遊べる
   const more = body.more === 1; let e = null; if (!more) try { e = await eye(env, ctx, img, back); } catch (_) {}

@@ -70,4 +70,4 @@ jobs:
           zstd -dc /tmp/red/red-*.tsv.zst | python3 ../tools/scan_names.py public/data
           echo "配るファイル $(find public -type f | wc -l)（上限 20000）"
       - name: プレビュー用URLに上げる（本番には出さない）
-        run: npx wrangler versions upload --preview-alias preview
+        run: npx wrangler versions upload --preview-alias preview --var SEE_MAX:1000   # 画像AIの無料枠は本番と分け合う（本番 8500）
