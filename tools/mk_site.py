@@ -6109,6 +6109,85 @@ html.rs-lock,html.rs-lock body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.rs *,.rs.flash::after{animation:none!important;transition:none!important}.rs.flash::after{display:none}}
 """ + s[_i + 1:]
 
+# ---- 254. 現実のモノに、青いリンクを付ける（2027-01-01 試作。preview だけ。作者「撮りたくなる瞬間はいくらでもある。それがWikipediaとうまく結び付いてないだけ」→「やってみよう！」）
+#   ・カメラを向けると、写っている言葉とモノに、Wikipediaと同じ青いリンクがいくつも付く。押すと、その記事がすぐ今日の王者と戦う（名前は押す前に見えているので、「ちがう」は出さない）
+#   ・もう戦った記事は紫。Wikipediaの「読んだことのあるリンク」と同じ
+#   ・黄色い囲みはやめた。「撮る」は今までどおり残す（リンクが付かないときと、商品などの名前を画像AIに聞くとき）
+#   ・言葉：まん中の正方形の行を全部見つけ、新しく見えた行だけを読む（lib/ocr/worker.mjs の links）。小さな字は、3文字以上の言葉だけ
+#   ・モノ：正方形の全体と、9つに切り分けた所を、端末の目に順に見せる。切り抜きは自信が5割以上のときだけ（写真118枚の目視で約9割が正解）。同じ記事のリンクは1つだけ
+#   ・前に撮って名前の決まったモノ（hk-look）は、全体の見た目が似ていれば、その名前のリンクが付く
+#   ・読み取りの合間も、画面の動きを小さな白黒の絵で追いかけて、リンクをモノに貼り付ける
+#   ・向けただけでは何も送らない。送るのは、押したリンクの言葉か記事名だけ
+rep("lib/ocr/worker.mjs?v='+VER+'&w=5&e='", "lib/ocr/worker.mjs?v='+VER+'&w=6&e='")
+rep("new Worker('lib/eye/worker.mjs?v='+EY_V,", "new Worker('lib/eye/worker.mjs?v='+EY_V+'&w=1',")
+rep("TXW=null, TXH='';   // TXW：いま囲んでいる言葉。TXH：いま断った言葉（ほかの言葉を写すまで、断りの札を残す）", "LKS=null;   // LKS：いま付いているリンク")
+rep("SC_OB='モノか文字を大きく写してください'", "SC_OB='モノや文字に向けてください'")
+rep("/* 文字：カメラのまん中の帯（横2：縦1）だけを、端末の中で読み続ける（lib/ocr/worker.mjs）。映像はどこにも送らない。部品（約7MB）はカメラを開いてから裏で読み込み、それまではモノだけを撮れる\n   大きく写した言葉だけを選手にする（字の高さが、画面の幅の4.5%以上）。缶やラベルの小さな字に、モノを横取りされないように */",
+    "/* 文字：カメラの映像を、端末の中で読み続ける（lib/ocr/worker.mjs）。映像はどこにも送らない。部品（約7MB）はカメラを開いてから裏で読み込む */")
+cut("async function ocLoop(v,my,tx,ov){", "// 言葉の写真：囲んだ言葉の", r"""/* 青いリンク。位置は、正方形の映像の左上を0・右下を1とした数。映像が動いた分（S.g）を引いた所でおぼえておき、描くときに足す */
+const LK_EYE=[[0,0,1],[.3,.3,.4],[0,0,.4],[.6,.6,.4],[.6,0,.4],[0,.6,.4],[.3,0,.4],[.3,.6,.4],[0,.3,.4],[.6,.3,.4]], LK_SURE=.5, LK_MAX=14;   // 端末の目に見せる順（左・上・大きさ）
+const lkCv=(w,h)=>{ const c=document.createElement('canvas'), x=c.getContext('2d',{willReadFrequently:true}); c.width=w; c.height=h; x.imageSmoothingQuality='high'; return [c,x]; };
+const lkSq=(v,x,y,k,c,g)=>{ const z=Math.min(v.videoWidth,v.videoHeight)/SCZ.d; g.drawImage(v,(v.videoWidth-z)/2+x*z,(v.videoHeight-z)/2+y*z,z*k,z*k,0,0,c.width,c.height); };
+function lkStart(v,cam,tx,my,go){ const box=cam.querySelector('.lks'), S=LKS={M:new Map(),g:[0,0],mv:0,sc:0,hold:0,box,z:0}, ok=()=>my===SCT&&v.isConnected, run=()=>!v.paused&&v.videoWidth&&!document.hidden&&!ringOn(); let W=box.clientWidth||340;
+  // 付ける・動かす。t：記事名。o：{w,k,x,y,a:傾き,v:縦書き,h:字の高さ,q:4すみ,s:切り抜いた大きさ,pr:証し}
+  S.put=(t,o)=>{ let l=S.M.get(t); if(l&&l.txt&&!o.txt) return; if(!l||l.w!==o.w||l.v!==o.v){ if(l) l.e.remove(); const e=document.createElement('a'); e.href='#scan'; e.className='lk'+(o.v?' v':''); e.textContent=o.w; e.draggable=false; box.append(e); l={e,t,px:o.x,py:o.y,n:0,on:!1}; S.M.set(t,l); } const f=Math.max(13,Math.min(28,(o.h||.06)*W*.8)); if(Math.abs((l.f||0)-f)>1.5){ l.f=f; l.e.style.fontSize=f+'px'; l.bw=0; } Object.assign(l,o,{miss:0}); l.e.classList.toggle('been',!!DAY&&DAY.met.includes(t)); S.dirty=true; return l; };
+  S.del=l=>{ S.M.delete(l.t); l.e.classList.remove('on'); setTimeout(()=>l.e.remove(),200); S.dirty=true; };
+  S.clear=()=>{ S.M.clear(); box.textContent=''; S.g=[0,0]; S.z++; S.sc++; };
+  // 重なりをよける：大きな字・先に出ていたものから置き、モノの名前は上下にずらす。置けなければ、すき間ができるまで出さない
+  const lay=()=>{ S.dirty=false; const P=[]; for(const l of [...S.M.values()].sort((a,b)=>b.on-a.on||!!b.txt-!!a.txt||b.f*b.w.length-a.f*a.w.length)){ if(!l.bw){ l.bw=l.e.offsetWidth; l.bh=l.e.offsetHeight; } const c=Math.abs(Math.cos(l.a||0)), s=Math.abs(Math.sin(l.a||0)), w=(l.bw*c+l.bh*s)/W, h=(l.bw*s+l.bh*c)/W; let y=null; for(const d of l.txt?[0]:[0,1,-1,2,-2]){ const Y=l.y+d*(h+.01); if(!P.some(p=>Math.abs(p[0]-l.x)<(p[2]+w)/2+.004&&Math.abs(p[1]-Y)<(p[3]+h)/2+.004)){ y=Y; break; } } l.on=y!==null; if(l.on){ l.dy=y-l.y; P.push([l.x,y,w,h]); } l.bx=w; l.by=h; l.e.classList.toggle('on',l.on); } };
+  // 画面の動きを追う：64×64の白黒の絵を前の絵と重ね、いちばん合うずれを探す
+  const [mc,mx]=lkCv(64,64); let A=null, T=-1; const cost=(a,b,X,Y)=>{ let n=0,s=0; for(let y=8;y<56;y+=2) for(let x=8;x<56;x+=2){ s+=Math.abs(b[(y*64+x)]-a[(y-Y)*64+x-X]); n++; } return s/n; };
+  const move=()=>{ lkSq(v,0,0,1,mc,mx); const d=mx.getImageData(0,0,64,64).data, B=new Float32Array(4096); for(let i=0;i<4096;i++) B[i]=d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1; const a=A; A=B; if(!a) return; const c0=cost(a,B,0,0); let m=c0,X=0,Y=0; if(c0>1.5){ for(let r=4;r;r>>=1){ const x0=X,y0=Y; for(let j=-1;j<2;j++) for(let i=-1;i<2;i++){ const x=x0+i*r,y=y0+j*r, c=Math.abs(x)>8||Math.abs(y)>8?1e9:cost(a,B,x,y); if(c<m){ m=c; X=x; Y=y; } } } }
+    S.mv=S.mv*.8+c0*.2; if(m>c0*.85) X=Y=0; let fx=0,fy=0; if(c0>1.5&&Math.abs(X)<8&&Math.abs(Y)<8){ const sub=(l,r)=>{ const q=l+r-2*m; return q>1e-3?Math.max(-.5,Math.min(.5,(l-r)/2/q)):0; }; fx=sub(cost(a,B,X-1,Y),cost(a,B,X+1,Y)); fy=sub(cost(a,B,X,Y-1),cost(a,B,X,Y+1)); if(!X&&!Y&&m>c0*.98&&Math.hypot(fx,fy)<.12) fx=fy=0; } S.g[0]+=(X+fx)/64; S.g[1]+=(Y+fy)/64; if(m>34) S.clear(); };   // 景色ががらりと変わったら、付け直す
+  const tick=()=>{ if(!ok()) return; if(run()&&v.currentTime!==T){ T=v.currentTime; move(); } if(S.dirty&&run()){ W=box.clientWidth||W; lay(); }
+    if(run()){ let n=0; for(const l of S.M.values()){ l.px+=(l.x-l.px)*.35; l.py+=(l.y+(l.dy||0)-l.py)*.35; const x=l.px+S.g[0], y=l.py+S.g[1], out=x<-.02||y<-.02||x>1.02||y>1.02; if(x<-.3||y<-.3||x>1.3||y>1.3){ S.del(l); continue; } if(l.on&&!out) n++; const cl=(p,b)=>b>=1?.5:Math.max(b/2,Math.min(1-b/2,p)); l.cx=out?x:cl(x,l.bx||0); l.cy=out?y:cl(y,l.by||0); l.e.style.transform=`translate(${(l.cx*W).toFixed(1)}px,${(l.cy*W).toFixed(1)}px) translate(-50%,-50%) rotate(${((l.a||0)*57.3).toFixed(1)}deg)`; l.e.style.visibility=out?'hidden':''; }
+      if(performance.now()>S.hold){ const h=n>0; if(tx.hidden!==h) tx.hidden=h; if(!h&&tx.textContent!==SC_OB) tx.textContent=SC_OB; } } requestAnimationFrame(tick); };
+  // 言葉
+  const words=async()=>{ const [s,sx]=lkCv(512,512), f=document.createElement('canvas'), fx=f.getContext('2d',{willReadFrequently:true}); let p=null, z=-1; while(ok()&&OCW!==false){ if(!OCR||!run()){ await scWait(150); continue; }
+      const H=Math.min(1280,Math.max(512,Math.min(v.videoWidth,v.videoHeight)/SCZ.d&~1)), g=[...S.g], rs=z!==S.z||!p; z=S.z; if(f.width!==H) f.width=f.height=H; lkSq(v,0,0,1,f,fx); sx.drawImage(f,0,0,512,512); const a=fx.getImageData(0,0,H,H).data, b=sx.getImageData(0,0,512,512).data;
+      const r=await ocAsk({type:'links',full:a,W:H,H,small:b,w:512,h:512,min:H*.02,ms:220,reset:rs,dx:rs?0:(g[0]-p[0])*H,dy:rs?0:(g[1]-p[1])*H},[a.buffer,b.buffer]); if(!ok()) return; if(!r||z!==S.z){ await scWait(50); continue; } p=g;
+      const L=r.words.map(w=>({...w,n:w.k.length,c:w.h/H})).filter(w=>w.p>=.6&&!OCNO.has(w.k)&&w.n>=(w.c>=.08?1:/^[a-z0-9]+$/.test(w.k)?w.c>=.045?3:5:w.c>=.035?2:3)).sort((x,y)=>y.c*Math.min(y.n,8)*(1+y.f/14)-x.c*Math.min(x.n,8)*(1+x.f/14)).slice(0,LK_MAX);
+      const Q=await Promise.all(L.map(w=>w.k in S_T?S_T[w.k]:ocAsk({type:'title',k:w.k}).then(t=>{ if(!t) return null; if(t.title===null) OCNO.add(w.k); return S_T[w.k]=t.title; }))); if(!ok()) return; if(z!==S.z||v.paused) continue; const on=new Set();
+      L.forEach((w,i)=>{ const t=Q[i]; if(!t||on.has(t)) return; on.add(t); const q=w.q.map(([x,y])=>[x/H-g[0],y/H-g[1]]); S.put(t,{txt:1,w:w.w,k:w.k,q,x:(q[0][0]+q[2][0])/2,y:(q[0][1]+q[2][1])/2,a:w.v?w.t-Math.PI/2:w.t,v:w.v,h:w.c}); });
+      for(const l of [...S.M.values()]) if(l.txt&&!on.has(l.t)&&++l.miss>(r.left?5:2)) S.del(l);
+      await scWait(S.mv<2&&!r.left?250:20); } };
+  // モノ
+  const things=async()=>{ const [c,x]=lkCv(224,224); let k=0, R=0, still=0; while(ok()&&EYW!==false){ if(!EYR||!run()){ await scWait(150); k=0; continue; }
+      const [X,Y,K]=LK_EYE[k], g=[...S.g], z=S.z; lkSq(v,X,Y,K,c,x); const e=await eyLook(c).catch(()=>null); if(!ok()) return; if(z!==S.z||v.paused){ k=0; continue; }
+      if(e){ const m=!k&&emNear(e.v)[0], o=m&&m[0]>=EM_SAME?[m[1],wdGet()[m[1]]]:null, t=o?o[0]:e.c>=(k?LK_SURE:.4)?e.titles[0]:'';
+        if(t){ const l=S.M.get(t), cx=X+K/2-g[0], cy=Y+K/2-g[1], wt=e.c/K/K, p=l&&l.R===R?l.wt:0; S.put(t,{w:o?o[1][0]:t.replace(/ \(.*$/,''),x:p?(l.x*p+cx*wt)/(p+wt):cx,y:p?(l.y*p+cy*wt)/(p+wt):cy,wt:p+wt,R,s:p?l.s:K,sx:p?l.sx:cx,sy:p?l.sy:cy,pr:o?o[1]:null}); } }
+      if(++k===LK_EYE.length){ k=0; for(const l of [...S.M.values()]) if(!l.txt&&l.R<R-1) S.del(l); R++; still=S.mv<2?still+1:0; } await scWait(still>1?250:10); } };
+  // 押す：指の近く（28px まで）の、いちばん近いリンク
+  let hit=null; const at=(X,Y)=>{ const r=box.getBoundingClientRect(); let b=null, bd=28; for(const l of S.M.values()){ if(!l.on||l.e.style.visibility) continue; const x=X-r.left-l.cx*W, y=Y-r.top-l.cy*W, c=Math.cos(l.a||0), s=Math.sin(l.a||0), d=Math.hypot(Math.max(0,Math.abs(x*c+y*s)-l.bw/2),Math.max(0,Math.abs(-x*s+y*c)-l.bh/2)); if(d<bd){ bd=d; b=l; } } return b; };
+  box.onpointerdown=e=>{ hit=at(e.clientX,e.clientY); }; box.onclick=e=>{ e.preventDefault(); const l=e.detail?hit:[...S.M.values()].find(l=>l.e===e.target.closest('.lk')); hit=null; if(l&&!v.paused) go(l); };
+  tick(); words(); things(); return S; }
+const S_T=Object.create(null);   // 言葉 → 記事名（引いたものをおぼえておく）
+// 押したリンクのまわりの写真（図鑑と呼び出しの画面に使う）
+function lkPic(v,l){ const g=LKS.g, z=Math.min(v.videoWidth,v.videoHeight)/SCZ.d; if(l.txt) return ocPic(v,{W:1,q:l.q.map(([x,y])=>[x+g[0],y+g[1]])},v.videoWidth,v.videoHeight,0,SCZ.d); const [c,x]=lkCv(512,512), cl=p=>Math.max(0,Math.min(1-l.s,p-l.s/2)); x.drawImage(v,(v.videoWidth-z)/2+cl(l.sx+g[0])*z,(v.videoHeight-z)/2+cl(l.sy+g[1])*z,z*l.s,z*l.s,0,0,512,512); return c; }
+const lkAsk=async(l,c)=>{ if(l.txt) return scWord(l); if(l.pr) return {w:l.pr[0],title:l.t,k:l.t,proof:l.pr[3],shelf:l.pr[6]||'',alt:[]}; const r=await scAskAI(c,0,[l.t]); return r.off?{say:'今日はもう、挑めません\nまた明日、写してください'}:r; };
+// 「撮る」を押したとき、まん中に大きく写っている言葉（字の高さが、画面の幅の4.5%以上）。なければモノを見分ける
+function lkMid(){ const S=LKS; let b=null, bd=1; if(S) for(const l of S.M.values()){ if(!l.txt||l.h<.045) continue; const X=.5-l.x-S.g[0], Y=.5-l.y-S.g[1], t=l.v?l.a+Math.PI/2:l.a, c=Math.cos(t), s=Math.sin(t), w=Math.hypot(l.q[1][0]-l.q[0][0],l.q[1][1]-l.q[0][1]), d=Math.hypot(Math.max(0,Math.abs(X*c+Y*s)-w/2),Math.max(0,Math.abs(-X*s+Y*c)-l.h/2))/l.h; if(d<bd){ bd=d; b=l; } } return b; }
+""")
+rep("ocOn(); TXW=null; TXH=''; const el=$('#scan')", "ocOn(); LKS=null; const el=$('#scan')")
+rep('<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg>', '<div class="lks"></div>')
+cut("  $('#scan .sc-cam svg').innerHTML='';", "function scPinch(", "  if(LKS) LKS.clear(); }\n")
+rep("ocLoop(v,my,tx,el.querySelector('.sc-cam svg'));", "lkStart(v,cam,tx,my,l=>shot(l));")
+cut("  b.onclick=async()=>{ if(b.disabled) return;", "async function scShot(f){", r"""  // l：押したリンク。なければ「撮る」
+  async function shot(l){ if(b.disabled) return; b.disabled=true; scAudio(); const W=l?null:lkMid(), sq=scSq(v,v.videoWidth,v.videoHeight,SCZ.d); let c=l||W?lkPic(v,l||W):sq; v.pause(); tx.hidden=false; LKS.hold=1e15; if(l){ l.e.classList.add('hit'); cam.classList.add('pick'); tx.textContent=l.w; loadTitle(l.t).catch(()=>{}); } else { cam.classList.add('on'); tx.textContent=W?W.w:'見分けています…'; }
+    const r=l?await lkAsk(l,c):W?await scRead(W,sq):await scName(c); if(r.sq) c=sq; if(my!==SCT) return; cam.classList.remove('on');
+    if(r.say){ if(r.off){ scStop(); scIdle(r.say); return; } tx.innerHTML=scEr(r.say); scBuzz(); } else { tx.textContent=r.w; if(await scPick({...r,pic:c,...(l?{fix:1}:{})},r.title,c,my)) return; }
+    if(my!==SCT) return; cam.classList.remove('pick'); LKS.clear(); LKS.hold=tx.querySelector('.sc-er')?performance.now()+4000:0; v.play().catch(()=>{}); if(SCZ.d!==Math.max(1,SCZ.z/SCZ.n)) scZoomDraw(); b.disabled=false; }
+  b.onclick=()=>shot(); }
+""")
+rep("if(!w.txt) emSave(t,w.v,w.fix);", "if(!w.txt&&w.v) emSave(t,w.v,w.fix);")
+_i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
+.sc-txt[hidden]{display:none}.lks{position:absolute;inset:0;z-index:2;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.lk{position:absolute;left:0;top:0;padding:.08em .22em;border-radius:3px;background:#fff;color:#36c;font-weight:700;line-height:1.25;white-space:nowrap;text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.14em;opacity:0;transition:opacity .15s;will-change:transform;-webkit-touch-callout:none}
+.lk.v{writing-mode:vertical-rl;text-underline-position:left;padding:.22em .08em}.lk.on{opacity:1}.lk.been{color:#6a60b0}.lk:focus-visible{outline:3px solid #ffe14d}
+.sc-cam.pick .lk:not(.hit),.sc-cam.on .lk{opacity:0}.lk.hit{background:#36c;color:#fff}
+@media (prefers-reduced-motion:reduce){.lk{transition:none}}
+""" + s[_i + 1:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
