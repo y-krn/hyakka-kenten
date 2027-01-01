@@ -1,0 +1,55 @@
+# 必殺技のもとになる記事の一文を選び、手で作った必殺技の言葉を数えて、キャッシュに置く（preview.yml と deploy-api.yml が使う）
+#   もとの表か道具が変わったときだけ動く。一文は約15分、数えるだけなら約1分。終わったらプレビューを出し直す
+#   プレビューの公開とは別に動かすので、途中で次のプッシュがあっても止まらない
+name: 必殺技の一文を作る
+on:
+  workflow_dispatch:
+  workflow_call:   # 本番の公開（deploy-api.yml）の前に、いつも呼ばれる。できていれば数秒で終わる
+  push:
+    branches: [preview]
+    paths: [data.lock, tools/quote_build.py, tools/shelf.txt, tools/fine.txt, tools/fields.txt, tools/daily.txt, tools/hissatsu.txt, .github/workflows/quote.yml]
+concurrency:
+  group: quote-${{ github.ref_name }}
+jobs:
+  quote:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: q
+        uses: actions/cache@v4
+        with:
+          path: /tmp/quote
+          key: quote-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/shelf.txt', 'tools/fine.txt', 'tools/fields.txt', 'tools/daily.txt') }}
+      - id: h
+        uses: actions/cache@v4
+        with:
+          path: /tmp/hcount
+          key: hcount-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/hissatsu.txt') }}
+      - name: 正本の本文と、数える道具を用意する
+        if: steps.q.outputs.cache-hit != 'true' || steps.h.outputs.cache-hit != 'true'
+        run: |
+          sh tools/getdata.sh /tmp/data
+          mkdir -p /tmp/txt /tmp/quote /tmp/hcount
+          gh release download "src-$(python3 -c 'import json;print(json.load(open("/tmp/data/meta.json"))["asof"])')" -R "$GITHUB_REPOSITORY" -p 'text-*.jsonl.zst' -D /tmp/txt
+          python3 -m venv /tmp/qv && /tmp/qv/bin/pip -q install pyahocorasick==2.3.1 zstandard
+      - name: 一文を選ぶ（約15分）
+        if: steps.q.outputs.cache-hit != 'true'
+        run: /tmp/qv/bin/python tools/quote_build.py /tmp/data /tmp/txt /tmp/quote/quote.json.gz
+      - name: 手で作った必殺技の言葉を数える（約1分）
+        if: steps.h.outputs.cache-hit != 'true'
+        run: /tmp/qv/bin/python tools/quote_build.py count /tmp/txt /tmp/hcount/h.json.gz
+  redeploy:
+    needs: quote
+    if: github.ref_name == 'preview'
+    permissions:
+      actions: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: プレビューを出し直す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run preview.yml -R "$GITHUB_REPOSITORY" --ref preview
