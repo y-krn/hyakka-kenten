@@ -6212,6 +6212,11 @@ _i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
 @media (prefers-reduced-motion:reduce){.lk{transition:none}.lk.new b,.sc-cam.live::before,.sc-cam.live::after,.lk.hit::after{animation:none!important}.lk.new::before,.lk.new::after,.sc-cam.live::before{display:none}}
 """ + s[_i + 1:]
 
+# ---- 257. 「データの扱い」を今の遊び方に合わせる（2027-01-01）：カメラの入口の一言に説明へのリンクを足し、名前が公開されることを入れる所で知らせる
+rep("写真を画像AIに送って調べることがあります</div>", "写真を画像AIに送って調べることがあります　<a href=\"privacy.html\" style=\"color:inherit;white-space:nowrap\">データの扱い</a></div>")
+rep('placeholder="あなたの名前" aria-label="あなたの名前" value="${esc(nm)}"', 'placeholder="みんなに見える名前" aria-label="みんなに見える名前" value="${esc(nm)}"')
+rep("入力は記事を探すためだけに使い、サーバーには送りません。", "入力は記事を探すためだけに使い、百科拳典のサーバーには送りません。出身地が一覧にないときだけ、日本語版Wikipediaで探します。")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
