@@ -6265,6 +6265,12 @@ print('engine', len(eng))
 #   置く場所は元の <script> と同じ（同期で読み込むので、動く順番は変わらない）。PLiCy 版も同じ game.js を使う
 import hashlib
 html = open(dst, encoding='utf-8').read()
+# 計測なしの印（2027-01-01）：保存を禁じたブラウザ（よそのサイトに埋め込まれたときなど）でも止まるよう、このタブの名前（window.name）にも付ける。
+#   この行は engine.mjs にも入るので、サーバーの計算の部品を変えないよう、画面の側だけをここで置き換える
+_a = """const NOSTAT=(()=>{ try{ const q=new URLSearchParams(location.search).get('nostat'); if(q==='1') localStorage.setItem('hk-nostat','1'); if(q==='0') localStorage.removeItem('hk-nostat'); return localStorage.getItem('hk-nostat')==='1'; }catch(_){ return false; } })();"""
+_b = """const NOSTAT=(()=>{ const K='hk-nostat', q=new URLSearchParams(location.search).get('nostat'); if(q==='1') window.name=K; if(q==='0'&&window.name===K) window.name=''; try{ if(q==='1') localStorage.setItem(K,'1'); if(q==='0') localStorage.removeItem(K); return q==='1'||window.name===K||localStorage.getItem(K)==='1'; }catch(_){ return window.name===K; } })();"""
+assert html.count(_a) == 1
+html = html.replace(_a, _b)
 i = html.index('<script>\nconst NOSTAT='); j = html.index('</script>', i)
 code = html[i + 8:j]
 gv = hashlib.sha1(code.encode('utf-8')).hexdigest()[:10]
