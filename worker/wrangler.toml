@@ -16,6 +16,10 @@ routes = [
 DATA_BASE = "https://hyakkakenten.com/data/"
 ALLOWED_ORIGINS = "https://hyakkakenten.com,https://html5.plicy.net,https://y-krn.github.io,http://localhost:8765"
 
+# スキャン：写真に写ったモノを見分ける画像AI（Workers AI。1日の上限は src/index.js の SEE_MAX）
+[ai]
+binding = "AI"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "hyakka-kenten"

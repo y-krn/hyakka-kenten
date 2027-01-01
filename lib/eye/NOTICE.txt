@@ -1,0 +1,13 @@
+「スキャン」で、スマホの中でモノを見分ける部品（worker.mjs と同じ場所に置く）
+
+eye.onnx.gz / eye.json
+  Vision Transformer Ti/16（AugReg、ImageNet-21k で学習済み）。Copyright Google LLC. Licensed under the Apache License, Version 2.0（LICENSE-APACHE-2.0.txt）
+  https://github.com/google-research/vision_transformer
+  変えた点：重みを8ビットにした／最後の層を外し、tools/shelf.txt の記事名を答える層と、文字の写った写真を見つける層を足した（作り方：tools/eye/）
+  足した層の学習には、次のものを使った。写真そのものは、このリポジトリにもゲームにも入っていない
+    ・SigLIP 2 B/32 256（Google、Apache License 2.0）の答え
+    ・Open Images V5/V7 の写真（一覧では CC BY 2.0）と、人が付けた印（Google、CC BY 4.0） https://storage.googleapis.com/openimages/web/index.html
+
+ort.wasm.bundle.min.mjs / ort-wasm-simd-threaded.wasm（公開のときに npm から取ってくる）
+  ONNX Runtime Web 1.31.1。Copyright (c) Microsoft Corporation. MIT License
+

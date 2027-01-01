@@ -7,12 +7,19 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['worker/**', 'index.html', 'game.js', 'privacy.html', '_headers', 'data/**', 'data.lock', 'tools/getdata.sh', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
+    paths: ['worker/**', 'index.html', 'game.js', 'privacy.html', '_headers', 'data/**', 'data.lock', 'tools/getdata.sh', 'lib/**', 'tools/hissatsu.txt', 'tools/daily.txt', 'tools/fields.txt', 'tools/shelf.txt', 'tools/fine.txt', 'tools/quote_build.py', 'tools/stat_build.mjs', 'tools/scan_names.py', 'tools/ocr_model.py', 'tools/ocr_chars.txt', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
 concurrency:
   group: deploy
   cancel-in-progress: false
 jobs:
+  quote:   # 必殺技のもとになる一文。もとの表が変わったときだけ約15分かかる
+    if: ${{ vars.D1_DATABASE_ID != '' }}
+    permissions:
+      contents: read
+      actions: write
+    uses: ./.github/workflows/quote.yml
   deploy:
+    needs: quote
     if: ${{ vars.D1_DATABASE_ID != '' }}
     runs-on: ubuntu-latest
     defaults:
@@ -43,6 +50,38 @@ jobs:
           cp ../index.html ../game.js ../_headers ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
           # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
           (cd .. && sh tools/getdata.sh worker/public/data)
+      - name: 必殺技のもとになる記事の一文（上の quote が用意したもの。なければ公開を止める）
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/quote
+          key: quote-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/shelf.txt', 'tools/fine.txt', 'tools/fields.txt', 'tools/daily.txt') }}
+          fail-on-cache-miss: true
+      - name: 手で作った必殺技の言葉の、記事の数（同じく quote.yml が作る）
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/hcount
+          key: hcount-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/hissatsu.txt') }}
+          fail-on-cache-miss: true
+      - name: 新しい能力値と、必殺技とその一文を、記事データに書き込む（preview.yml と同じ）
+        run: node ../tools/stat_build.mjs public/data /tmp/quote/quote.json.gz /tmp/hcount/h.json.gz
+      - name: スマホの中でモノを見分ける部品を置く（計算の部品は onnxruntime-web、MIT）
+        run: |
+          mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/
+          (cd /tmp/ort && npm pack onnxruntime-web@1.31.1 --silent && tar -xzf onnxruntime-web-1.31.1.tgz)
+          cp /tmp/ort/package/dist/ort.wasm.bundle.min.mjs /tmp/ort/package/dist/ort-wasm-simd-threaded.wasm public/lib/eye/; ls -la public/lib/eye
+      - name: カメラの文字を読む部品を置く（PP-OCRv6 small、Apache-2.0。計算の部品は lib/eye のものを使う。NOTICE.txt に書いた版と合わせる）
+        run: |
+          mkdir -p public/lib/ocr && cp ../lib/ocr/* public/lib/ocr/
+          python3 -m venv /tmp/ocr && /tmp/ocr/bin/pip -q install onnx numpy && /tmp/ocr/bin/pip -q download rapidocr==3.10.1 --no-deps -d /tmp/ocr/whl
+          /tmp/ocr/bin/python ../tools/ocr_model.py /tmp/ocr/whl/rapidocr-3.10.1-*.whl public/lib/ocr; ls -la public/lib/ocr
+      - name: 「スキャン」の辞書を作る（重いので Git には入れない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 辞書：配布データと同じ時点の、正本の転送ページの一覧（別名 → 記事名）から作る
+          gh release download "src-$(python3 -c 'import json;print(json.load(open("public/data/meta.json"))["asof"])')" -R "$GITHUB_REPOSITORY" -p 'red-*.tsv.zst' -D /tmp/red
+          zstd -dc /tmp/red/red-*.tsv.zst | python3 ../tools/scan_names.py public/data
+          echo "配るファイル $(find public -type f | wc -l)（上限 20000）"
       - name: デプロイ
         run: npx wrangler deploy
       - name: 秘密の値を設定

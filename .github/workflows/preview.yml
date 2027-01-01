@@ -1,6 +1,7 @@
 # 試作版：preview ブランチに push すると、本番を変えずに「プレビュー用URL」へ上げる
 #   https://preview-hyakka-kenten-api.y-krn.workers.dev/
-#   本番（hyakkakenten.com）はそのまま。王座戦などのデータは本番と同じものを使う
+#   本番（hyakkakenten.com）はそのまま。データベースはプレビュー専用（hyakka-kenten-preview）なので、王座戦などを気兼ねなく試せる
+#   プレビュー用データベースの初期化・試験用データは、ワークフロー「プレビュー用データベース」で
 name: 試作版のプレビュー
 on:
   workflow_dispatch:
@@ -25,12 +26,48 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - name: D1のIDを設定
-        run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${{ vars.D1_DATABASE_ID }}/" wrangler.toml
+      - name: D1のIDを設定（プレビュー専用のデータベース）
+        run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/4ad2e00e-41a9-4c25-926e-e068a61c78a3/; s/database_name = \"hyakka-kenten\"/database_name = \"hyakka-kenten-preview\"/" wrangler.toml
       - name: 配るファイルを public/ に集める
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p public
-          cp ../index.html ../manifest.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
-          cp -r ../data public/data
+          cp ../index.html ../game.js ../_headers ../privacy.html ../*.webmanifest ../robots.txt ../sitemap.xml ../*.png ../favicon.ico public/
+          # 記事データ：Git には入れず、data.lock に書いた配布データ（Releases の data-…）から取り出す（百科ダンジョンのつながりとお題も入っている）
+          (cd .. && sh tools/getdata.sh worker/public/data)
+          echo "配るファイル $(find public -type f | wc -l)"
+      - name: 必殺技のもとになる記事の一文（quote.yml が作ってキャッシュに置く。作り直している間は、ひとつ前のものを使う）
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/quote
+          key: quote-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/shelf.txt', 'tools/fine.txt', 'tools/fields.txt', 'tools/daily.txt') }}
+          restore-keys: quote-
+      - name: 手で作った必殺技の言葉の、記事の数（同じく quote.yml が作る）
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/hcount
+          key: hcount-${{ hashFiles('data.lock', 'tools/quote_build.py', 'tools/hissatsu.txt') }}
+          restore-keys: hcount-
+      - name: 新しい能力値と、必殺技とその一文を、記事データに書き込む（deploy-api.yml と同じ）
+        run: node ../tools/stat_build.mjs public/data /tmp/quote/quote.json.gz $(ls /tmp/hcount/h.json.gz 2>/dev/null || true)
+      - name: スマホの中でモノを見分ける部品を置く（計算の部品は onnxruntime-web、MIT）
+        run: |
+          mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/
+          (cd /tmp/ort && npm pack onnxruntime-web@1.31.1 --silent && tar -xzf onnxruntime-web-1.31.1.tgz)
+          cp /tmp/ort/package/dist/ort.wasm.bundle.min.mjs /tmp/ort/package/dist/ort-wasm-simd-threaded.wasm public/lib/eye/; ls -la public/lib/eye
+      - name: カメラの文字を読む部品を置く（PP-OCRv6 small、Apache-2.0。計算の部品は lib/eye のものを使う。NOTICE.txt に書いた版と合わせる）
+        run: |
+          mkdir -p public/lib/ocr && cp ../lib/ocr/* public/lib/ocr/
+          python3 -m venv /tmp/ocr && /tmp/ocr/bin/pip -q install onnx numpy && /tmp/ocr/bin/pip -q download rapidocr==3.10.1 --no-deps -d /tmp/ocr/whl
+          /tmp/ocr/bin/python ../tools/ocr_model.py /tmp/ocr/whl/rapidocr-3.10.1-*.whl public/lib/ocr; ls -la public/lib/ocr
+      - name: 「スキャン」の辞書を作る（重いので Git には入れない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 辞書：配布データと同じ時点の、正本の転送ページの一覧（別名 → 記事名）から作る
+          gh release download "src-$(python3 -c 'import json;print(json.load(open("public/data/meta.json"))["asof"])')" -R "$GITHUB_REPOSITORY" -p 'red-*.tsv.zst' -D /tmp/red
+          zstd -dc /tmp/red/red-*.tsv.zst | python3 ../tools/scan_names.py public/data
+          echo "配るファイル $(find public -type f | wc -l)（上限 20000）"
       - name: プレビュー用URLに上げる（本番には出さない）
-        run: npx wrangler versions upload --preview-alias preview
+        run: npx wrangler versions upload --preview-alias preview --var SEE_MAX:1000   # 画像AIの無料枠は本番と分け合う（本番 8500）
