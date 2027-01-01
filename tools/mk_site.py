@@ -5970,11 +5970,11 @@ rep("${mark(l.s)}${fnOf(l)}", "${mark(l.mv&&l.mv[9]!==undefined&&SQ[l.side?bi:ai
 RUSH = os.environ.get('HK_RUSH', '1') != '0'
 # --- 計算（どちらの形でも入れておく。run を渡さない試合は、今までと同じ） ---
 rep("maxhp:s[0],hp:hp0(i,s[0]),atk", "maxhp:RN&&i!==RN.i?Math.max(1,Math.round(s[0]*RN.s)):s[0],hp:RN?(i===RN.i?RN.hp:Math.max(1,Math.round(s[0]*RN.s))):hp0(i,s[0]),atk")
-rep("function simulate(ai,bi,opt={}){ disamb(ai,bi); ", "// opt.run：勝ち抜き戦の1試合 {i 遊び手, hp 始まりの体力, s 相手の体力の倍率, a 相手の攻撃の倍率, c 会心の割合, hit 何手目のあとに必殺技を打つか（-1 は打たない）}\nfunction simulate(ai,bi,opt={}){ const RN=opt.run; if(!RN) disamb(ai,bi); ")
+rep("function simulate(ai,bi,opt={}){ disamb(ai,bi); ", "// opt.run：勝ち抜き戦の1試合 {i 遊び手, hp 始まりの体力, s 相手の体力の倍率, a 相手の攻撃の倍率, c・f 遊び手・相手の会心の割合, hit 何手目のあとに必殺技を打つか（-1 は打たない）}\nfunction simulate(ai,bi,opt={}){ const RN=opt.run; if(!RN) disamb(ai,bi); ")
 rep("hand=x=>!!ST&&x.i===ST.i,", "hand=x=>!!ST&&x.i===ST.i||!!RN&&x.i===RN.i,")
 rep("const act=(x,y,tick)=>{ x.n++; let [mv,tag]=hand(x)", "const act=(x,y,tick,sk)=>{ x.n++; let [mv,tag]=sk?[sk,'']:!RN&&hand(x)")
 rep("*(hand(x)?SKC[x.n-1]:1))", "*(sk?RSP.sk:hand(x)?SKC[x.n-1]:1))")
-rep("    if(x.first&&riv&&d>0)", "    let cr=0; if(RN&&d>0){ if(x.i!==RN.i) d=Math.max(1,Math.round(d*RN.a)); if(!sk&&hash(F[x.i][2]+'>'+F[y.i][2]+'#'+x.n)%1000<RN.c*1000){ cr=1; d*=2; } }\n    if(x.first&&riv&&d>0)")
+rep("    if(x.first&&riv&&d>0)", "    let cr=0; if(RN&&d>0){ if(x.i!==RN.i) d=Math.max(1,Math.round(d*RN.a)); if(!sk&&hash(F[x.i][2]+'>'+F[y.i][2]+'#'+x.n)%1000<(x.i===RN.i?RN.c:RN.f)*1000){ cr=1; d*=2; } }\n    if(x.first&&riv&&d>0)")
 rep("    return {d,line,mv}; };", "    return {d,line,mv,cr}; };")
 rep("aim0=aim();\n", """aim0=aim();
   /* 勝ち抜き戦：遊び手の必殺技は、押した瞬間（acts 手目のあと）に割り込む */
@@ -5988,11 +5988,11 @@ rep("mv:r.mv}); if(r.mv) used[x.i].push(r.mv[1]);", "mv:r.mv}); acts++; if(r.mv)
 rep("log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } }", "log[log.length-1].aim=aim(!hand(x)&&res.length>1&&res[0][0]===x); } if(RN) cut(); }")
 rep("h0,riv,used,summoned,...(", "h0,riv,used,summoned,...(RN?{aimA}:{}),...(")
 rep("function analyze(ai,bi,lite,st,hp0){", r"""/* ---------- 勝ち抜き戦 ---------- */
-// hp・at：k人目の相手の体力と攻撃の倍率。heal：勝つたびに戻る体力。cr：会心（2倍）の割合。sk：必殺技の倍率（2027-01-01 測った。docs/balance.md）
-const RSP={hp:k=>.3+.015*k,at:k=>1+.02*k,heal:.3,cr:.2,sk:1.2};
+// hp・at：k人目の相手の体力と攻撃の倍率。heal：勝つたびに戻る体力。cr：会心（2倍）の割合。calm：はじめの何人かは会心を出さない（撮ってすぐ一撃で終わらないように）。sk：必殺技の倍率（2027-01-01 測った。docs/balance.md）
+const RSP={hp:k=>.3+.015*k,at:k=>1+.02*k,heal:.3,cr:.2,calm:3,sk:1.2};
 // 遊び手 pi が、相手の並び L に順に挑む。hit：必殺技を打った所 [何人目（0から）, 何手目のあと]。fights は見せるための全試合
 function rush(pi,L,hit){ const max=F[pi][3][0], fights=[]; let hp=max, n=0, foe=null;
-  for(let k=0;k<L.length;k++){ const f=L[k]; if(f.i===pi) continue; const r=simC(pi,f.i,{noRiv:true,run:{i:pi,hp,s:RSP.hp(k),a:RSP.at(k),c:RSP.cr,hit:hit&&hit[0]===k?hit[1]:-1}}); fights.push({k,f,r}); if(r.w!==pi){ foe=f; break; } n++; hp=Math.min(max,r.hp[0]+Math.round(max*RSP.heal)); }
+  for(let k=0;k<L.length;k++){ const f=L[k]; if(f.i===pi) continue; const r=simC(pi,f.i,{noRiv:true,run:{i:pi,hp,s:RSP.hp(k),a:RSP.at(k),c:RSP.cr,f:k<RSP.calm?0:RSP.cr,hit:hit&&hit[0]===k?hit[1]:-1}}); fights.push({k,f,r}); if(r.w!==pi){ foe=f; break; } n++; hp=Math.min(max,r.hp[0]+Math.round(max*RSP.heal)); }
   return {n,foe,fights,max}; }
 // その日の相手をまとめて読む（data/r/番号.json.gz）→ [{i 番号, t 記事名, w 一言, g ジャンル, d 出す名前}]
 const RSL={};

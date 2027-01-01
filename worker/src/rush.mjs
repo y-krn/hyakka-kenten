@@ -31,7 +31,7 @@ export async function day(X, env, req, ctx) {
   try { const h = await caches.default.match(CK + d); if (h) return X.json(env, req, await h.json()); } catch (_) {}
   await tables(env);
   const [b, r] = await env.DB.batch([env.DB.prepare('SELECT * FROM rush_best WHERE day = ?').bind(d), env.DB.prepare('SELECT id, day, display, name, n, foe, at FROM rush_runs ORDER BY id DESC LIMIT 12')]);
-  const body = { k: 'd' + d, no: lineNo(d), champ: pub(b.results[0]), recent: r.results.filter(x => x.day === d && x.n !== null).slice(0, 5).map(x => ({ id: x.id, display: x.display, name: x.name, n: x.n, foe: x.foe || '', at: x.at })) };
+  const body = { k: 'd' + d, no: lineNo(d), champ: pub(b.results[0]), recent: r.results.filter(x => x.day === d && x.n > 0).slice(0, 5).map(x => ({ id: x.id, display: x.display, name: x.name, n: x.n, foe: x.foe || '', at: x.at })) };
   try { const p = caches.default.put(CK + d, new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=10' } })); if (ctx) ctx.waitUntil(p); } catch (_) {}
   return X.json(env, req, body);
 }
