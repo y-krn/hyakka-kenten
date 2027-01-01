@@ -6,6 +6,7 @@
 //   GET  /api/day              … 今日の王者（/api/day/past は、きのうまでの「その日の王者」）
 //   POST /api/field/name       … {reign, name, client} 自分が取った王座に名前を刻む
 //   POST /api/field/challenge  … {title, field, champ, name, client, proof} でその分野の王者との試合を始める（src/field.mjs）
+//   GET  /api/rush             … 勝ち抜き戦：今日の相手の番号と今日の王者（/past はきのうまで。POST の /start・/end・/name は src/rush.mjs）
 //   POST /api/field/strike     … {id, n, client} で必殺技を打った回を送り、勝敗を受け取る
 //   POST /api/report            … {reason, a, b, target, fact?, fix?, text?, url?} 利用者からの報告（数字や事実の誤り・内容が不適切）
 //   GET  /api/holds             … 報告を受けて、確かめるまで今日の一戦とランダムに出さない記事
@@ -34,6 +35,7 @@ import { NAMES, BRANDS, NAMED, TITLES, TAILS } from './mono.mjs';
 import { tail } from './tail.mjs';
 import { eye, eyeHas, shelfT } from './eye.mjs';
 import * as FL from './field.mjs';
+import * as RS from './rush.mjs';
 
 const SEED = '東京タワー';                 // 王者がいないときの初代
 const MAX_NAME = 16;
@@ -532,7 +534,7 @@ async function hide(env, req) {
   const b = await req.json();
   if (b.challenge) await env.DB.prepare("UPDATE challenges SET name = '（非表示）' WHERE id = ?").bind(b.challenge).run();
   if (b.reign) await env.DB.prepare("UPDATE reigns SET holder = '（非表示）' WHERE id = ?").bind(b.reign).run();
-  await FL.hide(env, b);
+  await FL.hide(env, b); await RS.hide(env, b);
   if (b.dh && b.dh.week && b.dh.w) await env.DB.prepare("UPDATE dh_win SET name = '（非表示）' WHERE week = ? AND w = ?").bind(String(b.dh.week), String(b.dh.w)).run();   // 今週のダークホースの「見つけた人」
   await env.DB.prepare("INSERT INTO stats (k, n) VALUES ('hall_v', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1").run();   // 王者の殿堂の使い回しを作り直させる
   return json(env, req, { ok: true });
@@ -955,6 +957,7 @@ async function cleanup(env) {
   ]);
   try { await env.DB.prepare("DELETE FROM see_use WHERE day < ? AND who NOT LIKE 'k:%'").bind(now().slice(0, 10)).run(); } catch (_) {}   // スキャン：前の日の回数を消す
   try { await FL.clean(env, ago(25)); } catch (_) {}   // 分野の王座
+  try { await RS.clean(env, ago(25)); } catch (_) {}   // 勝ち抜き戦
   try { await dhTables(env); await env.DB.prepare('DELETE FROM dh_win WHERE week < ?').bind(dhPlus(dhWeek(), -14)).run(); } catch (_) {}   // 今週のダークホース：先週より前の分を消す
   return r.slice(0, 4).map(x => x.meta && x.meta.changes || 0);
 }
@@ -976,6 +979,11 @@ export default {
       if (u.pathname === '/api/hall' && req.method === 'GET') return await hall(env, req, ctx);
       if (u.pathname === '/api/today' && req.method === 'GET') return await todayGet(env, req, ctx);
       if (u.pathname === '/api/challenge' && req.method === 'POST') return await challenge(env, req, ctx);
+      if (u.pathname === '/api/rush' && req.method === 'GET') return await RS.day(FDX, env, req, ctx);
+      if (u.pathname === '/api/rush/past' && req.method === 'GET') return await RS.past(FDX, env, req);
+      if (u.pathname === '/api/rush/start' && req.method === 'POST') return await RS.start(FDX, env, req);
+      if (u.pathname === '/api/rush/end' && req.method === 'POST') return await RS.end(FDX, env, req);
+      if (u.pathname === '/api/rush/name' && req.method === 'POST') return await RS.name(FDX, env, req);
       if (u.pathname === '/api/field' && req.method === 'GET') return await FL.all(FDX, env, req, ctx);
       if (u.pathname === '/api/day' && req.method === 'GET') return await FL.day(FDX, env, req, ctx);
       if (u.pathname === '/api/day/past' && req.method === 'GET') return await FL.past(FDX, env, req);

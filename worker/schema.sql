@@ -71,3 +71,8 @@ CREATE INDEX IF NOT EXISTS fdr_open ON field_reigns(ended_at, field);
 CREATE INDEX IF NOT EXISTS fdc_field ON field_challenges(field, id);
 CREATE INDEX IF NOT EXISTS fdc_ip ON field_challenges(iphash, at);
 CREATE INDEX IF NOT EXISTS fdc_cl ON field_challenges(client, at);
+-- 勝ち抜き戦：1回の挑戦（n＝何連勝か。NULL は途中。foe＝敗れた相手。hk・hh＝必殺技を打った所）と、その日の1位。変換したIPとブラウザの番号は25時間で消す。worker も表がなければ作る（src/rush.mjs）
+CREATE TABLE IF NOT EXISTS rush_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, n INTEGER, foe TEXT, hk INTEGER, hh INTEGER, at TEXT NOT NULL, iphash TEXT NOT NULL, client TEXT);
+CREATE TABLE IF NOT EXISTS rush_best (day TEXT PRIMARY KEY, run INTEGER NOT NULL, title TEXT NOT NULL, display TEXT NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, foe TEXT);
+CREATE INDEX IF NOT EXISTS rsr_cl ON rush_runs(client, at);
+CREATE INDEX IF NOT EXISTS rsr_ip ON rush_runs(iphash, at);
