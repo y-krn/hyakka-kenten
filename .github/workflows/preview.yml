@@ -51,8 +51,6 @@ jobs:
           restore-keys: hcount-
       - name: 新しい能力値と、必殺技とその一文を、記事データに書き込む（試作。本番の deploy-api.yml では動かさない）
         run: node ../tools/stat_build.mjs public/data /tmp/quote/quote.json.gz $(ls /tmp/hcount/h.json.gz 2>/dev/null || true)
-      - name: 勝ち抜き戦の、日替わりの相手の並びを作る（120日ぶん。試作）
-        run: node ../tools/rush_build.mjs public/data
       - name: スマホの中でモノを見分ける部品を置く（計算の部品は onnxruntime-web、MIT）
         run: |
           mkdir -p /tmp/ort public/lib/eye && cp ../lib/eye/* public/lib/eye/

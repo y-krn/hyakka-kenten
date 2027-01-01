@@ -5966,8 +5966,9 @@ rep("${mark(l.s)}${fnOf(l)}", "${mark(l.mv&&l.mv[9]!==undefined&&SQ[l.side?bi:ai
 #   ・体力は次の相手に持ち越し、勝つたびに3割戻る。相手は少しずつ手ごわくなる（RSP）。「会心！」は組み合わせで決まり、何度やっても同じ
 #   ・「必殺！」は1回の挑戦で1度だけ。押した瞬間に打つ。打った所（何人目の、何手目のあと）をサーバーへ送り、何連勝かはサーバーが同じ計算で決める（worker/src/rush.mjs）
 #   ・相手は名前と一言だけ。試合の途中で読ませない・選ばせない。記事を読む案内は、終わったあとに1つだけ
-#   ・元の「今日の王者に1戦で挑む」形は、243〜252番とサーバーの field.mjs にそのまま残してある。下の RUSH を False にする（または HK_RUSH=0 で組み立てる）と戻る
-RUSH = os.environ.get('HK_RUSH', '1') != '0'
+#   ・元の「今日の王者に1戦で挑む」形は、243〜252番とサーバーの field.mjs にそのまま残してある。
+#   ・2027-01-01 作者「何が面白いのこれ？」で取りやめ、画面は元の形に戻した。見返すときは HK_RUSH=1 で組み立て、preview.yml に rush_build.mjs の手順を戻す
+RUSH = os.environ.get('HK_RUSH', '0') == '1'
 # --- 計算（どちらの形でも入れておく。run を渡さない試合は、今までと同じ） ---
 rep("maxhp:s[0],hp:hp0(i,s[0]),atk", "maxhp:RN&&i!==RN.i?Math.max(1,Math.round(s[0]*RN.s)):s[0],hp:RN?(i===RN.i?RN.hp:Math.max(1,Math.round(s[0]*RN.s))):hp0(i,s[0]),atk")
 rep("function simulate(ai,bi,opt={}){ disamb(ai,bi); ", "// opt.run：勝ち抜き戦の1試合 {i 遊び手, hp 始まりの体力, s 相手の体力の倍率, a 相手の攻撃の倍率, c・f 遊び手・相手の会心の割合, hit 何手目のあとに必殺技を打つか（-1 は打たない）}\nfunction simulate(ai,bi,opt={}){ const RN=opt.run; if(!RN) disamb(ai,bi); ")
