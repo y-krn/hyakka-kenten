@@ -1,7 +1,7 @@
 /* 置き場所：別のサイトに載せるときは、HTML 側で window.HK_ORIGIN に本家のアドレスを入れる */
 const HK_SITE=window.HK_ORIGIN||location.origin, HKD=window.HK_ORIGIN?window.HK_ORIGIN+'/':'';
 
-const NOSTAT=(()=>{ try{ const q=new URLSearchParams(location.search).get('nostat'); if(q==='1') localStorage.setItem('hk-nostat','1'); if(q==='0') localStorage.removeItem('hk-nostat'); return localStorage.getItem('hk-nostat')==='1'; }catch(_){ return false; } })();   // 動作確認に使うブラウザは数えない
+const NOSTAT=(()=>{ const K='hk-nostat', q=new URLSearchParams(location.search).get('nostat'); if(q==='1') window.name=K; if(q==='0'&&window.name===K) window.name=''; try{ if(q==='1') localStorage.setItem(K,'1'); if(q==='0') localStorage.removeItem(K); return q==='1'||window.name===K||localStorage.getItem(K)==='1'; }catch(_){ return window.name===K; } })();   // 動作確認に使うブラウザは数えない
 /* ---------- 記事データ：必要になった記事だけを読み込む ---------- */
 const F=[], RV={}; let VER='', N=0, NB=4096, POPULAR=[], EXCL=new Set();
 const fnv=t=>{ let h=0x811c9dc5; for(let k=0;k<t.length;k++){ h^=t.charCodeAt(k); h=Math.imul(h,0x01000193)>>>0; } return h>>>0; };
