@@ -14,7 +14,7 @@ const DISC = '※Wikipediaの記述をもとにした架空の試合です。実
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
 const page = await browser.newPage();
-await page.goto(SITE + '/', { waitUntil: 'domcontentloaded' });
+await page.goto(SITE + '/?today=1', { waitUntil: 'domcontentloaded' });
 // 「今日の一戦」の枠は、組み合わせが決まる前から「準備中」として出ているので、枠ではなく組み合わせ（TD）が決まるのを待つ
 if (!(await page.$('#today'))) { console.log('このページには「今日の一戦」がありません（公開前？）。何もしません'); await browser.close(); process.exit(0); }
 const ok = await page.waitForFunction(() => typeof TD !== 'undefined' && TD && TD.day, null, { timeout: 60000 }).then(() => true).catch(() => false);
