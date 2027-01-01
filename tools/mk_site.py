@@ -6118,6 +6118,7 @@ html.rs-lock,html.rs-lock body{overflow:hidden}
 #   ・前に撮って名前の決まったモノ（hk-look）は、全体の見た目が似ていれば、その名前のリンクが付く
 #   ・読み取りの合間も、画面の動きを小さな白黒の絵で追いかけて、リンクをモノに貼り付ける
 #   ・向けただけでは何も送らない。送るのは、押したリンクの言葉か記事名だけ
+#   ・写真は、押した瞬間の1枚ではなく、直前の数枚からいちばんくっきりしたものを使う（同日 作者「リンク押した時にピントが合ってなくて、ぶれた写真が保存される時がある」）。「撮る」も同じ
 #   ・出る瞬間は「撮る」のスキャンと同じ演出を派手に（同日 作者「いいじゃん。撮る、を押した時のスキャンしてる演出が好き」「真面目にバカに、演出は派手に」）：
 #     向けている間は光の線が走り続け、リンクごとに黄色い四隅がガシッと捕まえ、光が文字を走って青いリンクになる。1つずつ、音を上げながら「ピピピピッ」。同じリンクは8秒以内に出直しても、演出をくり返さない
 rep("lib/ocr/worker.mjs?v='+VER+'&w=5&e='", "lib/ocr/worker.mjs?v='+VER+'&w=6&e='")
@@ -6130,11 +6131,20 @@ cut("async function ocLoop(v,my,tx,ov){", "// 言葉の写真：囲んだ言葉�
 const LK_EYE=[[0,0,1],[.3,.3,.4],[0,0,.4],[.6,.6,.4],[.6,0,.4],[0,.6,.4],[.3,0,.4],[.3,.6,.4],[0,.3,.4],[.6,.3,.4]], LK_SURE=.5, LK_MAX=14;   // 端末の目に見せる順（左・上・大きさ）
 const lkCv=(w,h)=>{ const c=document.createElement('canvas'), x=c.getContext('2d',{willReadFrequently:true}); c.width=w; c.height=h; x.imageSmoothingQuality='high'; return [c,x]; };
 const lkSq=(v,x,y,k,c,g)=>{ const z=Math.min(v.videoWidth,v.videoHeight)/SCZ.d; g.drawImage(v,(v.videoWidth-z)/2+x*z,(v.videoHeight-z)/2+y*z,z*k,z*k,0,0,c.width,c.height); };
+// くっきり度：となりの点との差の差（大きいほど、輪郭がはっきりしている）。g：白黒にする前の絵の入った n×n の画板
+const lkEdge=(g,n)=>{ const d=g.getImageData(0,0,n,n).data, w=n*4; let a=0,b=0,k=0; for(let y=1;y<n-1;y++) for(let x=1;x<n-1;x++){ const i=(y*n+x)*4+1, q=4*d[i]-d[i-4]-d[i+4]-d[i-w]-d[i+w]; a+=q*q; b+=q; k++; } return a/k-(b/k)**2; };
 function lkStart(v,cam,tx,my,go){ const box=cam.querySelector('.lks'), S=LKS={M:new Map(),g:[0,0],mv:0,sc:0,hold:0,box,z:0}, ok=()=>my===SCT&&v.isConnected, run=()=>!v.paused&&v.videoWidth&&!document.hidden&&!ringOn(); let W=box.clientWidth||340;
   // 付ける・動かす。t：記事名。o：{w,k,x,y,a:傾き,v:縦書き,h:字の高さ,q:4すみ,s:切り抜いた大きさ,pr:証し}
   S.put=(t,o)=>{ let l=S.M.get(t); if(l&&l.txt&&!o.txt) return; if(!l||l.w!==o.w||l.v!==o.v){ if(l) l.e.remove(); const e=document.createElement('a'); e.href='#scan'; e.className='lk'+(o.v?' v':''); e.innerHTML=`<b>${esc(o.w)}</b>`; e.draggable=false; box.append(e); l={e,t,px:o.x,py:o.y,on:!1}; S.M.set(t,l); } const f=Math.max(13,Math.min(28,(o.h||.06)*W*.8)); if(Math.abs((l.f||0)-f)>1.5){ l.f=f; l.e.style.fontSize=f+'px'; l.bw=0; } Object.assign(l,o,{miss:0}); l.e.classList.toggle('been',!!DAY&&DAY.met.includes(t)); S.dirty=true; return l; };
   S.del=l=>{ S.M.delete(l.t); l.e.classList.remove('on'); setTimeout(()=>l.e.remove(),200); S.dirty=true; };
   S.clear=()=>{ S.M.clear(); box.textContent=''; S.g=[0,0]; S.z++; S.sc++; };
+  // 直前の映像を、4分の1秒ごとに6枚まで持っておく（端末の中だけ。カメラを閉じると消える）。入れ替えるのは、古いものか、まん中がぼけているもの
+  const KP=[], [tc,tg]=lkCv(240,240), [uc,ug]=lkCv(256,256); let kt=0;
+  const snap=()=>{ const now=performance.now(), H=Math.min(960,Math.min(v.videoWidth,v.videoHeight)/SCZ.d|0), wt=k=>k.z!==S.z||now-k.t>4000?-1:k.e*2**(-(now-k.t)/2000); let k; if(KP.length<6){ const [c,x]=[document.createElement('canvas')].map(c=>[c,c.getContext('2d')])[0]; KP.push(k={c,x}); } else k=KP.reduce((a,b)=>wt(b)<wt(a)?b:a);
+    if(k.c.width!==H) k.c.width=k.c.height=H; lkSq(v,0,0,1,k.c,k.x); tg.drawImage(k.c,(H-240)/2,(H-240)/2,240,240,0,0,240,240); Object.assign(k,{t:now,z:S.z,g:[...S.g],e:lkEdge(tg,240)}); kt=now; return k; };
+  // いちばんくっきりした1枚。l：リンク（そのまわりで比べる）。なければ全体で比べ、いま写っているものとほぼ同じ所を、1秒以内から選ぶ
+  S.best=l=>{ const cur=snap(), now=cur.t, sc=k=>{ const H=k.c.width, n=l?Math.max(256,(l.txt?Math.max(l.h*3,.25):l.s)*H)|0:H, at=i=>Math.max(0,Math.min(H-n,(l?(l.txt?[l.x,l.y]:[l.sx,l.sy])[i]+k.g[i]:.5)*H-n/2)); ug.drawImage(k.c,at(0),at(1),n,n,0,0,256,256); return lkEdge(ug,256); };
+    let b=cur, m=sc(cur)*1.15; for(const k of KP){ const d=Math.hypot(k.g[0]-cur.g[0],k.g[1]-cur.g[1]); if(k===cur||k.z!==S.z||now-k.t>(l?4000:1000)||d>(l?.25:.06)) continue; if(l){ const x=l.x+k.g[0], y=l.y+k.g[1]; if(x<.08||y<.08||x>.92||y>.92) continue; } const e=sc(k); if(e>m){ m=e; b=k; } } return b; };
   // 重なりをよける：文字・先に出ていたものから置き、モノの名前は上下にずらす。置けなければ、すき間ができるまで出さない
   const lay=()=>{ S.dirty=false; const P=[]; for(const l of [...S.M.values()].sort((a,b)=>!!b.txt-!!a.txt||b.on-a.on||b.f*b.w.length-a.f*a.w.length)){ if(!l.bw){ l.bw=l.e.offsetWidth; l.bh=l.e.offsetHeight; } const c=Math.abs(Math.cos(l.a||0)), s=Math.abs(Math.sin(l.a||0)), w=(l.bw*c+l.bh*s)/W, h=(l.bw*s+l.bh*c)/W; let y=null; for(const d of l.txt?[0]:[0,1,-1,2,-2]){ const Y=l.y+d*(h+.01); if(!P.some(p=>Math.abs(p[0]-l.x)<(p[2]+w)/2+.004&&Math.abs(p[1]-Y)<(p[3]+h)/2+.004)){ y=Y; break; } } l.on=y!==null; if(l.on){ l.dy=y-l.y; P.push([l.x,y,w,h]); } l.bx=w; l.by=h; if(!l.on){ l.e.classList.remove('on','new'); l.at=0; } } };
   // 出す：新しく見つけたものは、上から順に75ミリ秒ずつずらして1つずつ捕まえる
@@ -6144,7 +6154,7 @@ function lkStart(v,cam,tx,my,go){ const box=cam.querySelector('.lks'), S=LKS={M:
   const [mc,mx]=lkCv(64,64); let A=null, T=-1; const cost=(a,b,X,Y)=>{ let n=0,s=0; for(let y=8;y<56;y+=2) for(let x=8;x<56;x+=2){ s+=Math.abs(b[(y*64+x)]-a[(y-Y)*64+x-X]); n++; } return s/n; };
   const move=()=>{ lkSq(v,0,0,1,mc,mx); const d=mx.getImageData(0,0,64,64).data, B=new Float32Array(4096); for(let i=0;i<4096;i++) B[i]=d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1; const a=A; A=B; if(!a) return; const c0=cost(a,B,0,0); let m=c0,X=0,Y=0; if(c0>1.5){ for(let r=4;r;r>>=1){ const x0=X,y0=Y; for(let j=-1;j<2;j++) for(let i=-1;i<2;i++){ const x=x0+i*r,y=y0+j*r, c=Math.abs(x)>8||Math.abs(y)>8?1e9:cost(a,B,x,y); if(c<m){ m=c; X=x; Y=y; } } } }
     S.mv=S.mv*.8+c0*.2; if(m>c0*.85) X=Y=0; let fx=0,fy=0; if(c0>1.5&&Math.abs(X)<8&&Math.abs(Y)<8){ const sub=(l,r)=>{ const q=l+r-2*m; return q>1e-3?Math.max(-.5,Math.min(.5,(l-r)/2/q)):0; }; fx=sub(cost(a,B,X-1,Y),cost(a,B,X+1,Y)); fy=sub(cost(a,B,X,Y-1),cost(a,B,X,Y+1)); if(!X&&!Y&&m>c0*.98&&Math.hypot(fx,fy)<.12) fx=fy=0; } S.g[0]+=(X+fx)/64; S.g[1]+=(Y+fy)/64; if(m>34) S.clear(); };   // 景色ががらりと変わったら、付け直す
-  const tick=()=>{ if(!ok()) return; if(run()&&v.currentTime!==T){ T=v.currentTime; move(); } if(S.dirty&&run()){ W=box.clientWidth||W; lay(); } cam.classList.toggle('live',!v.paused); if(run()) show();
+  const tick=()=>{ if(!ok()) return; if(run()&&v.currentTime!==T){ T=v.currentTime; move(); if(performance.now()-kt>250) snap(); } if(S.dirty&&run()){ W=box.clientWidth||W; lay(); } cam.classList.toggle('live',!v.paused); if(run()) show();
     if(run()){ let n=0; for(const l of S.M.values()){ l.px+=(l.x-l.px)*.35; l.py+=(l.y+(l.dy||0)-l.py)*.35; const x=l.px+S.g[0], y=l.py+S.g[1], out=x<-.02||y<-.02||x>1.02||y>1.02; if(x<-.3||y<-.3||x>1.3||y>1.3){ S.del(l); continue; } if(l.on&&!out) n++; const cl=(p,b)=>b>=1?.5:Math.max(b/2,Math.min(1-b/2,p)); l.cx=out?x:cl(x,l.bx||0); l.cy=out?y:cl(y,l.by||0); l.e.style.transform=`translate(${(l.cx*W).toFixed(1)}px,${(l.cy*W).toFixed(1)}px) translate(-50%,-50%) rotate(${((l.a||0)*57.3).toFixed(1)}deg)`; l.e.style.visibility=out?'hidden':''; }
       if(performance.now()>S.hold){ const h=n>0; cam.classList.toggle('got',h); if(tx.hidden!==h) tx.hidden=h; if(!h&&tx.textContent!==SC_OB) tx.textContent=SC_OB; } } requestAnimationFrame(tick); };
   // 言葉
@@ -6168,7 +6178,7 @@ function lkStart(v,cam,tx,my,go){ const box=cam.querySelector('.lks'), S=LKS={M:
   tick(); words(); things(); return S; }
 const S_T=Object.create(null);   // 言葉 → 記事名（引いたものをおぼえておく）
 // 押したリンクのまわりの写真（図鑑と呼び出しの画面に使う）
-function lkPic(v,l){ const g=LKS.g, z=Math.min(v.videoWidth,v.videoHeight)/SCZ.d; if(l.txt) return ocPic(v,{W:1,q:l.q.map(([x,y])=>[x+g[0],y+g[1]])},v.videoWidth,v.videoHeight,0,SCZ.d); const [c,x]=lkCv(512,512), cl=p=>Math.max(0,Math.min(1-l.s,p-l.s/2)); x.drawImage(v,(v.videoWidth-z)/2+cl(l.sx+g[0])*z,(v.videoHeight-z)/2+cl(l.sy+g[1])*z,z*l.s,z*l.s,0,0,512,512); return c; }
+function lkPic(k,l){ const g=k.g, H=k.c.width; if(l.txt) return ocPic(k.c,{W:1,q:l.q.map(([x,y])=>[x+g[0],y+g[1]])},H,H,0); const [c,x]=lkCv(512,512), cl=p=>Math.max(0,Math.min(1-l.s,p-l.s/2)); x.drawImage(k.c,cl(l.sx+g[0])*H,cl(l.sy+g[1])*H,H*l.s,H*l.s,0,0,512,512); return c; }
 const lkAsk=async(l,c)=>{ if(l.txt) return scWord(l); if(l.pr) return {w:l.pr[0],title:l.t,k:l.t,proof:l.pr[3],shelf:l.pr[6]||'',alt:[]}; const r=await scAskAI(c,0,[l.t]); return r.off?{say:'今日はもう、挑めません\nまた明日、写してください'}:r; };
 // 「撮る」を押したとき、まん中に大きく写っている言葉（字の高さが、画面の幅の4.5%以上）。なければモノを見分ける
 function lkMid(){ const S=LKS; let b=null, bd=1; if(S) for(const l of S.M.values()){ if(!l.txt||l.h<.045) continue; const X=.5-l.x-S.g[0], Y=.5-l.y-S.g[1], t=l.v?l.a+Math.PI/2:l.a, c=Math.cos(t), s=Math.sin(t), w=Math.hypot(l.q[1][0]-l.q[0][0],l.q[1][1]-l.q[0][1]), d=Math.hypot(Math.max(0,Math.abs(X*c+Y*s)-w/2),Math.max(0,Math.abs(-X*s+Y*c)-l.h/2))/l.h; if(d<bd){ bd=d; b=l; } } return b; }
@@ -6178,7 +6188,7 @@ rep('<svg viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><
 cut("  $('#scan .sc-cam svg').innerHTML='';", "function scPinch(", "  if(LKS) LKS.clear(); }\n")
 rep("ocLoop(v,my,tx,el.querySelector('.sc-cam svg'));", "lkStart(v,cam,tx,my,l=>shot(l));")
 cut("  b.onclick=async()=>{ if(b.disabled) return;", "async function scShot(f){", r"""  // l：押したリンク。なければ「撮る」
-  async function shot(l){ if(b.disabled) return; b.disabled=true; scAudio(); const W=l?null:lkMid(), sq=scSq(v,v.videoWidth,v.videoHeight,SCZ.d); let c=l||W?lkPic(v,l||W):sq; v.pause(); tx.hidden=false; LKS.hold=1e15; if(l){ l.e.classList.add('hit'); cam.classList.add('lkgo'); tx.textContent=l.w; loadTitle(l.t).catch(()=>{}); } else { cam.classList.add('on'); tx.textContent=W?W.w:'見分けています…'; }
+  async function shot(l){ if(b.disabled) return; b.disabled=true; scAudio(); v.pause(); const W=l?null:lkMid(), k=LKS.best(l||W), sq=scSq(k.c,k.c.width,k.c.width); let c=l||W?lkPic(k,l||W):sq; tx.hidden=false; LKS.hold=1e15; if(l){ l.e.classList.add('hit'); cam.classList.add('lkgo'); tx.textContent=l.w; loadTitle(l.t).catch(()=>{}); } else { cam.classList.add('on'); tx.textContent=W?W.w:'見分けています…'; }
     const r=l?await lkAsk(l,c):W?await scRead(W,sq):await scName(c); if(r.sq) c=sq; if(my!==SCT) return; cam.classList.remove('on');
     if(r.say){ if(r.off){ scStop(); scIdle(r.say); return; } tx.innerHTML=scEr(r.say); scBuzz(); } else { tx.textContent=r.w; if(await scPick({...r,pic:c,...(l?{fix:1}:{})},r.title,c,my)) return; }
     if(my!==SCT) return; cam.classList.remove('lkgo'); LKS.clear(); LKS.hold=tx.querySelector('.sc-er')?performance.now()+4000:0; v.play().catch(()=>{}); if(SCZ.d!==Math.max(1,SCZ.z/SCZ.n)) scZoomDraw(); b.disabled=false; }
