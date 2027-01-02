@@ -6229,6 +6229,119 @@ _i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
 #hkout{display:contents}.hkqr{display:flex;align-items:center;gap:14px}.hkqr svg{flex:none;width:132px;height:132px;border:2px solid var(--ink);border-radius:8px}.hkqr b{display:block;font-size:17px;line-height:1.5;word-break:auto-phrase;text-wrap:balance}.hkqr a{display:block;color:inherit;margin-top:6px;overflow-wrap:anywhere}
 """ + s[_i + 1:]
 
+# ---- 261. 王座を奪った瞬間を、ド派手な戴冠式にする（2027-01-02。作者「王座奪還時の演出が若干チープだからもう少しド派手にしたい」）
+#   ・前の形は「王座」の2文字が主役で、勝ったものは小さな札だけ、後半は止まって見えた。主役を、勝ったもの（写真と名前）に替える
+#   ・約7.4秒：①王冠をかぶった前の王者の名前を打ち砕く（〜1.7秒） ②暗闇の空で王冠が光を集め、影だけの挑戦者が現れる（〜2.9秒） ③王冠が落ちて稲妻。「新」「王」「者」→ 名前 → 花火の大連発。押せばいつでも終わる
+#   ・大きさは --u（画面の幅と高さの小さいほうで決まる）で数え、低い画面や横向きでも1枚に収める。画面全体の白い光は1秒に3回までにする（点滅の刺激を避ける）
+cut(".fell{position:fixed;inset:0;", ".sc-er{display:flex;gap:12px;", r""".fell{--u:min(1vw,.53vh);position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;background:#0b0408;color:#fff;animation:fellOut .4s 7s ease-in both}
+.fell .fst,.fell .fst>*{position:absolute;inset:0}.fell .fst{animation:fellSh .5s 1.5s linear both,fellSh .6s 2.92s linear,fellSh2 .17s 3.27s linear,fellSh2 .17s 3.45s linear,fellSh2 .3s 3.63s linear,fellSh .4s 4.42s linear}
+.fell .fst>:is(.fbk,.fiv,.fng,.fwin,.fdk){inset:-30px}.fell canvas{width:100%;height:100%;pointer-events:none}
+.fell .fbk{background:radial-gradient(circle at 50% 50%,#a3131f 0,#4a0710 38%,#0b0408 78%);animation:fellIn .2s both}
+.fell .fnm{display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--f-display);line-height:1.12;white-space:nowrap;animation:fellNmIn .22s cubic-bezier(.5,0,.8,.6) both,fellHide .01s 1.5s forwards}
+.fell .fnm span{display:block;text-shadow:0 0 26px rgba(255,60,40,.9);animation:fellTr .07s .3s linear 18 alternate,fellInk .2s 1.32s steps(1) forwards}
+.fell .fiv{background:#fff;opacity:0;animation:fellIv .16s 1.32s steps(1) forwards}
+.fell .fng{background:radial-gradient(circle at 50% 30%,#2b2350 0,#0d0a1e 45%,#030208 90%);animation:fellIn .3s 1.6s both}
+.fell .fwin{background:radial-gradient(circle at 50% 42%,#fff2a8 0,#ffc21a 13%,#f0680c 34%,#a5121c 62%,#35040f 100%);animation:fellIn .06s 2.9s both}
+.fell .ffl{background:#fff;opacity:0;animation:inFlash .45s 1.5s ease-out forwards,inFlash .6s 2.9s ease-out forwards}
+.fell .fbox{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--f-display);text-align:center;line-height:1.1;white-space:nowrap}
+.fell .fko{display:flex;font-size:calc(var(--u)*29);line-height:1;transform:rotate(-4deg)}
+.fell .fko b{position:relative;font-weight:400;color:#3a0206;-webkit-text-stroke:calc(var(--u)*4) #3a0206;text-shadow:0 calc(var(--u)*2.2) 0 #3a0206;animation:fellKo .2s 3.07s cubic-bezier(.5,0,.8,.6) both}.fell .fko b+b{animation-delay:3.25s}.fell .fko b+b+b{animation-delay:3.43s}
+.fell .fko b::after{content:attr(data-c);position:absolute;inset:0;-webkit-text-stroke:0;text-shadow:none;color:transparent;background:linear-gradient(100deg,transparent 42%,#fff 50%,transparent 58%) 130% 0/300% 100% no-repeat,linear-gradient(#fffbd6 8%,#ffe14d 42%,#f59a00 58%,#ffd84a 92%);-webkit-background-clip:text;background-clip:text;animation:fellShn .7s 4.7s ease-in-out 2 both}
+.fell .fcr{width:calc(var(--u)*40);height:calc(var(--u)*27);margin:calc(var(--u)*3) 0 calc(var(--u)*-5);position:relative;z-index:1;animation:fellCr 2.95s linear both,fellBnc .4s 2.95s ease-out}.fell .fcr svg{display:block;width:100%;height:100%;overflow:visible}
+.fell .fph{position:relative;animation:fellUp 1s 1.85s cubic-bezier(.2,.8,.3,1) both,fellHit .45s 2.92s ease-out}
+.fell .fdk{background:radial-gradient(circle at 50% 44%,transparent 0,transparent 24%,rgba(48,4,40,.62) 52%,rgba(8,2,24,.94) 100%);animation:fellIn .5s 4.4s both}
+.fell .fph .ph{display:block;width:calc(var(--u)*48);height:calc(var(--u)*48);box-sizing:border-box;border:calc(var(--u)*1.6) solid #ffe14d;border-radius:calc(var(--u)*4);overflow:hidden;background:#fff;box-shadow:0 0 0 calc(var(--u)*1) #3a0206,0 0 calc(var(--u)*14) calc(var(--u)*5) rgba(255,236,130,.85);animation:fellDk 2.9s steps(1) both}.fell .fph .ph>*{animation:fellDm 2.9s steps(1) both}
+.fell .fph img{display:block;width:100%;height:100%;object-fit:cover}.fell .fph i{display:flex;height:100%;align-items:center;justify-content:center;font-style:normal;font-size:calc(var(--u)*30);color:#111}
+.fell .fwn{margin-top:calc(var(--u)*4)}.fell .fwn span{display:inline-block;white-space:pre;color:#fff;-webkit-text-stroke:calc(var(--u)*3.4) #b3000f;paint-order:stroke fill;text-shadow:0 calc(var(--u)*1.6) 0 #3a0206;animation:fellKo .2s cubic-bezier(.5,0,.8,.6) both}
+.fell .fby{max-width:92vw;box-sizing:border-box;margin-top:calc(var(--u)*3.5);padding:calc(var(--u)*1.2) calc(var(--u)*5);background:#111;color:#ffe14d;border-radius:calc(var(--u)*1.5);font-family:inherit;font-size:max(13px,calc(var(--u)*4.8));line-height:1.4;white-space:normal;overflow-wrap:anywhere;animation:fellPop .3s 4.6s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes fellOut{to{opacity:0}}@keyframes fellHide{to{opacity:0}}@keyframes fellIn{from{opacity:0}to{opacity:1}}
+@keyframes fellNmIn{from{transform:scale(3.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes fellTr{from{transform:translate(-3px,2px)}to{transform:translate(3px,-2px)}}
+@keyframes fellInk{from,to{color:#111;text-shadow:none}}@keyframes fellIv{0%{opacity:1}100%{opacity:0}}
+@keyframes fellSh{0%,100%{transform:none}10%{transform:translate(-18px,12px) rotate(-1deg)}25%{transform:translate(16px,-14px) rotate(1deg)}40%{transform:translate(-13px,-9px)}55%{transform:translate(11px,9px)}70%{transform:translate(-7px,5px)}85%{transform:translate(4px,-3px)}}
+@keyframes fellSh2{0%,100%{transform:none}25%{transform:translate(0,16px)}55%{transform:translate(0,-9px)}80%{transform:translate(0,4px)}}
+@keyframes fellKo{from{transform:translateY(-6vh) scale(5);opacity:0}50%{opacity:1}to{transform:none}}
+@keyframes fellShn{from{background-position:130% 0,0 0}to{background-position:-30% 0,0 0}}
+@keyframes fellCr{0%{transform:translateY(calc(var(--cy) - 30vh));opacity:0}7%,50.8%{transform:translateY(var(--cy));opacity:1}51%{transform:translateY(var(--cy));animation-timing-function:cubic-bezier(.1,.7,.4,1)}68%{transform:translateY(var(--ct)) rotate(720deg) scale(1.25);animation-timing-function:ease-in-out}92%{transform:translateY(var(--ct)) rotate(720deg) scale(1.5);animation-timing-function:cubic-bezier(.7,0,1,.6)}100%{transform:rotate(720deg);opacity:1}}
+@keyframes fellBnc{0%{transform:scale(1.3,.6)}35%{transform:translateY(calc(var(--u)*-7)) scale(.94,1.1) rotate(-5deg)}70%{transform:scale(1.08,.9)}100%{transform:none}}
+@keyframes fellUp{from{transform:translateY(105vh)}to{transform:none}}@keyframes fellHit{0%{transform:scale(1.35,.8)}40%{transform:scale(.94,1.06)}100%{transform:none}}
+@keyframes fellDk{from{background:#0a0818;border-color:#ffe9a0;box-shadow:0 0 calc(var(--u)*9) calc(var(--u)*2) rgba(255,214,110,.6)}}@keyframes fellDm{from{filter:brightness(.3)}}
+@keyframes fellPop{from{transform:scale(0) rotate(-14deg)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.fell *,.fell *::after{animation:none!important}.fell .fst>:is(.fnm,.fiv,.fng,.ffl,canvas){display:none}}
+""")
+cut("function scFell(L){", "function scEnd(L){", r"""const FCROWN='<svg viewBox="0 0 120 80"><defs><linearGradient id="fcg" x2="0" y2="1"><stop offset="0" stop-color="#fff6b0"/><stop offset=".45" stop-color="#ffcf1f"/><stop offset="1" stop-color="#e08600"/></linearGradient></defs><g stroke="#3a0206" stroke-width="5" stroke-linejoin="round"><path fill="url(#fcg)" d="M14 66 6 22l27 18L60 8l27 32 27-18-8 44z"/><rect x="12" y="60" width="96" height="15" rx="4" fill="url(#fcg)"/><circle cx="6" cy="19" r="6" fill="#ff3b5c"/><circle cx="60" cy="8" r="7.5" fill="#ff3b5c"/><circle cx="114" cy="19" r="6" fill="#ff3b5c"/></g><path fill="#e3122b" stroke="#3a0206" stroke-width="3" d="m60 36 9 11-9 11-9-11z"/><g fill="#2a6bff" stroke="#3a0206" stroke-width="2"><circle cx="33" cy="67.5" r="4"/><circle cx="87" cy="67.5" r="4"/></g><circle cx="60" cy="67.5" r="4" fill="#18c26b" stroke="#3a0206" stroke-width="2"/></svg>';
+function scFell(L){ fellGone(); let still=false; try{ still=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
+  const N=fellNm(L.foe), wid=n=>Math.max(...n.map(x=>x.length)), fs=`min(${Math.floor(88/wid(N))}vw,96px)`, sc=[...L.name].map((c,k)=>c===' '?k:-1).filter(k=>k>0).sort((x,y)=>Math.abs(x-L.name.length/2)-Math.abs(y-L.name.length/2))[0], M=L.name.length>6&&sc?[L.name.slice(0,sc),L.name.slice(sc+1)]:fellNm(L.name), ms=Math.min(M.length>1?19:25,90/wid(M)).toFixed(1), hit=[.5,.72,.94], dl=Math.min(.09,.45/L.name.length), no=L.d&&L.d.reign&&L.d.reignNo?L.d.reignNo+1:0; let j=0;
+  const e=document.createElement('div'); e.className='fell'; e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="fst"><div class="fbk"></div><div class="fiv"></div><div class="fnm" style="font-size:${fs}"><span>${N.map(esc).join('<br>')}</span></div><div class="fng"></div><div class="fwin"></div><div class="fdk"></div><canvas></canvas><div class="fbox"><div class="fko">${[...'新王者'].map(c=>`<b data-c="${c}">${c}</b>`).join('')}</div><div class="fcr">${FCROWN}</div><div class="fph">${mnPic(mnGet(),L.t,L.name)}</div><div class="fwn" style="font-size:calc(var(--u)*${ms})">${M.map(x=>[...x].map(c=>`<span style="animation-delay:${(3.92+dl*j++).toFixed(2)}s">${esc(c)}</span>`).join('')).join('<br>')}</div><div class="fby">${no>1?no+'代目　':''}${esc(L.foe)}を倒した</div></div><canvas></canvas><div class="ffl"></div></div>`;
+  let mute=()=>{}; const end=()=>{ clearTimeout(T); mute(); e.remove(); }, T=setTimeout(end,still?5000:7400); e.onclick=end; document.body.append(e); if(still) return;
+  // 王冠の動く先：はじめは前の王者の名前の上、つぎに空の上のほう（どちらも、最後に載る場所からのずれ）
+  const cr=e.querySelector('.fcr'), y0=cr.offsetTop+cr.offsetHeight/2, nh=e.querySelector('.fnm span').offsetHeight, H=innerHeight; cr.style.setProperty('--cy',Math.round(H/2-nh/2-cr.offsetHeight*.55-y0)+'px'); cr.style.setProperty('--ct',Math.round(H*.2-y0)+'px');
+  mute=fellSnd(hit); try{ fellFx(e,N,hit,y0); }catch(_){} try{ navigator.vibrate&&navigator.vibrate([0,450,40,90,40,90,40,550,300,1000,40,300,40,90,90,90,90,160,200,420,80,60,200,60,300,60]); }catch(_){} }
+/* 戴冠の粒：位置は生まれてからの時間だけで決めるので、コマが落ちても流れはずれない。A＝文字の後ろ、B＝文字の前 */
+function fellFx(e,N,hit,hy){ const [A,B]=e.querySelectorAll('canvas'), W=innerWidth, H=innerHeight, D=Math.min(2,window.devicePixelRatio||1), a=A.getContext('2d'), b=B.getContext('2d'), R=(x,y)=>x+Math.random()*(y-x), cx=W/2, cy=H/2, M=Math.max(W,H), U=Math.min(W/100,H*.0053), TAU=Math.PI*2, ct=H*.2;
+  for(const c of [A,B]){ c.width=Math.round(W*D); c.height=Math.round(H*D); }
+  const P=[], Q=[], C=[], rings=[], cuts=[], glow=[], HOT=['#fff','#ffe14d','#ffb300','#ff5a1f'], GOLD=['#fff','#fff3a0','#ffd400','#ffae00'], TAPE=['#ffd600','#ff3b5c','#2a6bff','#18c26b','#ff8a00','#fff'], FW=[['#ff4d6d','#ffd1da'],['#4da3ff','#d9ecff'],['#ffd400','#fff'],['#3ddc84','#dcffe9'],['#c77dff','#f3e3ff']];
+  const burst=(t,x,y,n,v,K,life,g=500)=>{ for(let k=0;k<n;k++){ const r=R(0,TAU), s=v*R(.25,1); P.push({t,x,y,vx:Math.cos(r)*s,vy:Math.sin(r)*s,g,l:life*R(.6,1),w:R(2,5),c:K[k%K.length]}); } };
+  hit.forEach((t,k)=>{ cuts.push({t,r:k*2.1+.5}); burst(t,cx+R(-60,60),cy+R(-30,30),26,680,HOT,.5); });
+  burst(1.33,cx,cy,40,900,HOT,.5); burst(1.5,cx,cy,150,1500,HOT,1.1,700); for(const [t,w] of [[1.5,34],[1.58,20]]) rings.push({t,x:cx,y:cy,w,s:M*1.1,c:'#fff'});
+  // 暗闇：まわりの光が王冠へ吸い込まれる
+  for(let k=0;k<130;k++){ const t=R(1.75,2.6); C.push({t,l:Math.min(.6,2.76-t),r:R(0,TAU),d:R(.3,.75)*M,w:R(1.5,4),c:GOLD[k%4]}); }
+  // 戴冠：稲妻と金の大爆発
+  burst(2.92,cx,hy,230,1900,GOLD,1.5,650); burst(2.92,cx,hy,60,900,HOT,1,300); for(const [t,w] of [[2.92,44],[3,26],[3.12,14]]) rings.push({t,x:cx,y:hy,w,s:M*1.2,c:'#fff3a0'}); glow.push({t:2.92,x:cx,y:hy,s:M*.9,l:.7});
+  const bolts=[-.3,-.1,.14,.34].map(q=>{ const o=[[cx+W*q*1.6,-20]], n=9; for(let k=1;k<n;k++){ const u=k/n; o.push([cx+W*q*1.6*(1-u)+R(-26,26),-20+(hy+20)*u+R(-10,10)]); } o.push([cx,hy]); return o; });
+  const fko=e.querySelector('.fko'), ky=fko.offsetTop+fko.offsetHeight/2, bs=fko.offsetWidth/3; [3.26,3.44,3.62].forEach((t,k)=>{ const x=cx+bs*(k-1); burst(t,x,ky,40,950,HOT,.6); rings.push({t,x,y:ky,w:14,s:M*.4,c:'#fff'}); });
+  const fw=e.querySelector('.fwn'), ny=fw.offsetTop+fw.offsetHeight/2; burst(4.42,cx,ny,110,1400,GOLD,.9); rings.push({t:4.42,x:cx,y:ny,w:30,s:M,c:'#fff3a0'});
+  // 左右の足元から噴き上がる金の火柱
+  for(let k=0;k<460;k++){ const s=k%2?1:-1, r=-Math.PI/2-s*R(.02,.34); P.push({t:R(2.95,6.5),x:s<0?W*.04:W*.96,y:H+10,vx:Math.cos(r)*R(.9,1)*H*1.25,vy:Math.sin(r)*R(.55,1)*H*1.9,g:H*.9,l:R(.6,1.1),w:R(1.5,3.5),c:GOLD[k%4]}); }
+  // 打ち上げ花火：だんだん間を詰めて、最後は大連発
+  [[3.75,.16,.2],[4.1,.85,.15],[4.55,.5,.1],[4.8,.13,.5],[4.95,.88,.46],[5.15,.28,.14],[5.3,.74,.2],[5.45,.1,.3],[5.55,.92,.32],[5.7,.5,.07],[5.8,.2,.72],[5.88,.82,.7],[6,.34,.24],[6.06,.68,.12]].forEach(([t,x,y],k)=>{ const [c,d]=FW[k%5], big=k>=8?1.45:1.1, n=60; glow.push({t,x:W*x,y:H*y,s:M*.24*big,l:.45});
+    for(let j=0;j<n;j++){ const r=j*TAU/n*(j%2?1:1.01), s=(j%2?M*1.05:M*.6)*big*R(.94,1.04); P.push({t,x:W*x,y:H*y,vx:Math.cos(r)*s,vy:Math.sin(r)*s,g:150,l:R(.85,1.3),w:j%2?5:4,c:j%2?c:d,fw:1}); } });
+  for(let k=0;k<230;k++) Q.push({t:R(3,6),x:R(-.05,1.05)*W,v:R(300,560),w:R(7,13),h:R(12,21),p:R(0,TAU),q:R(5,11),s:R(14,46),o:k%3===0,f:k%5===0,c:TAPE[k%6]});
+  for(const L of [P,Q,C]) L.sort(()=>Math.random()-.5);   // 間引いても色が偏らないように混ぜる
+  const gs=document.createElement('canvas'); gs.width=gs.height=128; { const g=gs.getContext('2d'), q=g.createRadialGradient(64,64,0,64,64,64); q.addColorStop(0,'rgba(255,250,210,1)'); q.addColorStop(.25,'rgba(255,214,90,.55)'); q.addColorStop(1,'rgba(255,150,0,0)'); g.fillStyle=q; g.fillRect(0,0,128,128); }
+  // 前の王者の名前を、三角のかけらに切り分ける
+  const S=[], sp=e.querySelector('.fnm span'), px=parseFloat(getComputedStyle(sp).fontSize)||48, lh=px*1.12, bw=Math.min(W,sp.offsetWidth+px*.4), bh=lh*N.length+px*.2, bx=cx-bw/2, by=cy-bh/2, src=document.createElement('canvas');
+  src.width=Math.ceil(bw*D); src.height=Math.ceil(bh*D); { const c=src.getContext('2d'); c.scale(D,D); c.font=`400 ${px}px ${getComputedStyle(sp).fontFamily}`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle='#fff'; N.forEach((x,k)=>c.fillText(x,bw/2,px*.1+lh*(k+.5))); }
+  { const nx=8, ny=N.length*2, pt=[]; for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++) pt.push([bw*(i+(i%nx?R(-.35,.35):0))/nx,bh*(j+(j%ny?R(-.35,.35):0))/ny]);
+    const tri=(...v)=>{ const x0=Math.min(...v.map(p=>p[0])), y0=Math.min(...v.map(p=>p[1])), w=Math.max(...v.map(p=>p[0]))-x0, h=Math.max(...v.map(p=>p[1]))-y0, c=document.createElement('canvas'); c.width=Math.max(1,Math.ceil(w*D)); c.height=Math.max(1,Math.ceil(h*D));
+      const q=c.getContext('2d'); q.beginPath(); v.forEach((p,k)=>q[k?'lineTo':'moveTo']((p[0]-x0)*D,(p[1]-y0)*D)); q.closePath(); q.clip(); q.fillStyle='rgba(255,90,40,.28)'; q.fillRect(0,0,c.width,c.height); q.drawImage(src,-x0*D,-y0*D);
+      const x=bx+x0+w/2, y=by+y0+h/2, r=Math.atan2(y-cy,x-cx)+R(-.4,.4), s=R(350,1250); S.push({c,w,h,x,y,vx:Math.cos(r)*s,vy:Math.sin(r)*s-R(100,420),q:R(-9,9),z:R(.4,2.4)}); };
+    for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const k=j*(nx+1)+i, p=pt[k], q=pt[k+1], r=pt[k+nx+1], u=pt[k+nx+2]; if((i+j)%2){ tri(p,q,r); tri(q,u,r); } else { tri(p,q,u); tri(p,u,r); } } }
+  const spr=(c,x,y,r,al)=>{ c.globalAlpha=al; c.drawImage(gs,x-r,y-r,r*2,r*2); c.globalAlpha=1; };
+  let t0=0, last=0, slow=0, step=1;
+  const draw=now=>{ if(!e.isConnected) return; if(!t0) t0=now; const t=(now-t0)/1000; if(last&&now-last>34&&step<4&&++slow>8){ step*=2; slow=0; } last=now; requestAnimationFrame(draw);
+    for(const c of [a,b]){ c.setTransform(D,0,0,D,0,0); c.globalCompositeOperation='source-over'; c.globalAlpha=1; c.lineCap='round'; c.clearRect(0,0,W,H); }
+    if(t<1.5){ a.strokeStyle=t>1.32&&t<1.48?'rgba(0,0,0,.75)':'rgba(255,255,255,.5)'; a.lineWidth=t>1.32?4:2; a.beginPath(); for(let k=0;k<26;k+=step){ const r=R(0,TAU), d=M*R(.32,.5); a.moveTo(cx+Math.cos(r)*d,cy+Math.sin(r)*d); a.lineTo(cx+Math.cos(r)*M,cy+Math.sin(r)*M); } a.stroke();   // 集中線
+      for(const c of cuts){ const u=(t-c.t)/.22; if(u<0||u>1) continue; b.save(); b.translate(cx,cy); b.rotate(c.r); const l=M*.75*Math.min(1,u*3), w=13*(1-u); b.fillStyle='#fff'; b.beginPath(); b.moveTo(-l,0); b.lineTo(0,-w); b.lineTo(l,0); b.lineTo(0,w); b.fill(); b.restore(); } }
+    if(t>=1.5&&t<3) for(const s of S){ const u=t-1.5, k=1+s.z*u, x=s.x+s.vx*u, y=s.y+s.vy*u+520*u*u; if(y>H+200||x<-200||x>W+200) continue; a.save(); a.translate(x,y); a.rotate(s.q*u); a.scale(k*Math.cos(s.q*u*.8),k); a.drawImage(s.c,-s.w/2,-s.h/2,s.w,s.h); a.restore(); }
+    a.globalCompositeOperation='lighter';
+    if(t>1.8&&t<2.92){ const u=Math.min(1,(t-1.8)/.9), g=a.createLinearGradient(0,0,0,H); g.addColorStop(0,`rgba(255,236,150,${.75*u})`); g.addColorStop(1,'rgba(255,190,60,0)'); a.fillStyle=g; a.beginPath(); a.moveTo(cx-U*8,-5); a.lineTo(cx+U*8,-5); a.lineTo(cx+U*34*u,H); a.lineTo(cx-U*34*u,H); a.fill();   // 天からの光
+      spr(a,cx,ct,U*(24+44*u+5*Math.sin(t*50)),.5+.5*u); for(let i=0;i<C.length;i+=step){ const c=C[i], v=(t-c.t)/c.l; if(v<0||v>1) continue; const d=c.d*(1-v*v), d1=d+c.d*.16*v; a.strokeStyle=c.c; a.globalAlpha=Math.min(1,v*3); a.lineWidth=c.w; a.beginPath(); a.moveTo(cx+Math.cos(c.r)*d1,ct+Math.sin(c.r)*d1); a.lineTo(cx+Math.cos(c.r)*d,ct+Math.sin(c.r)*d); a.stroke(); } a.globalAlpha=1; }
+    if(t>2.9){ const v=Math.min(1,(t-2.9)*5), py=H*.42; a.save(); a.translate(cx,py); for(const [n,sp,al] of [[14,.3,.3],[9,-.5,.2]]){ const g=a.createRadialGradient(0,0,0,0,0,M*.9); g.addColorStop(0,`rgba(255,240,150,${al*v*1.6})`); g.addColorStop(1,`rgba(255,170,30,${al*v*.5})`); a.fillStyle=g; a.beginPath(); for(let k=0;k<n;k++){ const r=t*sp+k*TAU/n, d=Math.PI/n*.5; a.moveTo(0,0); a.lineTo(Math.cos(r-d)*M*1.2,Math.sin(r-d)*M*1.2); a.lineTo(Math.cos(r+d)*M*1.2,Math.sin(r+d)*M*1.2); } a.fill(); } a.restore(); }
+    for(const g of glow){ const u=(t-g.t)/g.l; if(u>=0&&u<1) spr(a,g.x,g.y,g.s*(.5+.5*u),(1-u)**2); }
+    for(const r of rings){ const u=(t-r.t)/.6; if(u<0||u>=1) continue; const z=1-(1-u)**3; a.globalAlpha=1-u; a.strokeStyle=r.c; a.lineWidth=r.w*(1-u)+1; a.beginPath(); a.arc(r.x,r.y,r.s*z,0,TAU); a.stroke(); } a.globalAlpha=1;
+    if(t>2.86&&t<3.3){ const u=(t-2.86)/.44; b.lineJoin='round'; bolts.forEach((o,k)=>{ if(u<k*.06) return; for(const [w,c] of [[16,'rgba(255,200,40,.45)'],[5,'#fff']]){ b.strokeStyle=c; b.lineWidth=w*(1-u); b.globalAlpha=1-u; b.beginPath(); o.forEach((p,i)=>b[i?'lineTo':'moveTo'](p[0]+(i%9?R(-4,4):0),p[1])); b.stroke(); } }); b.globalAlpha=1; }
+    for(let i=0;i<P.length;i+=step){ const p=P[i], u=t-p.t; if(u<0||u>p.l) continue; const f=u=>[p.x+p.vx*(1-Math.exp(-3*u))/3*(p.fw?.8:1.6),p.y+p.vy*(1-Math.exp(-3*u))/3*(p.fw?.8:1.6)+p.g*u*u/2], [x,y]=f(u), [x1,y1]=f(Math.max(0,u-(p.fw?.13:.045))), c=p.t<1.5?b:a, q=u/p.l; c.globalAlpha=(1-q*q)*(p.fw&&q>.6&&i%3===0?R(.2,1):1); c.strokeStyle=p.c; c.lineWidth=p.w; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x+.1,y); c.stroke(); } a.globalAlpha=b.globalAlpha=1;
+    a.globalCompositeOperation='source-over';
+    for(let i=0;i<Q.length;i+=step){ const q=Q[i], u=t-q.t; if(u<0) continue; const y=-20+q.v*u, c=q.f?b:a; if(y>H+20) continue; c.save(); c.translate(q.x+Math.sin(u*3+q.p)*q.s,y); if(q.o){ c.scale(Math.cos(u*q.q+q.p),1); c.fillStyle='#ffd400'; c.strokeStyle='#b36b00'; c.lineWidth=2; c.beginPath(); c.arc(0,0,q.w*.75,0,TAU); c.fill(); c.stroke(); } else { c.rotate(Math.sin(u*2+q.p)); c.scale(1,Math.cos(u*q.q+q.p)); c.fillStyle=q.c; c.fillRect(-q.w/2,-q.h/2,q.w,q.h); } c.restore(); } };
+  requestAnimationFrame(draw); }
+/* 戴冠の音：打撃 → 爆発 → せり上がる溜め → 落雷 → 太鼓3つ → ファンファーレと花火。閉じたら止める */
+function fellSnd(hit){ try{ if(!SCA||SCA.state!=='running') return ()=>{}; const c=SCA, z=c.currentTime, m=c.createGain(), k=c.createDynamicsCompressor(); m.gain.value=.8; m.connect(k).connect(c.destination);
+    const nb=c.createBuffer(1,c.sampleRate,c.sampleRate), nd=nb.getChannelData(0); for(let i=0;i<nd.length;i++) nd[i]=Math.random()*2-1;
+    const env=(t,v,n)=>{ const g=c.createGain(); g.gain.setValueAtTime(v,z+t); g.gain.exponentialRampToValueAtTime(.001,z+t+n); g.connect(m); return g; };
+    const noise=(t,v,n,f)=>{ const s=c.createBufferSource(), q=c.createBiquadFilter(); s.buffer=nb; q.type='lowpass'; q.frequency.setValueAtTime(f,z+t); q.frequency.exponentialRampToValueAtTime(80,z+t+n); s.connect(q).connect(env(t,v,n)); s.start(z+t); s.stop(z+t+n); };
+    const tone=(t,v,n,f,f2,ty)=>{ const o=c.createOscillator(); o.type=ty; o.frequency.setValueAtTime(f,z+t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,z+t+n); o.connect(env(t,v,n)); o.start(z+t); o.stop(z+t+n); };
+    const rise=(t,v,n,f,f2,ty)=>{ const o=c.createOscillator(), g=c.createGain(); o.type=ty; o.frequency.setValueAtTime(f,z+t); o.frequency.exponentialRampToValueAtTime(f2,z+t+n); g.gain.setValueAtTime(.001,z+t); g.gain.exponentialRampToValueAtTime(v,z+t+n); o.connect(g).connect(m); o.start(z+t); o.stop(z+t+n); };
+    for(const t of hit){ noise(t,.22,.12,4000); tone(t,.2,.14,220,60,'triangle'); } noise(1.32,.3,.15,6000); noise(1.5,.5,.8,2600); tone(1.5,.5,.8,130,32,'sine');
+    rise(1.85,.06,.95,110,880,'sawtooth'); rise(1.85,.05,.95,165,1320,'triangle'); for(let i=0;i<9;i++) tone(1.9+.9*Math.sqrt(i/9),.05,.12,1047+i*130,0,'triangle');
+    noise(2.9,.6,.98,7000); tone(2.9,.6,1.1,150,28,'sine'); for(const f of [2093,2637,3136]) tone(2.93,.05,.9,f,0,'triangle');
+    for(const t of [3.26,3.44,3.62]){ noise(t,.3,.22,1500); tone(t,.45,.3,160,45,'sine'); } for(let i=0;i<5;i++) noise(3.94+i*.09,.12,.06,5000); noise(4.42,.4,.6,3000); tone(4.42,.45,.6,140,36,'sine');
+    [[3.95,392],[4.07,523],[4.19,659],[4.31,784]].forEach(([t,f])=>tone(t,.07,.16,f,0,'square')); for(const [t,n,F] of [[4.44,.55,[523,659,784]],[4.9,.3,[587,740,880]],[5.15,1.8,[659,784,1047,1319]]]) for(const f of F) tone(t,.05,n,f,0,'square');
+    for(const t of [4.8,5.15,5.45,5.7,5.88,6.06]){ noise(t,.2,.45,1800); tone(t,.2,.35,110,40,'sine'); }
+    return ()=>{ try{ m.gain.cancelScheduledValues(0); m.gain.value=0; m.disconnect(); k.disconnect(); }catch(_){} }; }catch(_){ return ()=>{}; } }
+""")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
