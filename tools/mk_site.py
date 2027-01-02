@@ -6439,6 +6439,56 @@ _i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
 .cpv{display:flex;flex-direction:column;gap:8px;margin-top:4px;text-align:center}.cpv img{display:block;width:100%;height:auto;border-radius:6px}.cpv>div{display:flex;gap:8px}.cpv>div>*{flex:1}.cpv small{font-size:13px;color:var(--muted)}.cpv small:empty{display:none}.cpv a.btn{text-decoration:none}.cpv a.btn:not(:hover){color:inherit}
 """ + s[_i + 1:]
 
+# ---- 264. 試合の結果を、最初の画面で主役にする（2027-01-02 試作。作者「結果は大事にしたいんだよね」→「進めて」）
+#   王者に挑んだ試合だけ。「結果を見る」をなくし、勝敗・残りの体力・とどめ → 決め手の一文 → 2つの記事の対決 → 残りの事実、と下へ続ける。次の挑戦と共有は画面の下に貼りつける
+#   対決に出した項目は、下の表では隠す（.dup）。「違う点を知らせる」を押すと出て、ほかの行と同じように知らせられる
+_a = "    // 1. 試合で使われた比べ（どちらの数字かを書く）"
+rep(_a, """    const VS=current.orig&&current.orig.k==='scan'&&current.orig.live?vsTop(ai,bi,r):null;   // 大きく見せる対決。知らせる先にもなるので、事実の1つとして入れておく
+    if(VS&&add(null,VS.k+'：'+nm(ai)+' '+VS.v[0]+' ／ '+nm(bi)+' '+VS.v[1],0,{k:VS.k,it:[ai,bi].map((i,n)=>({t:F[i][1],n:nm(i),v:VS.v[n]}))})) out[0].vs=1;
+""" + _a)
+rep("if(an.kq) an.kq.filter(x=>!['_sl','_pv','_ch','P106','P1343'].includes(x.k))", "if(an.kq) an.kq.filter(x=>!(VS&&VS.q===x.k)&&!['_sl','_pv','_ch','P106','P1343'].includes(x.k))")
+rep("if(c&&out.filter(o=>o.who===null).length<1)", "if(c&&!(VS&&c[1]===VS.k)&&out.filter(o=>o.who===null&&!o.vs).length<1)")
+rep("${facts.length?'<div class=\"fh\">2つの記事から分かること</div>':''}", "${facts.some(f=>!f.vs)?'<div class=\"fh\">2つの記事から分かること</div>':''}")
+rep("cmp.map(f=>`<li${fxa(f)}>", "cmp.map(f=>`<li${f.vs?' class=\"dup\"':''}${fxa(f)}>")
+cut("function scEnd(L){", "/* 戦闘力の札。どの画面でも", r"""/* 2つの記事の対決：両方に記録のある項目から、差のいちばん大きいものを1つ。記事そのものの数字（文字数・閲覧数など）は使わない */
+function vsTop(i,j,r){ const sc=x=>x.k==='yr'?Math.log10(1+Math.abs(x.a-x.b))-1:Math.log10(Math.max(x.a,x.b)/Math.min(x.a,x.b));   // 年は倍率で比べられないので、100年の差を10倍くらいに見る
+  const x=rounds(i,j).filter(x=>!METAD.includes(x.k)&&x.k!=='P1343'&&x.k!=='P106'&&fmtR(x.k,x.a)!==fmtR(x.k,x.b)).sort((x,y)=>sc(y)-sc(x))[0];
+  if(!x||x.k==='yr') for(const l of r.log){ const c=l.mv&&l.side>=0&&l.d>0&&String(l.mv[3]||'').match(/^(高さ|標高|重さ|体重|質量|面積|人口|長さ|全長|深さ|最大水深|速さ)：(.+) 対 (.+)$/); if(c&&c[2]!==c[3]) return {q:'',k:c[1],v:l.side?[c[3],c[2]]:[c[2],c[3]],w:l.side}; }   // 試合で使われた比べ（標高と高さのように、項目がちがう組もある）
+  return x?{q:x.k,k:(RLAB[x.k]||x.k).replace(/（.*/,''),v:[fmtR(x.k,x.a),fmtR(x.k,x.b)],w:x.a>x.b?0:1}:null; }
+function scEnd(L){ const rs=$('#res'), fl=$('#fnl'), ring=$('#ring'); if(!rs) return; const d=L.d, {ai,bi}=current, r=current.an.r, o=cpInfo(), foe=esc(L.foe), nm=d.name&&d.name!=='名無しの挑戦者'?d.name:'', e=document.createElement('div'); e.className='reshold sc-end card';
+  const late=(d.result==='late'||d.gone)&&d.now?`そのすきに、王者は「${esc(d.now.display)}」に替わっていた`:'', vs=vsTop(ai,bi,r), pc=x=>Math.round(x*1000)/10;
+  const k=kmLast(r), ls=r.kind==='KO'&&!o.km?[...r.log].reverse().find(l=>l.side>=0&&l.d>0):null, lm=k?k.mv[1]:ls&&(ls.s.match(/【(.+?)】/)||[])[1]||'';
+  const fin=k?`<small>とどめの必殺技</small><b>「${esc(lm)}」</b>`:lm?`<small>とどめ</small><b>「${esc(lm)}」</b>`:o.km?`<b>${esc(o.km)}</b>`:'';
+  const hp=o.hp?`<div class="hpz">${[o.me,o.foe].map((n,s)=>`<div><span>${esc(n)}</span><u role="img" aria-label="残りの体力 ${Math.round(o.hp[s]*100)}%"><i style="--z:${pc(o.hp[s])}%;--a:${r.h0?pc(r.h0[s]/r.max[s]):100}%"></i></u></div>`).join('')}</div>`:'';
+  const hd=L.win?`${esc(L.name)}が、<wbr>今日の王者！`:late?`${esc(L.name)}の${d.result==='late'?'勝ち':'挑戦'}`:d.result==='draw'?'引き分け':`${foe}が、<wbr>王座を守った`;
+  const sub=[L.win?'':late||(d.result==='draw'?`王座は${foe}のまま`:`${foe}に、傷が残った`),!L.win&&L.isNew?`図鑑の「${mcNm(mcOf(L.t,wdGet()[L.t]))}」に追加`:''].filter(Boolean).join('<br>');
+  e.innerHTML=`<div class="hero${L.win?' win':''}"><h3>${hd}</h3>${hp}${fin?`<p>${fin}</p>`:''}</div>${sub?`<small>${sub}</small>`:''}${L.win&&d.reign?`<form id="scnf"${nm?' hidden':''}><input id="scnm" maxlength="16" placeholder="みんなに見える名前" aria-label="みんなに見える名前" value="${esc(nm)}"><button type="submit" class="btn">名前を刻む</button></form><small id="scns" role="status">${nm?`王座に「${esc(nm)}」と刻んだ`:''}</small>${nm?'<div class="wd-f c"><button type="button" class="btn small" id="scnc">名前を変える</button></div>':''}`:''}${kmBox(ai,bi,r)}${vs?`<div class="duel"><small>${esc(vs.k)}</small>${[o.me,o.foe].map((n,s)=>`<div${vs.w===s?' class="w"':''}><b>${esc(vs.v[s])}</b><span>${esc(n)}</span></div>`).join('<i>対</i>')}</div>`:''}`;
+  rs.before(e); { const R=rs.querySelector('.result'); if(R){ R.classList.add('lt'); [...R.children].forEach(x=>{ if(!x.matches('.facts,.reads:not(.nextops)')) x.remove(); }); } } rs.hidden=false; if(fl) fl.hidden=false;   // 上に出したもの（勝敗・決め手・共有）は、下の欄から外す
+  const nb=document.createElement('nav'); nb.className='ringnext'; nb.setAttribute('aria-label','次の試合'); nb.innerHTML=`<button type="button" class="btn big" id="scnx">${L.win?'王座を見る':L.nx}</button><button type="button" class="btn" id="scsr">結果を共有</button>`; { const q=ring.querySelector('.ringnext'); if(q) q.remove(); } ring.append(nb);
+  cpFont(o); $('#scsr').onclick=()=>cpGo($('#scsr'),e.querySelector('.hero')); $('#scnx').onclick=()=>{ L.go=L.win?'home':'again'; ringClose(); };
+  if($('#scnc')) $('#scnc').onclick=()=>{ $('#scnf').hidden=false; $('#scnc').remove(); $('#scns').textContent=''; $('#scnm').focus(); };
+  if($('#scnf')) $('#scnf').onsubmit=async ev=>{ ev.preventDefault(); const f=$('#scnf'), b=f.querySelector('button'), m=$('#scns'), v=$('#scnm').value.trim(), h=(()=>{ try{ return localStorage.getItem('hk-name')||''; }catch(_){ return ''; } })(); if(!v&&!h||b.disabled) return; b.disabled=true; m.textContent=''; let x=null; try{ x=await fetch(API+'/api/field/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reign:d.reign,name:v,client:clientId()})}).then(r=>r.json()); }catch(_){}
+    b.disabled=false; if(!x||x.error){ m.textContent=x&&x.error||'つながりませんでした。もう一度押してください'; return; } try{ if(v) localStorage.setItem('hk-name',x.name); else localStorage.removeItem('hk-name'); }catch(_){} mrDraw(); if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=v?`王座に「${x.name}」と刻んだ`:'名前を消した'; };
+  e.scrollIntoView({block:'start'}); if(L.win&&!L.fell){ L.fell=true; scFell(L); } }
+""")
+_i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
+.sc-end{flex:none;scroll-margin-top:calc(56px + env(safe-area-inset-top,0px));overflow:hidden}#ring:has(>.ringnext) .ringend{padding-bottom:24px}
+.hero{--h1:#3b4a86;--h2:#232c58;--hs:#0b0f26;position:relative;overflow:hidden;margin:-16px -16px 0;padding:22px 16px 20px;background:var(--h2);color:#fff;isolation:isolate}.hero.win{--h1:#f0502a;--h2:#c8141f;--hs:#3a0206}
+.hero::before{content:'';position:absolute;z-index:-1;left:50%;top:38%;width:1800px;height:1800px;margin:-900px 0 0 -900px;background:radial-gradient(circle,rgba(255,255,255,.34) 0,transparent 260px),repeating-conic-gradient(var(--h1) 0 7deg,var(--h2) 7deg 15deg);animation:inSpin 60s linear infinite}
+.hero h3{font-size:clamp(28px,8.6vw,42px);line-height:1.25;-webkit-text-stroke:8px var(--hs);paint-order:stroke fill;text-shadow:0 5px 0 var(--hs);animation:heroIn .3s cubic-bezier(.5,0,.8,.6) both}.hero.win h3{color:#ffe14d}
+.hero .hpz{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end;margin-top:16px}.hero .hpz>div{min-width:0}.hero .hpz span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:700;font-size:14px;line-height:1.35;overflow-wrap:anywhere;text-shadow:0 1px 3px var(--hs)}
+.hero .hpz u{display:block;height:18px;margin-top:4px;border:3px solid #111;border-radius:5px;background:#4a4d5e;overflow:hidden;text-decoration:none}.hero .hpz i{display:block;height:100%;width:var(--z);background:#4be07a;animation:heroHp .9s .35s ease-in both}
+.hero p{margin:18px 0 0;animation:heroIn .25s 1.2s cubic-bezier(.5,0,.8,.6) both}.hero p small{display:inline-block;background:#111;color:#fff;font-weight:700;font-size:12px;line-height:1.5;padding:1px 10px;border-radius:4px}.hero p b{display:block;margin-top:4px;font-family:var(--f-display);font-weight:400;font-size:clamp(21px,6.6vw,32px);line-height:1.25;color:#ffe14d;-webkit-text-stroke:7px var(--hs);paint-order:stroke fill;overflow-wrap:anywhere;word-break:auto-phrase;text-wrap:balance}
+body:has(>.fell) .hero *{animation-play-state:paused}
+@keyframes heroIn{from{transform:scale(2.6);opacity:0}60%{opacity:1}to{transform:none}}@keyframes heroHp{from{width:var(--a)}}
+@media (prefers-reduced-motion:reduce){.hero::before,.hero *{animation:none!important}}
+.sc-end .kmb{margin:0}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;gap:2px 8px;align-items:end;border:1px solid var(--line);border-radius:4px;padding:12px}.duel>small{grid-column:1/-1}.duel>div{min-width:0}.duel>i{align-self:center;font-style:normal;font-size:13px;color:var(--muted)}
+.duel b{display:block;font-family:var(--f-display);font-weight:400;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.duel .w b{font-size:27px}.duel .w b::after{content:'';display:block;height:6px;margin-top:2px;background:var(--hl)}.duel span{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.facts:not(.pick) li.dup{display:none}
+#ring .result.lt{background:none;box-shadow:none;color:inherit;padding:0}.result.lt .reads{margin:0}
+""" + s[_i + 1:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
