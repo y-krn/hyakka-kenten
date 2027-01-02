@@ -448,10 +448,10 @@ async function todayAsk(env) {
 }
 // 毎日の通知：決まった時刻（日本時間）に、GitHub の通知のワークフローを今すぐ動かすよう頼む（毎時7分の定期処理から）
 //   GitHub の予定実行は混むと半日近く遅れたり飛んだりするため。ワークフローの側で、その日の分を送ってあれば何もしない
-const NOTIFY_AT = { 12: 'trend', 21: 'throne-digest' };   // 話題の記事（12:07）・王座戦のまとめ（21:07）。今日の一戦は下の morningHour の時刻
+const NOTIFY_AT = { 12: 'trend', 21: 'throne-digest' };   // 話題の記事（12:07）・王座戦のまとめ（21:07）。今日の王者の投稿は下の morningHour の時刻
 async function notifyAsk(env, t) {
   const h = new Date((t || Date.now()) + 9 * 3600000).getUTCHours();
-  const ev = h === morningHour(t || Date.now()) ? 'today-notify' : NOTIFY_AT[h];   // 今日の一戦は平日 7:07、土日祝 9:07
+  const ev = h === morningHour(t || Date.now()) ? 'today-notify' : NOTIFY_AT[h];   // 今日の王者の投稿は平日 7:07、土日祝 8:07
   if (!ev || !env.GH_DISPATCH_TOKEN) return null;
   try {
     const r = await fetch('https://api.github.com/repos/' + (env.GH_REPO || 'y-krn/hyakka-kenten') + '/dispatches', { method: 'POST',

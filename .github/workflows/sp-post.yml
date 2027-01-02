@@ -6,7 +6,7 @@
 name: 特集の投稿の通知
 on:
   # 2027-01-02 に自動の通知をやめた（前の遊び方のための通知なので。手動では動く）。戻すときは、下の行の「# 」を外す
-  # repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 7:07ごろ（土日祝は 9:07ごろ）に頼む（今日の一戦の通知と同じ合図）
+  # repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 7:07ごろ（土日祝は 8:07ごろ）に頼む（今日の一戦の通知と同じ合図）
   #   types: [today-notify]
   # schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
   #   - cron: '30 22 * * *'   # 22:30（UTC）＝ 日本時間 7:30
@@ -42,7 +42,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           h=$(TZ=Asia/Tokyo date +%-H)
-          # 本来の時刻より前の予定実行は止める（平日 7時、土日祝 9時。休日は取りこぼし用の 7時台の予定実行で先に送らないように）
+          # 本来の時刻より前の予定実行は止める（平日 7時、土日祝 8時。休日は取りこぼし用の 7時台の予定実行で先に送らないように）
           if [ "${{ github.event_name }}" = schedule ] && [ "$h" -lt "$(node worker/src/holiday.mjs)" ]; then echo "本来の時刻より前の予定実行なので止める"; echo skip=1 >> "$GITHUB_OUTPUT"; gh run cancel ${{ github.run_id }} -R "$GITHUB_REPOSITORY"; exit 0; fi
           since=$(date -u -d "$(TZ=Asia/Tokyo date +%F) 00:00 +0900" +%Y-%m-%dT%H:%M:%SZ)
           n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow sp-post.yml --created ">=$since" -L 50 --json databaseId,status,conclusion \

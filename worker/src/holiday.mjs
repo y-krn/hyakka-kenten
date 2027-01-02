@@ -1,7 +1,7 @@
 // 日本の休日（土日・祝日・振替休日・国民の休日）を判定する
-//  - サーバー（Worker）は朝の通知の時刻を決めるのに使う（休日は 9時、ほかは 7時）
+//  - サーバー（Worker）は朝の通知の時刻を決めるのに使う（休日は 8時、ほかは 7時）
 //  - GitHub Actions の通知ワークフローも、取りこぼし用の予定実行が早く送らないように使う
-//    `node worker/src/holiday.mjs` で、日本時間のきょうの朝の通知の時刻（9 か 7）を出す
+//    `node worker/src/holiday.mjs` で、日本時間のきょうの朝の通知の時刻（8 か 7）を出す
 //  春分・秋分の日は計算式（1980〜2099年に使える近似）。法律が変わったらここを直す
 
 // その年の m 月の、n 回目の月曜日の日付
@@ -50,8 +50,8 @@ export function isOffDay(ms) {
   return w === 0 || w === 6 || holidays(t.getUTCFullYear()).has((t.getUTCMonth() + 1) + '-' + t.getUTCDate());
 }
 
-// 朝の通知の時刻（日本時間の時）：休日は 9時、ほかは 7時
-export function morningHour(ms) { return isOffDay(ms) ? 9 : 7; }
+// 朝の通知の時刻（日本時間の時）：休日は 8時、ほかは 7時
+export function morningHour(ms) { return isOffDay(ms) ? 8 : 7; }
 
 // node で直接動かしたときは、きょうの朝の通知の時刻を出す（ワークフローの門番が使う）
 if (typeof process !== 'undefined' && process.argv?.[1]?.endsWith('holiday.mjs')) console.log(morningHour(Date.now()));
