@@ -6367,7 +6367,7 @@ rep("/* 来た元の種類（このタブで最初に開いたとき", r"""/* �
 function frHost(){ try{ if(window.top===window) return ''; const a=location.ancestorOrigins, h=a&&a.length?new URL(a[a.length-1]).hostname.toLowerCase():''; return h===location.hostname?'':h; }catch(_){ return ''; } }
 /* 来た元の種類（このタブで最初に開いたとき""")
 rep("if(h===location.hostname) h='';\n  sessionStorage.setItem('hk-src',", "if(h===location.hostname) h=''; if(!h) h=frHost();\n  sessionStorage.setItem('hk-src',")
-rep("/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^yt", "/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^(tsukuge|gameyard|aipicks)$/.test(VIA)?VIA:/(^|\\.)tsukuge\\.com$/.test(h)?'tsukuge':/(^|\\.)play-game-yard\\.com$/.test(h)?'gameyard':/(^|\\.)aipicks\\.jp$/.test(h)?'aipicks':/^yt")
+rep("/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^yt", "/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^(tsukuge|gameyard|aipicks|tsukutta|protopedia)$/.test(VIA)?VIA:/(^|\\.)tsukuge\\.com$/.test(h)?'tsukuge':/(^|\\.)play-game-yard\\.com$/.test(h)?'gameyard':/(^|\\.)aipicks\\.jp$/.test(h)?'aipicks':/(^|\\.)tsukutta\\.app$/.test(h)?'tsukutta':/(^|\\.)protopedia\\.net$/.test(h)?'protopedia':/^yt")
 rep("if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();", "if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase(); if(!ref) ref=frHost();")
 # 数える所
 rep("function hkOut(){ ", "function hkOut(){ stp('try'); ")

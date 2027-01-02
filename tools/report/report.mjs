@@ -37,7 +37,7 @@ async function sums(p) {
   }
   return { m, s };
 }
-const SITES = [['plicy', 'PLiCy'], ['mugen', 'フリーゲーム夢現'], ['waiwai', 'わいわいタウン'], ['tsukuge', 'つくゲー'], ['gameyard', 'GAMEYARD'], ['aipicks', 'AI PICKS'], ['x', '𝕏'], ['yt', 'YouTube'], ['search', '検索'], ['other', 'ほかのサイト'], ['direct', '直接・不明']];
+const SITES = [['plicy', 'PLiCy'], ['mugen', 'フリーゲーム夢現'], ['waiwai', 'わいわいタウン'], ['tsukuge', 'つくゲー'], ['gameyard', 'GAMEYARD'], ['aipicks', 'AI PICKS'], ['tsukutta', 'Tsukutta'], ['protopedia', 'ProtoPedia'], ['x', '𝕏'], ['yt', 'YouTube'], ['search', '検索'], ['other', 'ほかのサイト'], ['direct', '直接・不明']];
 const DK = [DW, DP].map(p => p.map(d => 'd' + d));   // 今日の王者の印（d日付）
 const [now_, pre_, prevDay, daily, crowns, topCh, refs, tot] = await Promise.all([
   sums(DW), sums(DP),

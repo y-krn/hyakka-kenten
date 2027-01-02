@@ -274,7 +274,7 @@ async function getChallenge(env, req, id) {
 
 // 自由対戦の対戦数を足す。誰でも送れるので、1回に送れる数と回数に上限を付けて、極端な水増しだけ防ぐ
 const PLAYS_MAX = 30;                       // 1回に送れる対戦数
-const SRCS = ['mugen', 'plicy', 'waiwai', 'tsukuge', 'gameyard', 'aipicks', 'yt', 'x', 'search', 'direct', 'other'];   // 来た元の種類
+const SRCS = ['mugen', 'plicy', 'waiwai', 'tsukuge', 'gameyard', 'aipicks', 'tsukutta', 'protopedia', 'yt', 'x', 'search', 'direct', 'other'];   // 来た元の種類
 const PLAYS_CL_10MIN = 120, PLAYS_IP_10MIN = 1200;   // 10分あたりに足せる対戦数（ブラウザ1つ／同じ回線全体）
 async function plays(env, req) {
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -394,14 +394,14 @@ async function prefBoardApi(env, req) {
 //       throne 王座戦の挑戦（k＝win／lose／draw／late。2026-12-23 から。対戦 play と節目 reach には入れない）
 //       field 今日の王者への挑戦（k＝win／lose／draw／late。回数）
 //       step その日に初めてしたこと（ブラウザごとに1日1回。k は下の STEPS。2027-01-02 から）。play の w（まず1戦観る）も同じ日から分けた
-//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・waiwai・tsukuge・gameyard・aipicks・yt・x・search・direct・other）。yt は YouTube（リンクの ?via=yt… か youtube.com などから）
+//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・waiwai・tsukuge・gameyard・aipicks・tsukutta・protopedia・yt・x・search・direct・other）。yt は YouTube（リンクの ?via=yt… か youtube.com などから）
 const jstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 function bump(env, ev, k, dev, src, x, n) {
   return env.DB.prepare('INSERT INTO daily_stats (day, ev, k, dev, src, x, n) VALUES (?,?,?,?,?,?,?) ON CONFLICT(day, ev, k, dev, src, x) DO UPDATE SET n = n + excluded.n')
     .bind(jstDay(), ev, String(k).slice(0, 80), dev, src, x || '', n);
 }
 async function bumpAll(env, list) { if (list.length) { try { await env.DB.batch(list); } catch (_) {} } }   // 表がまだないときなどは数えずに進む
-const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /^via-tsukuge$|(^|\.)tsukuge\.com$/.test(h) ? 'tsukuge' : /^via-gameyard$|(^|\.)play-game-yard\.com$/.test(h) ? 'gameyard' : /^via-aipicks$|(^|\.)aipicks\.jp$/.test(h) ? 'aipicks' : /^via-yt(-|$)/.test(h) || /(^|\.)(youtube\.com|youtu\.be)$|^com\.google\.android\.youtube$/.test(h) ? 'yt' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /^via-tsukuge$|(^|\.)tsukuge\.com$/.test(h) ? 'tsukuge' : /^via-gameyard$|(^|\.)play-game-yard\.com$/.test(h) ? 'gameyard' : /^via-aipicks$|(^|\.)aipicks\.jp$/.test(h) ? 'aipicks' : /^via-tsukutta$|(^|\.)tsukutta\.app$/.test(h) ? 'tsukutta' : /^via-protopedia$|(^|\.)protopedia\.net$/.test(h) ? 'protopedia' : /^via-yt(-|$)/.test(h) || /(^|\.)(youtube\.com|youtu\.be)$|^com\.google\.android\.youtube$/.test(h) ? 'yt' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|python|curl|wget/i;
 // open 開いた・try カメラの入口を押した・cam カメラが映った・link 青いリンクを押した・shot「撮る」を押した・photo 写真を選んだ・fight／fight2／fight5 王者に1回・2回・5回以上挑んだ・watch「まず1戦観る」を観た・wf 観た日に王者にも挑んだ
 const STEPS = ['open', 'try', 'cam', 'link', 'shot', 'photo', 'fight', 'fight2', 'fight5', 'watch', 'wf'];
