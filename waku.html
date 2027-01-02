@@ -1,0 +1,4 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>枠の試験（プレビューだけ）</title>
+<!-- つくゲーの枠と同じ決まりで、ゲームを埋め込む。?camera=1 ならカメラを許した枠、?tab=1 なら新しいタブを開ける枠 -->
+<body style="margin:0;padding:8px;background:#ddd;font:14px/1.5 sans-serif"><p style="margin:0 0 8px">ほかのサイトに埋め込まれたときの見え方</p>
+<script>const q=new URLSearchParams(location.search), f=document.createElement('iframe'); f.allow='fullscreen; gamepad; autoplay; camera '+(q.has('camera')?"'self'":"'none'"); f.setAttribute('sandbox','allow-scripts allow-same-origin allow-pointer-lock allow-forms'+(q.has('tab')?' allow-popups allow-popups-to-escape-sandbox':'')); f.referrerPolicy='no-referrer'; f.style.cssText='width:100%;height:calc(100vh - 60px);border:0;background:#fff'; f.src='/?nostat=1'; document.body.append(f);</script>
