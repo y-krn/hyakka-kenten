@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['worker/**', 'index.html', 'game.js', 'privacy.html', '_headers', 'data/**', 'data.lock', 'tools/getdata.sh', 'lib/**', 'tools/hissatsu.txt', 'tools/daily.txt', 'tools/fields.txt', 'tools/shelf.txt', 'tools/fine.txt', 'tools/quote_build.py', 'tools/stat_build.mjs', 'tools/scan_names.py', 'tools/ocr_model.py', 'tools/ocr_chars.txt', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
+    paths: ['worker/**', 'index.html', 'game.js', 'privacy.html', '_headers', 'data/**', 'data.lock', 'tools/getdata.sh', 'lib/**', 'tools/hissatsu.txt', 'tools/omori.txt', 'tools/daily.txt', 'tools/fields.txt', 'tools/shelf.txt', 'tools/fine.txt', 'tools/quote_build.py', 'tools/stat_build.mjs', 'tools/scan_names.py', 'tools/ocr_model.py', 'tools/ocr_chars.txt', '*.png', '*.ico', '*.webmanifest', 'robots.txt', 'sitemap.xml', '.github/workflows/deploy-api.yml']
 concurrency:
   group: deploy
   cancel-in-progress: false

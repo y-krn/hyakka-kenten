@@ -9,7 +9,7 @@
    ・王者は守るたびに傷を負い、次の試合は体力が減った状態で始まる。強い言葉が座っても、いろいろなもので挑めば崩せる。使った防衛の回数は field_challenges.df に残し、あとで試合を見直すときも同じ体力から始める
    ・日付（日本時間）が替わると、前の日の王座は閉じ、最後の王者が「その日の王者」として残る。前の日の王座には挑めない */
 /* 必殺技は自動（2027-01-01）：挑んだその場で勝敗を決めて返す。2026-12-31 に試した「必殺！」のボタン（始める・打つの2段階）は、作者「なくても困らない」で外した
-   ・field_challenges.strike は必殺技の出し方。5＝自動（いまの試合）、1〜4＝ボタンで打った回、空＝さらに前の試合。試合を見直すときに、同じ計算で再生するために残す
+   ・field_challenges.strike は必殺技の出し方。6＝自動で、勝ちすぎる記事に重りが付く（いまの試合）、5＝自動、1〜4＝ボタンで打った回、空＝さらに前の試合。試合を見直すときに、同じ計算で再生するために残す
    ・記録は result='open' で置いてから勝敗を書く。途中で止まって残ったものは、3分たったあとの最初の読み込みで決める（sweep） */
 import { FIELDS } from './fields.mjs';
 import { DAILY } from './daily.mjs';
@@ -20,7 +20,7 @@ const DAY0 = '2027-01-02';   // 今日の王者を始めた日（daily.mjs の1�
 const today = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), dkey = () => 'd' + today();
 const isDay = k => /^d\d{4}-\d{2}-\d{2}$/.test(k), seedOf = k => { if (!isDay(k)) return FD.get(k).seed; const n = DAILY.length, d = Math.round((Date.parse(k.slice(1)) - Date.parse(DAY0)) / 86400000); return DAILY[(d % n + n) % n]; };
 const has = k => FD.has(k) || isDay(k) && k.slice(1) >= DAY0 && k <= dkey();
-const AUTO = 5;   // 必殺技は自動（engine.mjs の st.n）
+const AUTO = 6;   // 必殺技は自動（engine.mjs の st.n）。6からは、勝ちすぎる記事の重り（tools/omori.txt）も効く
 const M10 = 30, DAY = 200, IP10 = 150, IPDAY = 1000;   // 挑戦の回数の上限（ブラウザごと・回線ごと）
 const LATE = 180000;   // 決まらずに残った試合を、片付けるまでの時間（3分）
 const show = t => t.replace(/ \(.*\)$/, '');
