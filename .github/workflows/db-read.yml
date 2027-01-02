@@ -6,7 +6,7 @@ on:
       what:
         description: 何を読むか
         type: choice
-        options: [都道府県の応援, 遊び方の内訳, アクセス解析, 今日の記録, 王座戦の記録, 王座の交代, 読み取りの多い問い合わせ, 日ごとの合計の照合, 来た元の推移, 機械の来訪の比べ]
+        options: [今の遊び方, 都道府県の応援, 遊び方の内訳, アクセス解析, 今日の記録, 王座戦の記録, 王座の交代, 読み取りの多い問い合わせ, 日ごとの合計の照合, 来た元の推移, 機械の来訪の比べ]
 jobs:
   read:
     runs-on: ubuntu-latest
@@ -26,6 +26,9 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: sed -i "s/REPLACE_WITH_D1_DATABASE_ID/${{ vars.D1_DATABASE_ID }}/" wrangler.toml
+      - name: 今の遊び方（カメラ・青いリンク・今日の王者への挑戦などを、日・来た元ごとに。種類の意味は worker/src/index.js の STEPS）
+        if: inputs.what == '今の遊び方'
+        run: npx wrangler d1 execute hyakka-kenten --remote --json --command "SELECT day, ev, k, src, SUM(n) AS n FROM daily_stats WHERE ev IN ('visit', 'step', 'field', 'play') AND day >= '2027-01-02' GROUP BY day, ev, k, src ORDER BY day, ev, k, src"
       - name: 都道府県の応援（効果の記録・県対抗の集計）
         if: inputs.what == '都道府県の応援'
         run: |
