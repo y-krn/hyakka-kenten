@@ -5775,28 +5775,47 @@ rep("log:[...midKai(r.log,K0,ai,bi),kai(", "log:[...(r.st?r.log:midKai(r.log,K0,
 
 # --- 画面 ---
 rep("const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,", "const S0=MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null, an=analyze(ai,bi,false,S0); current={ai,bi,an,mode:MODE,")
-#   ・出た瞬間は、技の名前を画面いっぱいの帯でたたきつける（.hsk）。光・揺れ・音・振動も付ける。試合は止めない（押しても下の画面に届く）
-rep("if(mv){ sb.querySelectorAll('.cutin')", """const isk=!!(l.mv&&l.mv[9]!==undefined); if(isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); skShow(mv,atk,String(l.mv[2]||'').trim(),reduce); }
+#   ・必殺技は、画面いっぱいの見せ場にする（.hsk、約2.7秒）：①溜め（だれが出すか） ②技の名前を1文字ずつたたきつける ③相手に当たり、体力が減る。1秒の帯では、作者「早すぎて分かりづらい。ド派手に」（2027-01-02）
+#   ・見せ場のあいだ、実況は先へ進まない。読ませる文は置かない。押せばすぐ次へ進む
+rep("if(mv){ sb.querySelectorAll('.cutin')", """const isk=!!(l.mv&&l.mv[9]!==undefined); if(isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); { const p=r.log.slice(0,idx).reverse().find(x=>x.hp), j=l.side===0?1:0; skShow({nm:mv,side:atk,fact:String(l.mv[2]||'').trim(),by:l.side===0?ai:bi,to:l.side===0?bi:ai,d:l.d,a:(p?p.hp:r.h0||r.max)[j]/r.max[j]*100,z:l.hp[j]/r.max[j]*100,still:reduce}); } }
     if(mv&&!isk){ sb.querySelectorAll('.cutin')""")
 rep("(l.mv[9]!==undefined?'<small>必殺</small>':'')+", "")
 rep("if(big&&!reduce){ ring.classList.remove('flash');", "if((big||isk)&&!reduce){ ring.classList.remove('flash');")
-rep("function startBattle(pair){", r"""/* 必殺技が出た瞬間の帯。A・B は技を出した側。still：動きを減らす設定なら、動かさずに出す */
-function skShow(nm,side,fact,still){ document.querySelectorAll('.hsk').forEach(e=>e.remove()); const N=nm.length<8?[nm]:fellNm(nm), top=Math.max(...N.map(x=>x.length)), e=document.createElement('div'); e.className='hsk '+side+(still?' still':''); e.setAttribute('aria-hidden','true');
-  e.innerHTML=`<div class="hb"><small>必殺！</small><b style="font-size:min(${Math.floor(88/top)}vw,84px)">${N.map(esc).join('<br>')}</b>${fact&&fact!==nm&&fact.length<=24?`<em>${esc(fact)}</em>`:''}</div>`; document.body.append(e); setTimeout(()=>e.remove(),1000);
-  scTone([[0,110,.35,'sawtooth'],[.05,880,.1],[.12,1175,.1],[.19,1568,.3]],.07); try{ navigator.vibrate&&navigator.vibrate([0,120]); }catch(_){} }
+rep("function startBattle(pair){", r"""/* 必殺技の見せ場。by が to に技 nm を出す。a→z：相手の体力の割合。still：動きを減らす設定なら、動かさずに1枚で出す */
+const skGone=()=>document.querySelectorAll('.hsk').forEach(e=>e.remove());
+function skShow(o){ skGone(); const N=o.nm.length<7?[o.nm]:fellNm(o.nm), top=Math.max(...N.map(x=>x.length)), dl=Math.min(70,480/o.nm.length), e=document.createElement('div'); let j=0;
+  const big=(i,px)=>{ const M=fellNm(F_name(i)), w=Math.max(...M.map(x=>x.length)); return `<b style="font-size:min(${Math.floor(84/w)}vw,${px}px)">${M.map(esc).join('<br>')}</b>`; };
+  e.className='hsk '+o.side+(o.still?' still':'')+(o.z<=0?' ko':''); e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="h1">${mnImg(o.by)}${big(o.by,80)}</div><div class="h2"><i></i><div class="hb"><small>必殺！</small><b style="font-size:min(${Math.floor(90/top)}vw,120px)">${N.map(x=>[...x].map(c=>`<span style="animation-delay:${Math.round(700+dl*j++)}ms">${esc(c)}</span>`).join('')).join('<br>')}</b>${o.fact&&o.fact!==o.nm&&o.fact.length<=24?`<em>${esc(o.fact)}</em>`:''}</div></div><div class="h3"><i></i><div>${big(o.to,56)}<u><s style="width:${o.a}%;--z:${o.a>0?o.z/o.a:0}"></s></u>${o.d>0?`<strong style="font-size:min(${Math.floor(112/(o.d.toLocaleString('ja-JP').length+1))}vw,150px)">−${o.d.toLocaleString('ja-JP')}</strong>`:''}</div></div>`;
+  document.body.append(e); e.onclick=ev=>{ ev.stopPropagation(); e.remove(); }; const at=(t,f)=>setTimeout(()=>{ if(e.isConnected) f(); },t), bz=v=>{ try{ navigator.vibrate&&navigator.vibrate(v); }catch(_){} };
+  if(o.still){ at(2200,()=>e.remove()); return; }
+  scTone([[0,70,.6,'sawtooth'],[.12,98,.5,'sawtooth'],[.24,139,.4,'sawtooth'],[.36,196,.3,'sawtooth'],[.46,277,.2,'sawtooth']],.05); bz([40,60,40,40,40,20,40]);
+  at(700,()=>{ scTone([[0,82,.5,'sawtooth'],[.03,880,.1],[.1,1175,.1],[.17,1568,.5]],.08); bz([0,180]); });
+  at(1850,()=>{ scTone([[0,110,.12,'square'],[.04,65,.6,'sawtooth'],[.1,49,.7,'sawtooth'],...(o.z<=0?[[.3,392,.1],[.4,523,.1],[.5,784,.3]]:[])],.11); bz([0,260,40,90]); });
+  at(2750,()=>e.remove()); }
 function startBattle(pair){""")
 _i=s.rindex("\n</style>\n</head>"); s=s[:_i]+r"""
-.hsk{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden;--k:#1746c8;--t:#ffe14d}.hsk.B{--k:#d3131d}
-.hsk::before{content:'';position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(0,0,0,.55) 0 1.6deg,transparent 1.6deg 6deg,rgba(0,0,0,.35) 6deg 7deg,transparent 7deg 11deg);-webkit-mask:radial-gradient(circle,transparent 22%,#000 46%);mask:radial-gradient(circle,transparent 22%,#000 46%);animation:hskL 1s steps(8) both}
-.hsk::after{content:'';position:absolute;inset:0;background:#fff;animation:hskF .32s ease-out both}
-.hb{position:absolute;left:-12%;right:-12%;top:50%;padding:20px 12% 24px;text-align:center;background:var(--k);border:solid #111;border-width:6px 0;box-shadow:0 -8px 0 var(--t),0 8px 0 var(--t);transform:translateY(-50%) rotate(-7deg);animation:hskB 1s cubic-bezier(.15,.9,.3,1) both}.hsk.B .hb{--x:100%}
-.hb small{display:block;font-family:var(--f-display);font-size:24px;line-height:1.2;letter-spacing:.2em;color:#fff;text-shadow:2px 2px 0 #111}
-.hb b{display:block;font-family:var(--f-display);font-weight:400;line-height:1.1;white-space:nowrap;color:var(--t);-webkit-text-stroke:6px #111;paint-order:stroke fill;text-shadow:5px 5px 0 #111;animation:hskN .34s .06s cubic-bezier(.2,1.5,.4,1) both}
-.hb em{display:block;margin-top:6px;font-style:normal;font-weight:700;font-size:16px;line-height:1.4;color:#fff;text-shadow:1px 1px 0 #111}
-@keyframes hskB{0%{transform:translate(var(--x,-100%),-50%) rotate(-7deg)}16%,80%{transform:translate(0,-50%) rotate(-7deg)}100%{transform:translate(0,-50%) rotate(-7deg) scaleY(0)}}
-@keyframes hskN{0%{transform:scale(3.4);opacity:0}100%{transform:none;opacity:1}}@keyframes hskF{0%{opacity:.9}100%{opacity:0}}@keyframes hskL{0%{transform:rotate(0);opacity:1}80%{opacity:1}100%{transform:rotate(24deg);opacity:0}}
-.hsk.still::after{display:none}.hsk.still::before,.hsk.still .hb,.hsk.still .hb b{animation:none}
+.hsk{position:fixed;inset:0;z-index:62;overflow:hidden;cursor:pointer;touch-action:none;color:#fff;background:#07070c;--k:#1746c8;--l:#4fa3ff;--t:#ffe14d;animation:fellOut .2s 2.55s ease-in both}.hsk.B{--k:#d3131d;--l:#ff7a3c}
+.hsk>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.hsk b{display:block;font-family:var(--f-display);font-weight:400;line-height:1.12;white-space:nowrap;-webkit-text-stroke:8px #111;paint-order:stroke fill;text-shadow:0 6px 0 #111}
+.h1{gap:18px;background:radial-gradient(circle,var(--k) 0,#07070c 62%);animation:hsOff .01s .7s both}.h1::before,.h2 i,.h3 i{content:'';position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax}
+.h1::before{background:repeating-conic-gradient(from 0deg,var(--l) 0 1deg,transparent 1deg 9deg,#fff 9deg 9.5deg,transparent 9.5deg 14deg);-webkit-mask:radial-gradient(circle,transparent 12%,#000 34%);mask:radial-gradient(circle,transparent 12%,#000 34%);animation:hsIn .7s ease-in both}
+.h1 .mnp{position:relative;width:min(44vw,200px);height:auto;aspect-ratio:1;object-fit:cover;margin:0;border:5px solid #fff;border-radius:14px;box-shadow:0 0 0 4px #111,0 0 60px 14px var(--l);animation:hsUp .7s ease-in both}.h1 b{position:relative;filter:drop-shadow(0 0 18px var(--l));animation:hsUp .7s ease-in both,hsQ .08s linear infinite}
+.h2{background:var(--k);animation:hsOn .01s .7s both,hsOff .01s 1.85s forwards}.h2 i{background:repeating-conic-gradient(from 0deg,var(--t) 0 4deg,transparent 4deg 12deg,rgba(0,0,0,.5) 12deg 14deg,transparent 14deg 18deg);animation:inSpin 7s linear infinite}
+.hb{position:relative;width:124%;padding:22px 12% 28px;box-sizing:border-box;background:#0b0b10;border:solid var(--t);border-width:8px 0;transform:rotate(-7deg);animation:hsB .22s .7s cubic-bezier(.1,.9,.3,1) both,hsSh .5s .78s linear}
+.hb small{display:block;font-family:var(--f-display);font-size:34px;line-height:1.3;letter-spacing:.2em;text-indent:.2em;color:#fff}.hsk .hb b{color:var(--t);-webkit-text-stroke:8px #d3131d;text-shadow:0 6px 0 #5c0509}.hsk.A .hb b{-webkit-text-stroke-color:#1746c8;text-shadow:0 6px 0 #07194d}.hb b span{display:inline-block;animation:hsC .2s cubic-bezier(.2,1.4,.4,1) both}
+.hb em{display:block;margin-top:8px;font-style:normal;font-weight:700;font-size:min(4.2vw,17px);line-height:1.4;color:#fff;animation:fellIn .2s 1.2s both}
+.h3{background:#111;animation:hsOn .01s 1.85s both}.h3 i{background:repeating-conic-gradient(from 3deg,#fff 0 3deg,var(--t) 3deg 7deg,#ff8a00 7deg 11deg,#fff 11deg 13deg);animation:hsBm .5s 1.85s cubic-bezier(.1,.8,.3,1) both}.h3>div{position:relative;width:100%;animation:hsSh .6s 1.85s linear both}
+.h3 u{display:block;width:78%;height:24px;margin:20px auto 0;box-sizing:border-box;border:4px solid #111;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 0 0 4px #fff}.h3 s{display:block;height:100%;background:#d3131d;transform-origin:0 50%;animation:hsHp .45s 2s cubic-bezier(.5,0,.3,1) both}.hsk.B .h3 s{background:#1746c8}
+.h3 strong{display:block;font-family:var(--f-display);font-weight:400;line-height:1.1;color:#ffe14d;-webkit-text-stroke:14px #d3131d;paint-order:stroke fill;text-shadow:0 8px 0 #111;animation:hsC .24s 1.88s cubic-bezier(.2,1.4,.4,1) both}.hsk.ko .h3 b{animation:hsKo .5s 2.15s ease-in both}
+.hsk::after{content:'';position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0;animation:inFlash .3s .68s ease-out,inFlash .35s 1.83s ease-out}
+@keyframes hsOn{from{visibility:hidden}to{visibility:visible}}@keyframes hsOff{from{visibility:visible}to{visibility:hidden}}@keyframes hsIn{from{transform:scale(2.6);opacity:0}30%{opacity:1}to{transform:scale(.5) rotate(20deg)}}@keyframes hsUp{from{transform:scale(.55);opacity:0}20%{opacity:1}to{transform:scale(1.12)}}@keyframes hsQ{0%,100%{translate:-2px 1px}50%{translate:2px -1px}}
+@keyframes hsB{from{transform:rotate(-7deg) scaleY(0)}to{transform:rotate(-7deg)}}@keyframes hsC{from{transform:scale(4);opacity:0}to{transform:none;opacity:1}}@keyframes hsSh{0%,100%{translate:0 0}12%{translate:-14px 9px}26%{translate:12px -9px}42%{translate:-9px -6px}60%{translate:7px 5px}80%{translate:-3px 2px}}@keyframes hsBm{from{transform:scale(0)}to{transform:scale(1) rotate(8deg)}}@keyframes hsHp{to{transform:scaleX(var(--z))}}@keyframes hsKo{to{transform:rotate(12deg) translateY(10px);opacity:.35}}
+.hsk.still,.hsk.still *,.hsk.still *::before,.hsk.still::after{animation:none!important}.hsk.still .h1{display:none}.hsk.still>div{visibility:visible;overflow:hidden}.hsk.still .h2{bottom:48%}.hsk.still .h3{top:52%}.hsk.still .h3 strong{font-size:64px!important}.hsk.still .h3 s{transform:scaleX(var(--z))}.hsk.still i{opacity:.35}
 """+s[_i+1:]
+rep("const step=()=>{ if(k===finIdx", "const step=()=>{ if(document.querySelector('.hsk')) return; if(k===finIdx")
+rep("$('#skip').onclick=()=>{ {", "$('#skip').onclick=()=>{ skGone(); {")
+rep("try{ introGone(); fellGone(); }catch(_){}", "try{ introGone(); fellGone(); skGone(); }catch(_){}")
+rep("document.querySelectorAll('.intro').forEach(o=>o.remove());", "document.querySelectorAll('.intro').forEach(o=>o.remove()); skGone();")
 # ---- 250 ここまで
 
 # ---- 250. 見分けが外れても冷めないようにする（2026-12-31。作者「全部直せるところ直そうよ」。「判定が外れると、一気に冷める」への手当て）
@@ -6185,6 +6204,31 @@ rep("v=$('#scnm').value.trim(); if(!v||b.disabled) return;", "v=$('#scnm').value
 rep("try{ localStorage.setItem('hk-name',x.name); }catch(_){} if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=`王座に「${x.name}」と刻んだ`;", "try{ if(v) localStorage.setItem('hk-name',x.name); else localStorage.removeItem('hk-name'); }catch(_){} mrDraw(); if(DAY&&DAY.champ.id===d.reign) DAY.champ.holder=x.name; f.hidden=true; m.textContent=v?`王座に「${x.name}」と刻んだ`:'名前を消した';")
 _i = s.rindex("\n</style>\n</head>"); s = s[:_i] + "\n.mrnm{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;font-size:13px;color:var(--muted)}.mrnm[hidden]{display:none}#mrnm b{margin-left:.7em;font:700 14px/1.4 var(--f-body);color:var(--ink);overflow-wrap:anywhere}" + s[_i:]
 
+# ---- 260. よそのサイトの枠の中でカメラが使えないとき、本家へ案内する（2027-01-02。作者「つくげー、『カメラが許可されていません』と表示される」）
+#   つくゲーの枠は allow="fullscreen; gamepad; autoplay"、sandbox に allow-popups なし（同日に公開ページで確認）。カメラも新しいタブも使えず、中からは直せない
+#   ・HKB：カメラを止められた枠の中か。Chrome などは開いた時に分かる。iPhone の Safari は聞く道具がないので、カメラを頼んですぐ断られたら止められているとみなす
+#   ・「カメラを開く」の代わりに「カメラで遊ぶ」を出し、押すと本家を新しいタブで開く。開けない枠では、本家のリンク（コピー）と、パソコンならQRコードを出す
+#   ・カメラが許された枠と、枠の外では、今までどおり。PLiCy に載せた版（window.HK_ORIGIN）は259番の形のまま（.hkqr の見た目も259番と共通）
+HKQ1 = 'M0 0h7v1h-7zM8 0h2v1h-2zM11 0h3v1h-3zM18 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h2v1h-2zM11 1h3v1h-3zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM8 2h4v1h-4zM13 2h1v1h-1zM18 2h1v1h-1zM20 2h3v1h-3zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM11 3h3v1h-3zM15 3h2v1h-2zM18 3h1v1h-1zM20 3h3v1h-3zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM20 4h3v1h-3zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h7v1h-7zM10 7h1v1h-1zM13 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM3 8h6v1h-6zM11 8h1v1h-1zM14 8h4v1h-4zM20 8h1v1h-1zM22 8h3v1h-3zM0 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM7 9h3v1h-3zM12 9h4v1h-4zM17 9h1v1h-1zM19 9h5v1h-5zM0 10h1v1h-1zM2 10h2v1h-2zM6 10h4v1h-4zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h3v1h-3zM20 10h2v1h-2zM24 10h1v1h-1zM0 11h2v1h-2zM3 11h1v1h-1zM7 11h3v1h-3zM12 11h1v1h-1zM15 11h2v1h-2zM18 11h1v1h-1zM20 11h5v1h-5zM0 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM9 12h1v1h-1zM11 12h2v1h-2zM14 12h1v1h-1zM16 12h1v1h-1zM18 12h2v1h-2zM24 12h1v1h-1zM0 13h2v1h-2zM3 13h2v1h-2zM10 13h1v1h-1zM12 13h1v1h-1zM14 13h3v1h-3zM20 13h1v1h-1zM23 13h1v1h-1zM0 14h3v1h-3zM4 14h3v1h-3zM9 14h2v1h-2zM12 14h1v1h-1zM14 14h2v1h-2zM18 14h1v1h-1zM20 14h5v1h-5zM0 15h1v1h-1zM2 15h1v1h-1zM4 15h2v1h-2zM9 15h2v1h-2zM12 15h1v1h-1zM14 15h1v1h-1zM16 15h4v1h-4zM21 15h2v1h-2zM24 15h1v1h-1zM0 16h1v1h-1zM2 16h1v1h-1zM4 16h4v1h-4zM9 16h1v1h-1zM11 16h3v1h-3zM15 16h6v1h-6zM22 16h2v1h-2zM8 17h1v1h-1zM10 17h3v1h-3zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h2v1h-2zM0 18h7v1h-7zM8 18h1v1h-1zM10 18h2v1h-2zM14 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM11 19h1v1h-1zM13 19h1v1h-1zM15 19h2v1h-2zM20 19h1v1h-1zM23 19h2v1h-2zM0 20h1v1h-1zM2 20h3v1h-3zM6 20h1v1h-1zM8 20h1v1h-1zM11 20h2v1h-2zM14 20h7v1h-7zM0 21h1v1h-1zM2 21h3v1h-3zM6 21h1v1h-1zM8 21h1v1h-1zM10 21h6v1h-6zM17 21h2v1h-2zM23 21h2v1h-2zM0 22h1v1h-1zM2 22h3v1h-3zM6 22h1v1h-1zM9 22h3v1h-3zM13 22h1v1h-1zM15 22h3v1h-3zM20 22h5v1h-5zM0 23h1v1h-1zM6 23h1v1h-1zM10 23h2v1h-2zM14 23h1v1h-1zM17 23h1v1h-1zM19 23h2v1h-2zM22 23h3v1h-3zM0 24h7v1h-7zM8 24h1v1h-1zM12 24h1v1h-1zM16 24h1v1h-1zM21 24h1v1h-1zM24 24h1v1h-1z'   # https://hyakkakenten.com/（segno で作った、訂正レベル M）
+rep('<button type="button" class="btn big" id="scopen">カメラを開く</button><button type="button" class="btn" id="scbw">', '<div id="hkout"><button type="button" class="btn big" id="scopen">${HKB?\'カメラで遊ぶ\':\'カメラを開く\'}</button></div><button type="button" class="btn" id="scbw">')
+rep("$('#scopen').onclick=()=>scSee(); $('#scbw')", "$('#scopen').onclick=()=>HKB?hkOut():scSee(); $('#scbw')")
+rep("async function scSee(){ scAudio();", r"""// よそのサイトの枠の中（HKFR）と、そこでカメラを止められているか（HKB）。HKPP：許可を聞く道具（iPhone の Safari にはない）
+const HKFR=!window.HK_ORIGIN&&window.top!==window, HKPP=document.permissionsPolicy||document.featurePolicy;
+let HKB=HKFR&&!!HKPP&&!HKPP.allowsFeature('camera');
+// 本家を新しいタブで開く。開けない枠なら、本家へ行く道をその場に出す
+function hkOut(){ const u=location.origin+'/'+(NOSTAT?'?nostat=1':''); let w=null; try{ w=window.open(u,'_blank'); }catch(_){} if(w){ try{ w.opener=null; }catch(_){} return; }
+  const el=$('#hkout'); let tk=false; try{ tk=[...location.ancestorOrigins].some(o=>/\/\/(www\.)?tsukuge\.com(:\d+)?$/.test(o)); }catch(_){}
+  el.innerHTML=`<div class="hkqr">${matchMedia('(pointer: coarse)').matches?'':'<svg viewBox="-3 -3 31 31" role="img" aria-label="スマホで開くQRコード"><path d="M-3-3h31v31h-31z" fill="#fff"/><path d="@@QP@@"/></svg>'}<div><b>${tk?'このページの「別のタブで遊ぶ」から、カメラで遊べます':'ブラウザで開くと、カメラで遊べます'}</b><a href="${u}" target="_blank" rel="noopener">${location.host}</a></div></div><button type="button" class="btn big" id="hkcp">リンクをコピー</button>`;
+  const a=el.querySelector('a'), b=$('#hkcp'); a.onclick=e=>{ e.preventDefault(); e.stopPropagation(); b.click(); };
+  b.onclick=async()=>{ let ok=false; try{ await navigator.clipboard.writeText(u); ok=true; }catch(_){ try{ const t=document.createElement('textarea'); t.value=u; t.readOnly=true; t.style.cssText='position:fixed;top:0;left:0;opacity:0'; document.body.append(t); t.select(); ok=document.execCommand('copy'); t.remove(); }catch(_){} }
+    b.textContent=ok?'コピーしました':'コピーできませんでした'; el.querySelector('b').textContent=ok?'アドレス欄に貼り付けて開く':'ブラウザで、このアドレスを開く'; };
+  el.scrollIntoView({block:'center'}); }
+async function scSee(){ if(HKB){ scStop(); scIdle(); $('#scan').scrollIntoView({block:'start'}); return; } const t0=performance.now(); scAudio();""".replace('@@QP@@', HKQ1))
+rep("catch(e){ if(my!==SCT) return; scStop(); scIdle(", "catch(e){ if(my!==SCT) return; scStop(); if(HKFR&&!HKPP&&(e.message==='none'||e.name==='NotAllowedError'&&performance.now()-t0<800)){ HKB=true; scIdle(); hkOut(); return; } scIdle(")
+_i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
+#hkout{display:contents}#hkout .hkqr{margin-bottom:0}.hkqr b{word-break:auto-phrase;text-wrap:balance}.hkqr a{display:block;color:inherit;margin-top:6px;overflow-wrap:anywhere}
+""" + s[_i + 1:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
@@ -6258,9 +6302,10 @@ _r("&e='+EY_V,{type:'module'})", "&e='+EY_V)"); _r("&w=1',{type:'module'})", "&w
 _r("base:new URL('./',location.href).href.replace(/[?#].*$/,'')", "base:HKD||new URL('./',location.href).href.replace(/[?#].*$/,'')")
 _r("const base=location.origin+location.pathname;", "const base=location.origin+(window.HK_ORIGIN?'/':location.pathname);")   # 共有のリンクに PLiCy の置き場所の道筋が混ざり、開けなかった
 _r('<a href="privacy.html" style', '<a href="${HKD}privacy.html"${HKD?\' target="_blank" rel="noopener"\':\'\'} style')
-_r('<button type="button" class="btn big" id="scopen">カメラを開く</button><button type="button" class="btn" id="scbw">${bwLb()}</button>', '${HKF?`<div class="hkqr"><svg viewBox="-3 -3 35 35" role="img" aria-label="スマホで開くQRコード"><path d="M-3-3h35v35h-35z" fill="#fff"/><path stroke="#000" d="' + HKQR + '"/></svg><div><b>スマホで読み取って、カメラをかざす</b><small>このパソコンのカメラなら、下の「大画面でゲームを遊ぶ」から</small></div></div>`:\'<button type="button" class="btn big" id="scopen">カメラを開く</button>\'}<button type="button" class="btn${HKF?\' big\':\'\'}" id="scbw">${bwLb()}</button>')
-_r("$('#scopen').onclick=()=>scSee(); $('#scbw')", "if($('#scopen')) $('#scopen').onclick=()=>scSee(); $('#scbw')")
-_r("async function scSee(){ scAudio();", "async function scSee(){ if(HKF){ scStop(); scIdle(); $('#scan').scrollIntoView({block:'start'}); return; } scAudio();")
+_r('<div id="hkout"><button type="button" class="btn big" id="scopen">${HKB?\'カメラで遊ぶ\':\'カメラを開く\'}</button></div><button type="button" class="btn" id="scbw">${bwLb()}</button>', '${HKF?`<div class="hkqr"><svg viewBox="-3 -3 35 35" role="img" aria-label="スマホで開くQRコード"><path d="M-3-3h35v35h-35z" fill="#fff"/><path stroke="#000" d="' + HKQR + '"/></svg><div><b>スマホで読み取って、カメラをかざす</b><small>このパソコンのカメラなら、下の「大画面でゲームを遊ぶ」から</small></div></div>`:`<div id="hkout"><button type="button" class="btn big" id="scopen">${HKB?\'カメラで遊ぶ\':\'カメラを開く\'}</button></div>`}<button type="button" class="btn${HKF?\' big\':\'\'}" id="scbw">${bwLb()}</button>')
+_r("$('#scopen').onclick=()=>HKB?hkOut():scSee(); $('#scbw')", "if($('#scopen')) $('#scopen').onclick=()=>HKB?hkOut():scSee(); $('#scbw')")
+_r("HKFR=!window.HK_ORIGIN&&", "HKFR=!@@HK&&")
+_r("async function scSee(){ if(HKB)", "async function scSee(){ if(HKF){ scStop(); scIdle(); $('#scan').scrollIntoView({block:'start'}); return; } if(HKB)")
 code = code.replace('window.HK_ORIGIN', 'OLDP').replace('@@HK', 'window.HK_ORIGIN')
 _r("const base=location.origin+(OLDP?'/':", "const base=location.origin+(window.HK_ORIGIN?'/':")
 code = ("/* 置き場所：別のサイトに載せるときは、HTML 側で window.HK_ORIGIN に本家のアドレスを入れる */\n"
