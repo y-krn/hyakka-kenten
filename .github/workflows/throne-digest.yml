@@ -4,10 +4,11 @@
 #  必要な設定: Secrets の NTFY_TOPIC
 name: 王座戦の夜のまとめ
 on:
-  repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 21:07ごろに頼む。GitHub の予定実行は混むと半日近く遅れるため
-    types: [throne-digest]
-  schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
-    - cron: '52 11 * * *'   # 11:52（UTC）＝ 日本時間 20:52
+  # 2027-01-02 に自動の通知をやめた（前の遊び方のための通知なので。手動では動く）。戻すときは、下の行の「# 」を外す
+  # repository_dispatch:   # ふだんはサーバー（Worker の毎時7分の定期処理）が 日本時間 21:07ごろに頼む。GitHub の予定実行は混むと半日近く遅れるため
+  #   types: [throne-digest]
+  # schedule:   # 取りこぼし用（遅れて動いても、その日の分を送ってあれば何もしない）
+  #   - cron: '52 11 * * *'   # 11:52（UTC）＝ 日本時間 20:52
   workflow_dispatch:
     inputs:
       day:
