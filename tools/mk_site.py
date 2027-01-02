@@ -5773,6 +5773,12 @@ rep("const c=simC(ai,bi,{noRiv:true}); if(c.w!==r.w", "const c=simC(ai,bi,{noRiv
 rep("function matchType(ai,bi,an){ const r=an.r;", "function matchType(ai,bi,an){ const r=an.r; if(r.st) return 'normal';")
 rep("log:[...midKai(r.log,K0,ai,bi),kai(", "log:[...(r.st?r.log:midKai(r.log,K0,ai,bi)),kai(")
 
+# 勝ちすぎる記事の重り（2027-01-02）：王者の候補を相手に9割を超えて勝つ記事だけ、攻撃を少し下げる。表は tools/omori.txt（tools/omori.mjs が測って作る）、配布データの om に入れる
+#   効くのは、出し方の印が6からの試合だけ。前の記録（空・1〜5）の再生は変わらない
+rep("SQ=[];   // SQ：", "SQ=[], OM=[];   // OM：勝ちすぎる記事の重り（攻撃から引く数）。SQ：")
+rep("SQ[i]=rec.sq||null;", "SQ[i]=rec.sq||null; OM[i]=rec.om||0;")
+rep("atk:s[1],df:s[2]", "atk:s[1]-(opt.st&&opt.st.n>=6&&OM[i]||0),df:s[2]")
+
 # --- 画面 ---
 rep("const an=analyze(ai,bi); current={ai,bi,an,mode:MODE,", "const S0=MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null, an=analyze(ai,bi,false,S0); current={ai,bi,an,mode:MODE,")
 #   ・必殺技は、画面いっぱいの見せ場にする（.hsk、約2.7秒）：①溜め（だれが出すか） ②技の名前を1文字ずつたたきつける ③相手に当たり、体力が減る。1秒の帯では、作者「早すぎて分かりづらい。ド派手に」（2027-01-02）

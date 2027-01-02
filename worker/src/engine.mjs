@@ -210,7 +210,7 @@ const DIMS={h:{lab:'高さ',plain:['急降下','標高落とし'],kind:'STRIKE',
 const ratioTxt=r=>r<100?r.toFixed(1)+'倍':r<1e4?fmt(Math.round(r))+'倍':jn(r)+'倍';
 const countTxt=r=>r<1e4?fmt(Math.round(r)):jn(r);
 /* 相手 j に対して記事 i が使う3つの技を選ぶ（同じ組み合わせなら必ず同じ） */
-const PICK={}, SB=[], SK=[], SQ=[];   // SQ：必殺技のもとになった本文の一文 {t 一文, k 言葉}
+const PICK={}, SB=[], SK=[], SQ=[], OM=[];   // OM：勝ちすぎる記事の重り（攻撃から引く数）。SQ：必殺技のもとになった本文の一文 {t 一文, k 言葉}
    // SK：必殺技 [技の名前, 珍しさ]
 const skX=v=>0.8+0.4*v, SKC=[.6,.8,1,1.2], SKLOW=.35;   // SKC：ボタンがあったころの記録で、何回目の行動で打ったかによる威力の倍率。SKLOW：追い込まれて必殺技を出す体力の割合
 
@@ -278,7 +278,7 @@ function disamb(a,b){ if(a!==null&&b!==null&&a!==b&&F[a]&&F[b]&&F[a][0]===F[b][0
 const WEAR=n=>Math.max(.1,1-.03*(+n||0));   // 防衛 n 回の王者の、始まりの体力（満タンを1とした割合）
 // opt.run：勝ち抜き戦の1試合 {i 遊び手, hp 始まりの体力, s 相手の体力の倍率, a 相手の攻撃の倍率, c・f 遊び手・相手の会心の割合, hit 何手目のあとに必殺技を打つか（-1 は打たない）}
 function simulate(ai,bi,opt={}){ const RN=opt.run; if(!RN) disamb(ai,bi); const hp0=(i,m)=>opt.hp0&&opt.hp0[i]?Math.max(1,Math.round(m*opt.hp0[i])):m;
-  const mk=(i,o)=>{const f=F[i], s=f[3]; return {i,name:f[0],maxhp:RN&&i!==RN.i?Math.max(1,Math.round(s[0]*RN.s)):s[0],hp:RN?(i===RN.i?RN.hp:Math.max(1,Math.round(s[0]*RN.s))):hp0(i,s[0]),atk:s[1],df:s[2],spd:s[3],rate:s[3]+30,g:0,n:0,out:false,atkb:0,guard:0,used:{},first:true,year:f[8],
+  const mk=(i,o)=>{const f=F[i], s=f[3]; return {i,name:f[0],maxhp:RN&&i!==RN.i?Math.max(1,Math.round(s[0]*RN.s)):s[0],hp:RN?(i===RN.i?RN.hp:Math.max(1,Math.round(s[0]*RN.s))):hp0(i,s[0]),atk:s[1]-(opt.st&&opt.st.n>=6&&OM[i]||0),df:s[2],spd:s[3],rate:s[3]+30,g:0,n:0,out:false,atkb:0,guard:0,used:{},first:true,year:f[8],
     moves:opt.noMoves?[]:pickMoves(i,o).filter(m=>!(opt.disable&&opt.disable[i]===m[1]))};};
   const A=mk(ai,bi),B=mk(bi,ai); const riv=opt.noRiv?null:rival(ai,bi); const log=[]; const key=F[ai][2]+F[bi][2]; const summoned=[], h0=[A.hp,B.hp];
   if(riv) log.push({t:0,side:-1,s:'【因縁】'+riv+'。両者とも初撃1.5倍',d:0,hp:[A.hp,B.hp]});
@@ -603,7 +603,7 @@ function register(rec){ const t=rec.f[1]; { const fc=FIX&&FIX[t]&&FIX[t]['記事
     for(const [k,v] of Object.entries(fx)){ const q=FIXK[k]; if(!q) continue; if(typeof v==='number'&&v>0) rec.qt[q]=v; else if(v===null||typeof v==='number'){ delete rec.qt[q]; rec.f=rec.f.slice(); rec.f[7]=(rec.f[7]||[]).filter(m=>m[1]!==PN[q]); } } } } /* 振り分けは正式な記事名で（表示名は同名の別記事と重なることがある） */ if(TIX[t]!==undefined) return TIX[t]; const i=F.length;
   F.push(rec.f); TIX[t]=i; QIX[rec.f[2]]=i; EXT[i]=(rec.ext||[]).map(e=>e[0]!=='_m'&&Array.isArray(e[2])&&e[2].length>2?[e[0],e[1],e[2].slice(0,2),e[2].slice(2)]:e); if(rec.qt) QT[i]=rec.qt; if(rec.wp) WP[i]=rec.wp; if(rec.sn) SN[i]=rec.sn; if(rec.gen){ const g={...rec.gen}; if(Array.isArray(g.r)&&g.r.length>3){ g.ra=g.r.slice(3); g.r=g.r.slice(0,3); } GEN[i]=g; }   /* 一覧の事実・別名は先頭2件を本文に使い、残り（e[3]・ra）は脚注で見せる */ if(rec.hold) HOLD[i]=rec.hold;
   for(const [q,txt] of Object.entries(rec.rv||{})){ const j=QIX[q]; if(j!==undefined&&j!==i) RV[Math.min(i,j)+','+Math.max(i,j)]=txt; }
-  CL[i]=rec.p?['Q5','ヒト']:(rec.gen&&rec.gen.c?[rec.gen.c,rec.gen.c]:undefined); prepMeta(i); SB[i]=rec.sb||0; SK[i]=rec.sk||null; SQ[i]=rec.sq||null; POOL[i]=mvName(makePool(i)).map(m=>{ const t=(rec.sr||{})[m[1]]; if(t===undefined) return m; const c=[...m]; c[4]=t; return c; }); if(rec.hold||EXCL.has(t)) BLOCK.add(i); return i; }
+  CL[i]=rec.p?['Q5','ヒト']:(rec.gen&&rec.gen.c?[rec.gen.c,rec.gen.c]:undefined); prepMeta(i); SB[i]=rec.sb||0; SK[i]=rec.sk||null; SQ[i]=rec.sq||null; OM[i]=rec.om||0; POOL[i]=mvName(makePool(i)).map(m=>{ const t=(rec.sr||{})[m[1]]; if(t===undefined) return m; const c=[...m]; c[4]=t; return c; }); if(rec.hold||EXCL.has(t)) BLOCK.add(i); return i; }
 const BLOCK=new Set();
 
 /* ---------- サーバー用：1記事だけを取り出して登録する（全体を解析しないので軽い） ---------- */
