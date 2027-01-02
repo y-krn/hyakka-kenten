@@ -6237,21 +6237,53 @@ print('game.js', len(code), gv, 'index.html', len(html) - len(code))
 # ---- 189. 別のサイト（PLiCy）に載せる版（2026-12-14）
 #   game.js は本家と同じもの。HTML 側で window.HK_ORIGIN に本家のアドレスを入れると、記事のデータ・API・共有のリンクが本家を向く（入れなければ今までどおり）
 #   本家の記事データは _headers でよそのサイトからの読み込みを許し、API は ALLOWED_ORIGINS で許す
-#   PLiCy に上げる一式は plicy/（index.html と game.js）。manifest は外し、アイコンは本家のものを使う
+#   PLiCy に上げる一式は plicy/（index.html・game.js・style.css）。manifest は外し、アイコンは本家のものを使う
 g = os.path.join(os.path.dirname(dst), 'game.js'); code = open(g, encoding='utf-8').read()
 nd, no = code.count("'data/"), code.count('location.origin')
+HKQR = 'M0 0.5h7m2 0h1m5 0h2m2 0h1m2 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m2 0h1m1 0h1m1 0h4m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m2 0h1m3 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m4 0h2m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h5m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m3 0h3m1 0h2m2 0h2m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-17 1h7m1 0h1m-21 1h1m1 0h1m1 0h1m1 0h1m2 0h2m2 0h2m4 0h2m3 0h1m2 0h1m-27 1h1m1 0h3m1 0h1m2 0h2m1 0h2m2 0h1m2 0h1m1 0h2m1 0h1m2 0h1m-29 1h2m1 0h1m1 0h5m1 0h1m2 0h1m1 0h2m2 0h3m1 0h1m1 0h3m-29 1h3m4 0h1m1 0h2m1 0h3m2 0h2m1 0h1m3 0h1m2 0h1m-28 1h1m1 0h5m2 0h2m3 0h1m2 0h1m1 0h2m1 0h1m2 0h1m1 0h2m-29 1h1m1 0h4m1 0h3m3 0h1m3 0h1m3 0h2m2 0h1m2 0h1m-27 1h1m1 0h6m1 0h2m1 0h1m3 0h1m2 0h1m1 0h3m1 0h2m-26 1h1m3 0h1m3 0h3m2 0h4m1 0h2m1 0h2m1 0h1m-27 1h2m3 0h3m2 0h1m2 0h4m1 0h1m1 0h2m2 0h1m1 0h2m-28 1h4m4 0h3m8 0h1m1 0h1m2 0h2m1 0h1m-29 1h1m1 0h1m1 0h4m2 0h1m1 0h2m8 0h1m1 0h1m2 0h2m-28 1h2m2 0h1m2 0h1m3 0h1m2 0h1m1 0h2m2 0h1m3 0h1m1 0h1m-28 1h1m5 0h1m1 0h2m1 0h1m3 0h1m1 0h1m2 0h5m-17 1h1m1 0h1m2 0h1m2 0h2m1 0h2m3 0h1m1 0h3m-29 1h7m2 0h1m1 0h2m1 0h1m4 0h2m1 0h1m1 0h2m1 0h2m-29 1h1m5 0h1m2 0h3m1 0h3m1 0h2m1 0h1m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h5m1 0h1m1 0h1m3 0h5m2 0h2m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h1m1 0h3m5 0h1m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h1m5 0h1m1 0h1m1 0h1m4 0h3m2 0h1m-29 1h1m5 0h1m2 0h2m3 0h4m1 0h2m1 0h2m3 0h1m-28 1h7m1 0h1m1 0h1m4 0h3m1 0h2m1 0h1m4 0h2'   # https://html5.plicy.net/GamePlay/244071（segno で作った、訂正レベル M）
+# ---- 259. PLiCy 版も、本家と同じ「かざしたものが、そのまま戦う」にする（2027-01-01。作者「PLiCyも頼む」）
+#   ・PLiCy の画面は2通り。作品ページに埋め込まれた枠は、PLiCy がカメラを許していない（allow="autoplay" だけ）。「大画面でゲームを遊ぶ」とスマホの一覧からは html5.plicy.net が直接開き、カメラが使える
+#   ・HKF：カメラを止められた枠の中か。枠の中では「カメラを開く」の代わりに、スマホで開くQRコードを出し、自由対戦も開いておく。ほかは本家と同じ
+#   ・OLDP：2026年12月までの PLiCy 版の並び（今日の一戦・今までの王座・都道府県など）。もう使わない。戻すときは !!window.HK_ORIGIN にする
+#   ・カメラの部品（lib/eye・lib/ocr）は本家から読み込む（_headers で許す）。よそのサイトの Worker は直接は作れないので、読み込むだけの小さな Worker をはさむ
+def _r(x, y, n=1):
+    global code
+    assert code.count(x) == n, (x[:60], code.count(x)); code = code.replace(x, y)
+for x in ["'hk-src',window.HK_ORIGIN||", "if(!ref&&window.HK_ORIGIN)"]: _r(x, x.replace('window.HK_ORIGIN', '@@HK'))   # 来た元の数え方だけは、載せた場所で決める
+_r("const FREE=!!window.HK_ORIGIN;", "const FREE=HKF;")
+_r("EYW!==null||window.HK_ORIGIN||", "EYW!==null||"); _r("OCW!==null||window.HK_ORIGIN||", "OCW!==null||")
+_r("if(window.HK_ORIGIN){ const e=$('#scan'); if(e) e.hidden=true; } else scIdle();   // よそのサイトに載せた版（PLiCy）では、部品を読み込めないので出さない", "scIdle(); if(HKF) $('#setupx').open=true;")
+_r("new Worker('lib/eye/worker.mjs", "hkWorker('lib/eye/worker.mjs"); _r("new Worker('lib/ocr/worker.mjs", "hkWorker('lib/ocr/worker.mjs")
+_r("&e='+EY_V,{type:'module'})", "&e='+EY_V)"); _r("&w=1',{type:'module'})", "&w=1')")
+_r("base:new URL('./',location.href).href.replace(/[?#].*$/,'')", "base:HKD||new URL('./',location.href).href.replace(/[?#].*$/,'')")
+_r("const base=location.origin+location.pathname;", "const base=location.origin+(window.HK_ORIGIN?'/':location.pathname);")   # 共有のリンクに PLiCy の置き場所の道筋が混ざり、開けなかった
+_r('<a href="privacy.html" style', '<a href="${HKD}privacy.html"${HKD?\' target="_blank" rel="noopener"\':\'\'} style')
+_r('<button type="button" class="btn big" id="scopen">カメラを開く</button><button type="button" class="btn" id="scbw">${bwLb()}</button>', '${HKF?`<div class="hkqr"><svg viewBox="-3 -3 35 35" role="img" aria-label="スマホで開くQRコード"><path d="M-3-3h35v35h-35z" fill="#fff"/><path stroke="#000" d="' + HKQR + '"/></svg><div><b>スマホで読み取って、カメラをかざす</b><small>このパソコンのカメラなら、下の「大画面でゲームを遊ぶ」から</small></div></div>`:\'<button type="button" class="btn big" id="scopen">カメラを開く</button>\'}<button type="button" class="btn${HKF?\' big\':\'\'}" id="scbw">${bwLb()}</button>')
+_r("$('#scopen').onclick=()=>scSee(); $('#scbw')", "if($('#scopen')) $('#scopen').onclick=()=>scSee(); $('#scbw')")
+_r("async function scSee(){ scAudio();", "async function scSee(){ if(HKF){ scStop(); scIdle(); $('#scan').scrollIntoView({block:'start'}); return; } scAudio();")
+code = code.replace('window.HK_ORIGIN', 'OLDP').replace('@@HK', 'window.HK_ORIGIN')
+_r("const base=location.origin+(OLDP?'/':", "const base=location.origin+(window.HK_ORIGIN?'/':")
 code = ("/* 置き場所：別のサイトに載せるときは、HTML 側で window.HK_ORIGIN に本家のアドレスを入れる */\n"
-        "const HK_SITE=window.HK_ORIGIN||location.origin, HKD=window.HK_ORIGIN?window.HK_ORIGIN+'/':'';\n"
+        "const HK_SITE=window.HK_ORIGIN||location.origin, HKD=window.HK_ORIGIN?window.HK_ORIGIN+'/':'', OLDP=false;\n"
+        "// カメラを止められた枠の中か（iPhone の Safari には許可を聞く道具がないので、よそのサイトの枠の中なら止められているとみなす）\n"
+        "const HKF=!!window.HK_ORIGIN&&(()=>{ try{ const p=document.permissionsPolicy||document.featurePolicy; if(p) return !p.allowsFeature('camera'); }catch(_){} try{ return window.top!==window&&window.top.location.origin!==location.origin; }catch(_){ return true; } })();\n"
+        "const hkWorker=u=>{ if(!HKD) return new Worker(u,{type:'module'}); const b=URL.createObjectURL(new Blob(['import '+JSON.stringify(HKD+u)+';'],{type:'text/javascript'})); return new Worker(b,{type:'module'}); };\n"
         + code.replace("'data/", "HKD+'data/").replace('location.origin', 'HK_SITE'))
 open(g, 'w', encoding='utf-8').write(code)
 gv2 = hashlib.sha1(code.encode('utf-8')).hexdigest()[:10]
 html = open(dst, encoding='utf-8').read().replace('<script src="game.js?v=' + gv + '"></script>', '<script src="game.js?v=' + gv2 + '"></script>')
+_q = '.hkqr{display:flex;align-items:center;gap:14px;margin-bottom:12px}.hkqr svg{flex:none;width:132px;height:132px;border:2px solid var(--ink);border-radius:8px}.hkqr b{display:block;font-size:17px;line-height:1.5}.hkqr small{display:block;margin-top:6px;color:var(--muted);font-size:13px;line-height:1.5}'
+assert html.count('</style>') == 1; html = html.replace('</style>', _q + '\n</style>')
 open(dst, 'w', encoding='utf-8').write(html)
 pd = os.path.join(os.path.dirname(dst), 'plicy'); os.makedirs(pd, exist_ok=True)
 ph = html.replace('<script src="game.js?v=' + gv2 + '"></script>', '<script>window.HK_ORIGIN=\'https://hyakkakenten.com\';</script><script src="game.js?v=' + gv2 + '"></script>')
 ph = re.sub(r'<link rel="manifest"[^>]*>\n?', '', ph)
-ph = ph.replace('<small>大物図鑑・技図鑑・称号</small>', '<small>戦績・技図鑑・称号</small>')   # PLiCy 版の記録は、観戦の戦績のまま
+assert ph.count('<a href="privacy.html">') == 1; ph = ph.replace('<a href="privacy.html">', '<a href="https://hyakkakenten.com/privacy.html" target="_blank" rel="noopener">')
 for a in ['favicon.ico', 'favicon-32.png', 'favicon-16.png', 'apple-touch-icon.png']: ph = ph.replace('href="' + a + '"', 'href="https://hyakkakenten.com/' + a + '"')
+# 見た目の指定は style.css に分ける（PLiCy は index.html を約100KBまでにするよう勧めている。2027-01-01）
+_i = ph.index('<style>'); _j = ph.index('</style>', _i); assert ph.count('<style>') == 1
+open(os.path.join(pd, 'style.css'), 'w', encoding='utf-8').write(ph[_i + 7:_j].strip() + '\n')
+ph = ph[:_i] + '<link rel="stylesheet" href="style.css">' + ph[_j + 8:]
 open(os.path.join(pd, 'index.html'), 'w', encoding='utf-8').write(ph)
 open(os.path.join(pd, 'game.js'), 'w', encoding='utf-8').write(code)
 print('plicy', nd, no, gv2, len(ph))
