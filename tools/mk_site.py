@@ -6229,6 +6229,37 @@ _i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
 #hkout{display:contents}#hkout .hkqr{margin-bottom:0}.hkqr b{word-break:auto-phrase;text-wrap:balance}.hkqr a{display:block;color:inherit;margin-top:6px;overflow-wrap:anywhere}
 """ + s[_i + 1:]
 
+# ---- 262. 遊ばれ方の数え方を、今の遊び方に合わせる（2027-01-02。作者「サイトのアクセス解析のアップデートは必要ではないだろうか？」）。画面は変わらない
+#   ・stp：その日に初めて「開いた・カメラの入口を押した・カメラが映った・青いリンク・撮る・写真を選ぶ・挑んだ・まず1戦を観た」ときに、1回だけ知らせる（/api/step）。だれのものかは送らない
+#     hk-step = {d:日付, s:数えたもの, n:挑んだ回数}。この端末の中だけで、同じ日の二重数えを防ぐ。wf は「まず1戦を観て、王者にも挑んだ」（観ただけで帰った人を引き算で出すため）
+#   ・「まず1戦観る」の対戦は w として分ける（前は自由対戦に混ざっていた）
+#   ・枠の中で開かれ、来た元が伝わらないとき（つくゲーなど）は、枠を置いたサイトの名前を来た元にする（Firefox には調べる道具がない版があり、その分は今までどおり直接・不明）
+rep("{ const bot=(()=>{ try{ return !!navigator.webdriver||", r"""const STP_K='hk-step';
+function stp(k,f){ if(!API||NOSTAT||HKBOT) return; try{ const d=jstDay(); let o=JSON.parse(localStorage.getItem(STP_K)||'null'); if(!o||o.d!==d||!Array.isArray(o.s)) o={d,s:[],n:0};
+  const K=['open']; if(k) K.push(k); if(f){ o.n=(+o.n||0)+1; K.push('fight'); if(o.n>=2) K.push('fight2'); if(o.n>=5) K.push('fight5'); } if(['watch','fight'].every(x=>o.s.includes(x)||K.includes(x))) K.push('wf');
+  const N=K.filter(x=>!o.s.includes(x)); if(!N.length&&!f) return; o.s.push(...N); localStorage.setItem(STP_K,JSON.stringify(o));
+  if(N.length) fetch(API+'/api/step',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({k:N,...statTag()}),keepalive:true}).catch(()=>{}); }catch(_){} }
+const HKBOT=(()=>{ try{ return !!navigator.webdriver||""")
+rep("catch(_){ return true; } })();\n  if(!bot){ const EV=", "catch(_){ return true; } })();\n{ if(!HKBOT){ const EV=")
+rep("removeEventListener(x,go,true)); sendVisit(); };", "removeEventListener(x,go,true)); sendVisit(); stp(); };")
+rep("fam:'f',dh:'h'})[O.k]||'';", "fam:'f',dh:'h',watch:'w'})[O.k]||'';")
+rep("for(const x of ['t','m','f','d','p','y','h']){ const v=Math.min(left,", "for(const x of ['t','m','f','d','p','y','h','w']){ const v=Math.min(left,")
+# 来た元
+rep("/* 来た元の種類（このタブで最初に開いたとき", r"""/* 枠の中で開かれているとき、枠を置いたサイトの名前 */
+function frHost(){ try{ if(window.top===window) return ''; const a=location.ancestorOrigins, h=a&&a.length?new URL(a[a.length-1]).hostname.toLowerCase():''; return h===location.hostname?'':h; }catch(_){ return ''; } }
+/* 来た元の種類（このタブで最初に開いたとき""")
+rep("if(h===location.hostname) h='';\n  sessionStorage.setItem('hk-src',", "if(h===location.hostname) h=''; if(!h) h=frHost();\n  sessionStorage.setItem('hk-src',")
+rep("/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^yt", "/(^|\\.)waiwai\\.town$/.test(h)?'waiwai':/^(tsukuge|gameyard|aipicks)$/.test(VIA)?VIA:/(^|\\.)tsukuge\\.com$/.test(h)?'tsukuge':/(^|\\.)play-game-yard\\.com$/.test(h)?'gameyard':/(^|\\.)aipicks\\.jp$/.test(h)?'aipicks':/^yt")
+rep("if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase();", "if(!ref&&window.HK_ORIGIN) ref=location.hostname.toLowerCase(); if(!ref) ref=frHost();")
+# 数える所
+rep("function hkOut(){ ", "function hkOut(){ stp('try'); ")
+rep("const t0=performance.now(); scAudio();", "const t0=performance.now(); stp('try'); scAudio();")
+rep("tx.textContent=SC_OB; b.disabled=false; scPinch(", "stp('cam'); tx.textContent=SC_OB; b.disabled=false; scPinch(")
+rep("async function shot(l){ if(b.disabled) return; b.disabled=true;", "async function shot(l){ if(b.disabled) return; b.disabled=true; stp(l?'link':'shot');")
+rep("async function scObFile(f){ ", "async function scObFile(f){ stp('photo'); ")
+rep("  const win=d.result==='win', S=shMy(),", "  stp('',1); const win=d.result==='win', S=shMy(),")
+rep("ORIG={k:'watch',d:x.d}; startBattle(", "ORIG={k:'watch',d:x.d}; stp('watch'); startBattle(")
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)

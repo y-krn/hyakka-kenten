@@ -25,18 +25,28 @@ async function q(sql, params = []) {
   const j = await r.json(); if (!j.success) throw new Error('D1: ' + JSON.stringify(j.errors));
   return j.result[0].results;
 }
-const W = [iso(start), iso(end)], P = [iso(pstart), iso(start)];
 const jd = d => new Date(+d + JST).toISOString().slice(0, 10), DW = [jd(start), jd(end)], DP = [jd(pstart), jd(start)];   // 日ごとの合計は日本時間の日付
+const FROM = '2027-01-02';   // カメラ・青いリンク・挑戦した人などを数え始めた日（この日より前の週とは比べられない）
 const one = async (sql, p) => (await q(sql, p))[0] || {};
-const PLAYS = "SELECT COALESCE(SUM(CASE WHEN ev = 'play' THEN n END), 0) AS n, COALESCE(SUM(CASE WHEN ev = 'reach' AND k = '1' THEN n END), 0) AS u FROM daily_stats WHERE day >= ? AND day < ?";   // u：その日に1戦以上遊んだブラウザの、日ごとの延べ
-const CH = "SELECT COUNT(*) AS n, COALESCE(SUM(result = 'win'),0) AS w FROM challenges WHERE at >= ? AND at < ? AND result <> 'late'";
-const [pw, pp, cw, cp, champ, changes, topCh, daily, tot] = await Promise.all([
-  one(PLAYS, DW), one(PLAYS, DP), one(CH, W), one(CH, P),
-  one('SELECT id, display, holder, defenses, started_at FROM reigns WHERE ended_at IS NULL ORDER BY id DESC LIMIT 1'),
-  q('SELECT id, display, holder, ended_by FROM reigns WHERE started_at >= ? AND started_at < ? ORDER BY id', W),
-  q("SELECT display, COUNT(*) AS n FROM challenges WHERE at >= ? AND at < ? AND result <> 'late' GROUP BY title ORDER BY n DESC, MIN(id) LIMIT 5", W),
-  q("SELECT day AS d, SUM(n) AS n FROM daily_stats WHERE ev = 'play' AND day >= ? AND day < ? GROUP BY day ORDER BY day", DW),
-  one("SELECT (SELECT n FROM stats WHERE k = 'plays') AS plays, (SELECT COUNT(*) FROM challenges WHERE result <> 'late') AS ch, (SELECT COUNT(*) FROM reigns) AS reigns"),
+// 日ごとの合計を、種類ごと・来た元ごとに足す。m[種類/内訳] と s[来た元][種類/内訳]
+async function sums(p) {
+  const m = {}, s = {};
+  for (const r of await q("SELECT ev, k, src, dev, SUM(n) AS n FROM daily_stats WHERE ev IN ('visit', 'play', 'step', 'field') AND day >= ? AND day < ? GROUP BY ev, k, src, dev", p)) {
+    const o = s[r.src] = s[r.src] || {};
+    for (const key of [r.ev, r.ev + '/' + r.k, ...(r.ev === 'visit' && r.dev === 'm' ? ['mob'] : [])]) { m[key] = (m[key] || 0) + r.n; o[key] = (o[key] || 0) + r.n; }
+  }
+  return { m, s };
+}
+const SITES = [['plicy', 'PLiCy'], ['mugen', 'フリーゲーム夢現'], ['waiwai', 'わいわいタウン'], ['tsukuge', 'つくゲー'], ['gameyard', 'GAMEYARD'], ['aipicks', 'AI PICKS'], ['x', '𝕏'], ['yt', 'YouTube'], ['search', '検索'], ['other', 'ほかのサイト'], ['direct', '直接・不明']];
+const DK = [DW, DP].map(p => p.map(d => 'd' + d));   // 今日の王者の印（d日付）
+const [now_, pre_, prevDay, daily, crowns, topCh, refs, tot] = await Promise.all([
+  sums(DW), sums(DP),
+  one("SELECT COALESCE(SUM(n), 0) AS n FROM daily_stats WHERE ev = 'visit' AND day >= ? AND day < ?", [jd(new Date(start - DAY)), jd(new Date(end - DAY))]),   // 次の日にも来た割合の元になる人数（1日前にずらした7日間）
+  q("SELECT day AS d, SUM(CASE WHEN ev = 'visit' THEN n ELSE 0 END) AS v, SUM(CASE WHEN ev = 'step' AND k = 'fight' THEN n ELSE 0 END) AS f, SUM(CASE WHEN ev = 'field' AND k <> 'late' THEN n ELSE 0 END) AS c FROM daily_stats WHERE day >= ? AND day < ? GROUP BY day ORDER BY day", DW),
+  q("SELECT r.field, r.no, r.display, r.holder, r.defenses, (SELECT display FROM field_reigns s WHERE s.field = r.field AND s.no = 1) AS seed FROM field_reigns r JOIN (SELECT field, MAX(no) AS no FROM field_reigns WHERE field >= ? AND field < ? GROUP BY field) m ON m.field = r.field AND m.no = r.no ORDER BY r.field", DK[0]),
+  q("SELECT display, COUNT(*) AS n, SUM(result = 'win') AS w FROM field_challenges WHERE field >= ? AND field < ? AND result IN ('win', 'lose', 'draw') GROUP BY title ORDER BY n DESC, MIN(id) LIMIT 5", DK[0]),
+  q("SELECT k AS ref, SUM(n) AS u FROM daily_stats WHERE ev = 'ref' AND src = 'other' AND day >= ? AND day < ? GROUP BY k ORDER BY u DESC LIMIT 8", DW),
+  one("SELECT (SELECT n FROM stats WHERE k = 'plays') AS plays, (SELECT COUNT(*) FROM field_challenges WHERE field LIKE 'd20%' AND result IN ('win', 'lose', 'draw')) AS ch"),
 ]);
 
 // ---------- Web Analytics（権限がなければ、その旨だけ書いて続ける） ----------
@@ -75,49 +85,38 @@ if (rum) {
   list('よく開かれたページ', rum.path, 'requestPath');
   list('端末', rum.dev, 'deviceType');
 } else L.push(`- 取得できませんでした：${rumNote}`, '  - APIトークンに「Account Analytics：読み取り」の権限があるか確認してください');
-L.push('', '## 遊ばれ方（ゲームの記録）');
-L.push(`- 対戦（王座戦以外）  ${n(pw.n)}戦 ${diff(pw.n, pp.n)}、遊んだブラウザ（日ごとの延べ） ${n(pw.u)} ${diff(pw.u, pp.u)}`);
-// 遊び方ごとの内訳（日ごとの合計から）
-try {
-  const KQ = "SELECT " + ['t', 'm', 'f', 'd', 'p', 'y', 'h'].map(x => `COALESCE(SUM(CASE WHEN k = '${x}' THEN n END), 0) AS ${x}`).join(', ') + " FROM daily_stats WHERE ev = 'play' AND day >= ? AND day < ?";
-  const [kw, kp] = await Promise.all([one(KQ, DW), one(KQ, DP)]);
-  const fr = (a, k) => a.n - ['t', 'm', 'f', 'd', 'p', 'y', 'h'].reduce((z, x) => z + k[x], 0);   // 残りが自由対戦（特集の試合・推しの試合もここ）
-  L.push(`  - 今日の一戦 ${n(kw.t)}戦 ${diff(kw.t, kp.t)}`, `  - あなたの代表戦 ${n(kw.m)}戦 ${diff(kw.m, kp.m)}`, `  - 仲間さがしから ${n(kw.f)}戦 ${diff(kw.f, kp.f)}`, `  - 百科ダンジョン ${n(kw.d)}戦 ${diff(kw.d, kp.d)}`,
-    `  - 都道府県の応援 ${n(kw.p)}戦 ${diff(kw.p, kp.p)}`, `  - 県ダービー ${n(kw.y)}戦 ${diff(kw.y, kp.y)}`, `  - ダークホースの観戦 ${n(kw.h)}戦 ${diff(kw.h, kp.h)}`,
-    `  - 自由対戦 ${n(fr(pw, kw))}戦 ${diff(fr(pw, kw), fr(pp, kp))}`);
-  globalThis.KW = kw;
-} catch (_) {}
-// ---------- 開いた人から遊んだ人まで（日ごとの合計から。同じ人が2日来れば2と数える） ----------
-try {
-  const VQ = "SELECT COALESCE(SUM(n), 0) AS v, COALESCE(SUM(CASE WHEN k = 'new' THEN n END), 0) AS nw, COALESCE(SUM(CASE WHEN k IN ('d1', 'w') THEN n END), 0) AS rt, COALESCE(SUM(CASE WHEN dev = 'm' THEN n END), 0) AS mb FROM daily_stats WHERE ev = 'visit' AND day >= ? AND day < ?";
-  const RQ = "SELECT " + ['1', '2', '4', '10'].map(x => `COALESCE(SUM(CASE WHEN k = '${x}' THEN n END), 0) AS p${x}`).join(', ') + " FROM daily_stats WHERE ev = 'reach' AND day >= ? AND day < ?";
-  const [vw, vp, fw, refs] = await Promise.all([one(VQ, DW), one(VQ, DP), one(RQ, DW),
-    q("SELECT k AS ref, SUM(n) AS u FROM daily_stats WHERE ev = 'ref' AND day >= ? AND day < ? GROUP BY k ORDER BY u DESC LIMIT 6", DW)]);
-  if (vw.v) {
-    const pc = x => Math.round(x / vw.v * 100);
-    L.push(`- 開いたブラウザ（日ごとの延べ） ${n(vw.v)} ${diff(vw.v, vp.v)}（初めて ${n(vw.nw)}・1週間以内にまた来た ${n(vw.rt)}・スマホ ${n(vw.mb)}）`);
-    L.push(`  - その日に1戦以上 ${n(fw.p1)}（${pc(fw.p1)}%）、2戦以上 ${n(fw.p2)}（${pc(fw.p2)}%）、4戦以上 ${n(fw.p4)}（${pc(fw.p4)}%）、10戦以上 ${n(fw.p10)}（${pc(fw.p10)}%）`);
-    L.push('  - 来た元：' + (refs.length ? refs.map(r => `${r.ref} ${n(r.u)}`).join('、') + '、ほかは直接・不明' : '直接・不明のみ'));
-  }
-} catch (_) {}
-// ---------- 都道府県の応援（2026年11月21日から数えている。表がまだなければ出さない） ----------
-try {
-  const jd = d => new Date(+d + JST).toISOString().slice(0, 10), DW = [jd(start), jd(end)], DP = [jd(pstart), jd(start)];
-  const EQ = "SELECT COALESCE(SUM(CASE WHEN k = 'pb' THEN n END), 0) AS pb, COALESCE(SUM(CASE WHEN k = 'in' THEN n END), 0) AS i, COALESCE(SUM(CASE WHEN k = 'sh' THEN n END), 0) AS sh FROM pref_ev WHERE day >= ? AND day < ?";
-  const [ew, ep, top] = await Promise.all([one(EQ, DW), one(EQ, DP),
-    q("SELECT pref, SUM(CASE WHEN k = 'pb' THEN n ELSE 0 END) AS pb, SUM(CASE WHEN k = 'in' THEN n ELSE 0 END) AS i, SUM(CASE WHEN k = 'sh' THEN n ELSE 0 END) AS sh FROM pref_ev WHERE day >= ? AND day < ? GROUP BY pref ORDER BY pb + i DESC LIMIT 5", DW)]);
-  if (ew.pb || ew.i || ew.sh) {
-    L.push(`- 都道府県の応援：応援試合 ${n(ew.pb)}戦 ${diff(ew.pb, ep.pb)}、結果の共有 ${n(ew.sh)}回 ${diff(ew.sh, ep.sh)}、共有されたURLから来た ${n(ew.i)}人 ${diff(ew.i, ep.i)}`);
-    L.push('  - よく応援された県：' + top.map(r => `${r.pref}（応援${n(r.pb)}・共有${n(r.sh)}・来た${n(r.i)}）`).join('、'));
-  }
-} catch (_) {}
-L.push(`- 王座戦の挑戦 ${n(cw.n)}回 ${diff(cw.n, cp.n)}、王座奪取 ${n(cw.w)}回`);
-if (daily.length) L.push('- 日別の対戦（王座戦以外）：' + daily.map(r => `${+r.d.slice(5, 7)}/${+r.d.slice(8)} ${n(r.n)}`).join('、'));
-if (topCh.length) L.push('- よく挑まれた記事：' + topCh.map(r => `${r.display} ${r.n}回`).join('、'));
-L.push('', '## 王座');
-if (changes.length) L.push(`- 今週の王座交代 ${changes.length}回：` + changes.map(r => r.display + who(r.holder)).join(' → '));
-else L.push('- 今週の王座交代はありませんでした');
-if (champ.id) L.push(`- いまの王者：${champ.display}${who(champ.holder)} 防衛${champ.defenses}回、${md(new Date(champ.started_at))}から`);
+// ---------- 開いた人から挑んだ人まで（日ごとの合計から。同じ人が2日来れば2と数える） ----------
+const M = now_.m, PM = pre_.m, g = k => M[k] || 0, pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+const old = DP[0] < FROM;   // 前の週に、まだ数えていない日がある
+const d1 = (a, b) => diff(a, b), d2 = (a, b) => old ? '' : diff(a, b);
+L.push('', '## 来た人（ゲームの記録。人数は、ブラウザごとに1日1回数えた延べ）');
+L.push(`- 開いた人 ${n(g('visit'))} ${d1(g('visit'), PM.visit)}（初めて ${n(g('visit/new'))}・スマホ ${n(g('mob'))}）`);
+L.push(`- 次の日にも来た人 ${n(g('visit/d1'))} ${d1(g('visit/d1'), PM['visit/d1'])}（前の日に来た人の ${pct(g('visit/d1'), prevDay.n)}）、2〜7日ぶりに来た人 ${n(g('visit/w'))}`);
+L.push('', '## どこまで遊んだか');
+if (DW[1] <= FROM) L.push('- この週は、まだ数えていません（1月2日から）');
+else {
+  const O = g('step/open'), row = (t, k) => L.push(`| ${t} | ${n(g(k))} | ${pct(g(k), O)} |${old ? '' : ` ${n(PM[k])} |`}`);
+  if (DW[0] < FROM) L.push('- 1月2日の途中から数えた分です', '');
+  L.push(`| | 人数 | 開いた人のうち |${old ? '' : ' 先週 |'}`, `|---|---:|---:|${old ? '' : '---:|'}`);
+  row('開いた', 'step/open'); row('カメラの入口を押した', 'step/try'); row('カメラが映った', 'step/cam'); row('青いリンクを押した', 'step/link'); row('「撮る」を押した', 'step/shot'); row('写真を選んだ', 'step/photo');
+  row('**今日の王者に挑んだ**', 'step/fight'); row('2回以上挑んだ', 'step/fight2'); row('5回以上挑んだ', 'step/fight5');
+  const wo = Math.max(0, g('step/watch') - g('step/wf'));
+  L.push('', `- 「まず1戦観る」を観た人 ${n(g('step/watch'))}${d2(g('step/watch'), PM['step/watch'])}、そのうち王者に挑まずに帰った人 ${n(wo)}（${pct(wo, g('step/watch'))}）`);
+}
+const FW = g('field/win'), FN = FW + g('field/lose') + g('field/draw'), PN = ['win', 'lose', 'draw'].reduce((a, k) => a + (PM['field/' + k] || 0), 0);
+L.push('', '## 今日の王者');
+L.push(`- 挑戦 ${n(FN)}回${d2(FN, PN)}、勝ち ${n(FW)}回（勝った割合 ${pct(FW, FN)}）`);
+if (topCh.length) L.push('- よく挑んだもの：' + topCh.map(r => `${r.display} ${r.n}回${r.w ? `（${r.w}勝）` : ''}`).join('、'));
+for (const r of crowns) L.push(`- ${+r.field.slice(6, 8)}/${+r.field.slice(9)}：` + (r.no > 1 ? `${r.seed} → ${r.display}${who(r.holder)}、${r.no}代目` : `${r.display}のまま`) + `、防衛${r.defenses}回`);
+L.push('', '## どこから来たか');
+L.push('| 来た元 | 開いた人 | カメラが映った | 王者に挑んだ |', '|---|---:|---:|---:|');
+for (const [k, name] of SITES) { const o = now_.s[k] || {}; L.push(`| ${name} | ${n(o.visit)} | ${n(o['step/cam'])} | ${n(o['step/fight'])} |`); }
+if (refs.length) L.push('', '- ほかのサイトの内訳：' + refs.map(r => `${r.ref} ${n(r.u)}`).join('、'));
+L.push('- 来た元を伝えないサイトから開いた分は「直接・不明」に入ります');
+L.push('', '## ほかの対戦（今日の王者以外）');
+const PW = g('play'), ot = PW - g('play/w') - g('play/t');
+L.push(`- 合わせて ${n(PW)}戦 ${d1(PW, PM.play)}：まず1戦観る ${n(g('play/w'))}、今日の一戦 ${n(g('play/t'))}、自由対戦など ${n(ot)}`);
+if (daily.length) L.push('', '## 日ごと', '| 日 | 開いた人 | 王者に挑んだ人 | 挑戦の回数 |', '|---|---:|---:|---:|', ...daily.map(r => `| ${+r.d.slice(5, 7)}/${+r.d.slice(8)} | ${n(r.v)} | ${n(r.f)} | ${n(r.c)} |`));
 // ---------- 未対応の報告（数字や事実の誤りは、ここにまとめて載せる。不適切の報告は届いたときにも通知済み） ----------
 let reps = null;
 try {
@@ -134,7 +133,7 @@ if (reps && reps.length) {
   }
   L.push('', '出典・ひとことは、Cloudflare の管理画面の D1（hyakka-kenten）のコンソールで見られます（ここは誰でも見られるので出しません）。', '直すときは「報告を反映して」と頼めば、出典を確かめて訂正表（data/fix.json）に足します。問題がなかったものは status を ok に');
 }
-L.push('', `累計：対戦（王座戦以外） ${n(tot.plays)}戦・王座戦 ${n(tot.ch)}回・歴代王者 ${n(tot.reigns)}代`);
+L.push('', `累計：今日の王者への挑戦 ${n(tot.ch)}回・ほかの対戦 ${n(tot.plays)}戦`);
 const md_ = L.join('\n');
 console.log(md_);
 if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, md_ + '\n');
@@ -144,9 +143,9 @@ if (NTFY_TOPIC) {
   const a = rum ? v(rum.tw) : null, b = rum ? v(rum.tp) : null;
   const msg = [
     a ? `訪問 ${n(a.visits)} ${diff(a.visits, b.visits)}` : '訪問数は取得できませんでした',
-    `対戦 ${n(pw.n)}戦 ${diff(pw.n, pp.n)}` + (globalThis.KW ? `（今日の一戦 ${n(KW.t)}・代表戦 ${n(KW.m)}）` : ''),
-    `王座戦 ${n(cw.n)}回・王座交代 ${changes.length}回`,
-    champ.id ? `王者：${champ.display}（防衛${champ.defenses}回）` : '',
+    `開いた人 ${n(g('visit'))} ${d1(g('visit'), PM.visit)}、次の日にも来た人 ${n(g('visit/d1'))}`,
+    g('step/open') ? `カメラ ${n(g('step/cam'))}人・青いリンク ${n(g('step/link'))}人・王者に挑んだ ${n(g('step/fight'))}人` : '',
+    `王者への挑戦 ${n(FN)}回（勝ち ${pct(FW, FN)}）`,
     reps && reps.length ? `未対応の報告 ${reps.length}件` : '',
   ].filter(Boolean).join('\n') + (RUN_URL ? '\n\nタップすると詳しいレポートが開きます' : '');
   const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
