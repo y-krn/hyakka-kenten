@@ -6372,6 +6372,67 @@ rep("async function scObFile(f){ ", "async function scObFile(f){ stp('photo'); "
 rep("  const win=d.result==='win', S=shMy(),", "  stp('',1); const win=d.result==='win', S=shMy(),")
 rep("ORIG={k:'watch',d:x.d}; startBattle(", "ORIG={k:'watch',d:x.d}; stp('watch'); startBattle(")
 
+# ---- 263. 王者に挑んだ試合の共有画像（2027-01-02 試作。作者「進めて」）。「結果を共有」を押した試合だけ、遊んだ人の端末の中で1枚作る
+#   ・決まった型に、名前・必殺技・残りの体力・結果の言葉をはめ込む。撮った写真は入れない（端末の外に出さない約束のため）。サーバーには何も送らない
+#   ・スマホは、画像・文・試合のURLをまとめて共有の画面に渡す。渡せない所（パソコン・よそのサイトの枠の中など）では、その場に画像を出し、コピー・保存・𝕏への投稿を選べる
+#   ・画像だけが届くアプリもあるので、画像の下に hyakkakenten.com を入れておく
+rep(""" id="scnx">王座を見る</button>""", """ id="scnx">王座を見る</button><button type="button" class="btn" id="scsr">結果を共有</button>""")
+rep(""" id="scnx">${L.nx}</button>""", """ id="scnx">${L.nx}</button><button type="button" class="btn" id="scsr">結果を共有</button>""")
+rep("""  rs.before(e); $('#scnx').onclick=()=>{""", """  rs.before(e); cpFont(cpInfo()); $('#scsr').onclick=()=>cpGo($('#scsr'),$('#scsr')); $('#scnx').onclick=()=>{""")
+rep("""  if($('#nshare')) $('#nshare').onclick=()=>{ navigator""", """  if($('#nshare')) $('#nshare').onclick=e=>{ if(M&&!recMis){ cpGo(e.currentTarget,e.currentTarget.parentNode); return; } navigator""")
+rep("""function scEnd(L){ """, r"""/* 王者に挑んだ試合の共有画像。cpInfo：絵と文の中身 → cpDraw：絵 → cpGo：共有 */
+let CPU='';
+function cpInfo(){ const {ai,bi,an}=current, x=current.mode.res, r=an.r, pc=s=>Math.max(0,Math.min(1,r.hp[s]/r.max[s])), me=x.challenger.display, foe=x.champ.display, kb=an.type==='kurabe';
+  const sk=s=>{ const L=r.log.filter(l=>l.side===s&&l.mv&&l.mv[9]!==undefined), m=L.length&&L[L.length-1].mv; return m?m[1]:''; }, S=[sk(0),sk(1)];
+  const win=x.result==='win', late=x.result==='late', left=pc(1), from=r.h0?r.h0[1]/r.max[1]:1;
+  const hd=win?(!kb&&pc(0)<=.1?'紙一重で、新王者！':!kb&&pc(0)>=.6?'秒殺で、新王者！':scPw(ai)*3<=scPw(bi)?'大番狂わせ！':'新王者、誕生！'):late?'一足遅かった…！':x.result==='draw'?(r.kind==='相打ち'?'相打ち…！':'引き分け！')
+    :kb?(/^3勝/.test(r.how||'')?'届かず…！':'惜しい…！'):left<=.15?'あと一歩…！':!S[0]&&r.tick<=8&&left>=from*.4?'秒殺…！':left<=.3?'惜しい…！':'届かず…！';
+  const who=!x.field?`第${x.reignNo||current.mode.no}代王者`:x.field==='d'+jstDay()?'今日の王者':fdNm(x.field)+'の王者', m=kb?(an.tail||'').match(/【(.+?)】/):null;
+  const q='あなたの家のモノは、王者に勝てるか？', a=win?`${me}が${foe}を倒して、${who}に！`:late?`${me}が${who}・${foe}に勝った！ でも王座は、ひと足先に別の記事へ。`:`${who}・${foe}に、${me}で挑んだ。${hd}`, t='【百科拳典】'+a;
+  return {me,foe,win,late,hd,who,S,hp:kb?null:[pc(0),pc(1)],km:m?`決勝点は「${m[1]}」`:'',tx:(xlen(t+'\n'+q)<=280-24-xlen(DISC)-2?t+'\n'+q:fitPost(t))+'\n'+DISC,q}; }
+const cpFont=o=>{ try{ return Promise.race([document.fonts.load('40px "Dela Gothic One"',[o.me,o.foe,o.hd,o.who,...o.S,o.km,o.q,'百科拳典挑戦者新必殺「」前のhyakkakenten.com'].join('')),new Promise(f=>setTimeout(f,2500))]).catch(()=>{}); }catch(_){ return Promise.resolve(); } };
+function cpDraw(o){ const W=1200, H=630, Z=1.5, INK='#14151c', YL='#ffe14a', c=document.createElement('canvas'), g=c.getContext('2d'), up=o.win||o.late; c.width=W*Z; c.height=H*Z; g.scale(Z,Z); g.lineJoin='round'; g.textBaseline='alphabetic';
+  const F1=n=>g.font=n+'px "Dela Gothic One","Hiragino Sans","Yu Gothic",sans-serif', fit=(L,w,n)=>{ for(;n>18;n-=2){ F1(n); if(Math.max(...L.map(t=>g.measureText(t).width))<=w) break; } F1(n); return n; };
+  const ink=(t,x,y,f,b)=>{ g.strokeStyle=INK; g.lineWidth=b; g.strokeText(t,x,y); g.fillStyle=f; g.fillText(t,x,y); }, poly=P=>{ g.beginPath(); P.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y)); g.closePath(); };
+  let sd=7; const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+  // 背景：挑戦者（青）と王者（赤）の集中線。勝ったときは、青が赤を押し込む
+  const dx=up?70:0, X1=684+dx, X2=516+dx, half=(P,cx,a,b,hi)=>{ g.save(); poly(P); g.clip(); g.fillStyle=a; g.fillRect(0,0,W,H); g.fillStyle=b; for(let i=0;i<26;i++){ const t=i*Math.PI/13, u=t+Math.PI/26; poly([[cx,300],[cx+1400*Math.cos(t),300+1400*Math.sin(t)],[cx+1400*Math.cos(u),300+1400*Math.sin(u)]]); g.fill(); }
+    const q=g.createRadialGradient(cx,300,20,cx,300,620); q.addColorStop(0,hi); q.addColorStop(1,'rgba(8,8,20,.5)'); g.fillStyle=q; g.fillRect(0,0,W,H); g.restore(); };
+  half([[0,0],[X1,0],[X2,H],[0,H]],310,'#1a52e0','#3584ff',up?'rgba(235,248,255,.8)':'rgba(160,210,255,.4)'); half([[X1,0],[W,0],[W,H],[X2,H]],930+dx/2,'#ac101d','#dc2635',up?'rgba(10,0,5,.25)':'rgba(255,190,120,.45)');
+  if(up){ poly([[X1,0],[W,0],[W,H],[X2,H]]); g.fillStyle='rgba(12,4,12,.38)'; g.fill(); }
+  poly([[X1-7,0],[X1+7,0],[X2+7,H],[X2-7,H]]); g.fillStyle=INK; g.fill();
+  if(o.win) for(let i=0;i<90;i++){ g.save(); g.translate(rnd()*W,rnd()*560); g.rotate(rnd()*6.3); g.fillStyle=[YL,'#fff','#ff5a4d','#5ee08a'][i%4]; g.fillRect(-8,-4,16,7+rnd()*5); g.restore(); }
+  // 名前の札・体力・必殺技
+  const crown=(x,y,k)=>{ g.save(); g.translate(x,y); g.scale(k,k); poly([[-46,26],[-54,-22],[-26,-2],[0,-38],[26,-2],[54,-22],[46,26]]); g.strokeStyle=INK; g.lineWidth=13; g.stroke(); g.fillStyle='#ffc62e'; g.fill(); g.fillStyle='#e03131'; for(const [a,b] of [[-54,-24],[0,-40],[54,-24]]){ g.beginPath(); g.arc(a,b,7,0,7); g.strokeStyle=INK; g.lineWidth=6; g.stroke(); g.fill(); } g.fillStyle='#fff3b0'; g.fillRect(-42,12,84,8); g.restore(); };
+  const SK2=[], side=(s,cx,w,lb,nm,col,rot)=>{ const top=(s===0)===up; g.textAlign='center'; const N=nm.length>7?fellNm(nm):[nm], n=fit(N,w-64,N.length>1?54:78), lh=n*1.16, bw=Math.max(200,Math.max(...N.map(t=>g.measureText(t).width))+60), bh=Math.max(96,N.length*lh+34);
+    fit([lb],w,34); const lw=g.measureText(lb).width, cw=top?72:0; ink(lb,cx+cw/2,62,'#fff',11); if(top) crown(cx-lw/2-4,50,.62);
+    g.save(); g.translate(cx,166); g.rotate(rot); g.fillStyle=INK; g.fillRect(-bw/2-15,-bh/2-15,bw+30,bh+30); g.fillStyle=YL; g.fillRect(-bw/2-9,-bh/2-9,bw+18,bh+18); g.fillStyle='#fff'; g.fillRect(-bw/2,-bh/2,bw,bh);
+    fit(N,w-64,N.length>1?54:78); g.fillStyle=col; N.forEach((t,i)=>{ const y=(i-(N.length-1)/2)*lh+n*.36; g.fillText(t,0,y); if(s===0){ const u=g.measureText(t).width; g.fillRect(-u/2,y+n*.15,u,Math.max(3,n*.06)); } }); g.restore();
+    if(o.hp){ const v=o.hp[s], bx=cx-170; g.fillStyle=INK; g.fillRect(bx-7,257,354,34); g.fillStyle='#4a4d5e'; g.fillRect(bx,264,340,20); g.fillStyle=v<=.2?'#ff8a1f':'#4be07a'; g.fillRect(bx,264,v>0?Math.max(5,340*v):0,20); }
+    if(o.S[s]) SK2.push(()=>{ const t='必殺「'+o.S[s]+'」'; g.textAlign='center'; fit([t],w-10,40); ink(t,cx,336,YL,14); }); };
+  side(0,305+dx/2,550+dx/2,o.win?'新王者':'挑戦者',o.me,'#1c56d8',-.05); side(1,920+dx*.45,up?400:480,o.win?'前の王者':o.who,o.foe,INK,.04); if(o.km){ g.textAlign='center'; fit([o.km],1000,40); ink(o.km,600,322,YL,13); }
+  // 結果の言葉：ぎざぎざの吹き出しの上に大きく
+  g.save(); g.translate(600,464); g.rotate(-.035); const P=[], K=44; for(let i=0;i<K;i++){ const t=i/K*Math.PI*2, k=i%2?1:.8+rnd()*.07; P.push([Math.cos(t)*(600+rnd()*30)*k,Math.sin(t)*(104+rnd()*12)*k]); } poly(P); g.fillStyle=o.win?'#e01f2d':INK; g.strokeStyle=o.win?INK:'#fff'; g.lineWidth=o.win?16:7; g.stroke(); g.fill();
+  g.textAlign='center'; const hn=fit([o.hd],930,140); g.strokeStyle=INK; g.lineWidth=26; g.strokeText(o.hd,0,hn*.36+7); ink(o.hd,0,hn*.36,o.win?YL:'#fff',24); g.restore(); SK2.forEach(f=>f());
+  // 下の帯
+  g.fillStyle=INK; g.fillRect(0,562,W,68); g.textAlign='left'; F1(34); g.fillStyle=YL; g.fillText('百科拳典',36,608); g.textAlign='right'; fit(['hyakkakenten.com'],300,26); g.fillStyle=YL; g.fillText('hyakkakenten.com',W-36,606); g.textAlign='center'; fit([o.q],640,30); g.fillStyle='#fff'; g.fillText(o.q,556,607);
+  return c; }
+async function cpGo(bt,at){ if(bt.disabled) return; bt.disabled=true; const o=cpInfo(), u=battleURL(), tx=o.tx+'\n'+u, N=navigator; let f=null;
+  try{ await cpFont(o); const b=await new Promise(k=>cpDraw(o).toBlob(k,'image/png')); if(b) f=new File([b],'hyakkakenten.png',{type:'image/png'}); }catch(_){}
+  bt.disabled=false; if(!bt.isConnected) return; let can=false; try{ can=TOUCH&&!!f&&!!N.canShare&&N.canShare({files:[f],text:tx}); }catch(_){}
+  const send=()=>N.share({files:[f],text:tx}); if(can){ try{ await send(); return; }catch(e){ if(e&&e.name==='AbortError') return; can=!!e&&e.name==='NotAllowedError'&&window.top===window; } }
+  if(!f&&TOUCH&&N.share){ N.share({text:tx}).catch(()=>{}); return; }
+  // 画像を渡せないとき：その場に出して選んでもらう
+  const old=document.querySelector('.cpv'); if(old) old.remove(); if(CPU) URL.revokeObjectURL(CPU); CPU=f?URL.createObjectURL(f):''; const d=document.createElement('div'), cb=!!f&&!!window.ClipboardItem&&!!(N.clipboard&&N.clipboard.write); d.className='cpv';
+  d.innerHTML=`${f?`<img src="${CPU}" width="1200" height="630" alt="${esc(`${o.me} 対 ${o.foe} ${o.hd}`)}">`:''}<small role="status"></small>${can?'<button type="button" class="btn" data-k="s">共有</button>':''}${f?`<div>${cb?'<button type="button" class="btn" data-k="c">画像をコピー</button>':''}<a class="btn" href="${CPU}" download="hyakkakenten.png">画像を保存</a></div>`:''}<a class="btn" target="_blank" rel="noopener" href="https://x.com/intent/tweet?text=${encodeURIComponent(o.tx)}&url=${encodeURIComponent(u)}">Xに投稿</a>`;
+  const m=d.querySelector('small'), hand=TOUCH?'画像を長押しすると、保存できます':'画像を右クリックすると、コピーや保存ができます'; if(window.top!==window&&f) m.textContent=hand;
+  const s=d.querySelector('[data-k=s]'), k=d.querySelector('[data-k=c]'); if(s) s.onclick=()=>send().catch(()=>{}); if(k) k.onclick=async()=>{ try{ await N.clipboard.write([new ClipboardItem({'image/png':f})]); k.textContent='コピーしました'; m.textContent='𝕏の投稿などに貼り付けられます'; }catch(_){ m.textContent=hand; } };
+  if(at===bt) bt.hidden=true; at.after(d); d.scrollIntoView({behavior:'smooth',block:'center'}); }
+function scEnd(L){ """)
+_i = s.rindex("\n</style>\n</head>"); s = s[:_i] + r"""
+.cpv{display:flex;flex-direction:column;gap:8px;margin-top:4px;text-align:center}.cpv img{display:block;width:100%;height:auto;border-radius:6px}.cpv>div{display:flex;gap:8px}.cpv>div>*{flex:1}.cpv small{font-size:13px;color:var(--muted)}.cpv small:empty{display:none}.cpv a.btn{text-decoration:none}.cpv a.btn:not(:hover){color:inherit}
+""" + s[_i + 1:]
+
 open(dst, 'w', encoding='utf-8').write(s)
 left = [w for w in ['DATA.', 'NAMES', 'recompute(', 'renderReview', 'dbRef', 'window.claude', 'isAdmin', "list=\"names\""] if w in s]
 print('ok', len(s), 'leftover:', left)
