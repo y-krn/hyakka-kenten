@@ -961,12 +961,20 @@ const kmN=i=>SK[i][2]===1?'この記事だけ':fmt(SK[i][2])+'記事';
 function kmBox(ai,bi,r){ const x=kmLast(r); if(!x) return ''; const w=x.side===0?ai:bi, l=w===ai?bi:ai; if(!SQ[w]) return '';
   const cp=SK[w][2]&&SQ[l]&&SK[l][2]>SK[w][2]?[w,l]:SK[w][2]?[w]:[];
   return `<div class="kmb"><small>決め手</small><q>${kmTx(w)}</q><cite>Wikipedia「<a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(F[w][1])}" target="_blank" rel="noopener">${esc(F[w][1])}</a>」（CC BY-SA 4.0）</cite>${cp.length?`<dl><dt>この言葉が出てくる記事</dt>${cp.map(i=>`<dd${i===w?' class="w"':''}><span>${esc(SQ[i].k)}</span><b>${kmN(i)}</b></dd>`).join('')}</dl>`:''}</div>`; }
-/* 必殺技が出た瞬間の帯。A・B は技を出した側。still：動きを減らす設定なら、動かさずに出す */
-function skShow(nm,side,fact,still){ document.querySelectorAll('.hsk').forEach(e=>e.remove()); const N=nm.length<8?[nm]:fellNm(nm), top=Math.max(...N.map(x=>x.length)), e=document.createElement('div'); e.className='hsk '+side+(still?' still':''); e.setAttribute('aria-hidden','true');
-  e.innerHTML=`<div class="hb"><small>必殺！</small><b style="font-size:min(${Math.floor(88/top)}vw,84px)">${N.map(esc).join('<br>')}</b>${fact&&fact!==nm&&fact.length<=24?`<em>${esc(fact)}</em>`:''}</div>`; document.body.append(e); setTimeout(()=>e.remove(),1000);
-  scTone([[0,110,.35,'sawtooth'],[.05,880,.1],[.12,1175,.1],[.19,1568,.3]],.07); try{ navigator.vibrate&&navigator.vibrate([0,120]); }catch(_){} }
+/* 必殺技の見せ場。by が to に技 nm を出す。a→z：相手の体力の割合。still：動きを減らす設定なら、動かさずに1枚で出す */
+const skGone=()=>document.querySelectorAll('.hsk').forEach(e=>e.remove());
+function skShow(o){ skGone(); const N=o.nm.length<7?[o.nm]:fellNm(o.nm), top=Math.max(...N.map(x=>x.length)), dl=Math.min(70,480/o.nm.length), e=document.createElement('div'); let j=0;
+  const big=(i,px)=>{ const M=fellNm(F_name(i)), w=Math.max(...M.map(x=>x.length)); return `<b style="font-size:min(${Math.floor(84/w)}vw,${px}px)">${M.map(esc).join('<br>')}</b>`; };
+  e.className='hsk '+o.side+(o.still?' still':'')+(o.z<=0?' ko':''); e.setAttribute('aria-hidden','true');
+  e.innerHTML=`<div class="h1">${mnImg(o.by)}${big(o.by,80)}</div><div class="h2"><i></i><div class="hb"><small>必殺！</small><b style="font-size:min(${Math.floor(90/top)}vw,120px)">${N.map(x=>[...x].map(c=>`<span style="animation-delay:${Math.round(700+dl*j++)}ms">${esc(c)}</span>`).join('')).join('<br>')}</b>${o.fact&&o.fact!==o.nm&&o.fact.length<=24?`<em>${esc(o.fact)}</em>`:''}</div></div><div class="h3"><i></i><div>${big(o.to,56)}<u><s style="width:${o.a}%;--z:${o.a>0?o.z/o.a:0}"></s></u>${o.d>0?`<strong style="font-size:min(${Math.floor(112/(o.d.toLocaleString('ja-JP').length+1))}vw,150px)">−${o.d.toLocaleString('ja-JP')}</strong>`:''}</div></div>`;
+  document.body.append(e); e.onclick=ev=>{ ev.stopPropagation(); e.remove(); }; const at=(t,f)=>setTimeout(()=>{ if(e.isConnected) f(); },t), bz=v=>{ try{ navigator.vibrate&&navigator.vibrate(v); }catch(_){} };
+  if(o.still){ at(2200,()=>e.remove()); return; }
+  scTone([[0,70,.6,'sawtooth'],[.12,98,.5,'sawtooth'],[.24,139,.4,'sawtooth'],[.36,196,.3,'sawtooth'],[.46,277,.2,'sawtooth']],.05); bz([40,60,40,40,40,20,40]);
+  at(700,()=>{ scTone([[0,82,.5,'sawtooth'],[.03,880,.1],[.1,1175,.1],[.17,1568,.5]],.08); bz([0,180]); });
+  at(1850,()=>{ scTone([[0,110,.12,'square'],[.04,65,.6,'sawtooth'],[.1,49,.7,'sawtooth'],...(o.z<=0?[[.3,392,.1],[.4,523,.1],[.5,784,.3]]:[])],.11); bz([0,260,40,90]); });
+  at(2750,()=>e.remove()); }
 function startBattle(pair){
-  clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove());
+  clearInterval(timer); if(window.__introT){ clearTimeout(window.__introT); window.__introT=null; } document.querySelectorAll('.intro').forEach(o=>o.remove()); skGone();
   const [ai,bi]=pair||sel; if(ai===null||bi===null||BLOCK.has(ai)||BLOCK.has(bi)) return;
   if(!pair&&(isChamp(ai)||isChamp(bi))){ fixChamp(); return; } const S0=MODE&&MODE.res&&MODE.res.strike?{i:ai,n:MODE.res.strike}:null, H0=MODE&&MODE.res&&MODE.res.field&&MODE.res.df?{[bi]:WEAR(MODE.res.df)}:undefined, an=analyze(ai,bi,false,S0,H0); current={ai,bi,an,mode:MODE,today:TODAYF,orig:ORIG}; MODE=null; TODAYF=null; ORIG=null; try{ history.replaceState(null,'',battleURL()+(current.orig&&current.orig.k==='sp'?'&from=sp:'+encodeURIComponent(current.orig.id):current.orig&&current.orig.derby?'&from=derby:'+[current.orig.derby,current.orig.p,current.orig.q,current.orig.c].map(encodeURIComponent).join(':'):'')); }catch(_){}
   const live=current.orig&&current.orig.k==='scan'&&current.orig.live||null, r=an.r, bigM=r.big||r.max; const ring=$('#ring'); ring.hidden=false; { const ld=LAND==='battle'&&LEAD1&&!current.mode&&!current.today; LEAD1=false; ring.classList.toggle('lead',ld); }   /* 共有リンクから来た最初の試合だけ、見出しのすぐ下に出す */
@@ -1043,7 +1051,7 @@ function startBattle(pair){
   const dexRec=idx=>{ const l=r.log[idx]; if(!l||l.side<0||l.kai||!l.mv) return false; if(an.type==='kurabe'&&l.mv[0]==='K') return false; return dexSee(l.mv[8]||l.mv[1]); };
   const fxHit=(idx,isNew)=>{ const l=r.log[idx]; if(!l||l.side<0||l.kai) return; const sb=$('#sb'); if(!sb) return; const atk=l.side===0?'A':'B', def=l.side===0?'B':'A';
     const mv=l.mv&&(l.mv[8]||l.mv[1]); const tgtHp=l.side===0?l.hp[1]:l.hp[0]; const big=l.d>0&&r.max&&(tgtHp<=0||l.d>=bigM[l.side===0?1:0]*0.45);   // 大きな一撃：とどめか、相手の最大HPの45%以上
-    const isk=!!(l.mv&&l.mv[9]!==undefined); if(isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); skShow(mv,atk,String(l.mv[2]||'').trim(),reduce); }
+    const isk=!!(l.mv&&l.mv[9]!==undefined); if(isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); { const p=r.log.slice(0,idx).reverse().find(x=>x.hp), j=l.side===0?1:0; skShow({nm:mv,side:atk,fact:String(l.mv[2]||'').trim(),by:l.side===0?ai:bi,to:l.side===0?bi:ai,d:l.d,a:(p?p.hp:r.h0||r.max)[j]/r.max[j]*100,z:l.hp[j]/r.max[j]*100,still:reduce}); } }
     if(mv&&!isk){ sb.querySelectorAll('.cutin').forEach(e=>e.remove()); const c=document.createElement('div'); c.className='cutin '+atk+' k-'+String(l.mv[0]||'STRIKE')+(big?' big':'')+(big&&mv.length>=11?' xlong':big&&mv.length>=8?' long':'')+(reduce?' still':'');   /* 大技は真ん中に出し、長い技名は文字を小さくして見切れないように */ const fact=String(l.mv[2]||'').trim(); c.innerHTML='<span>'+(isNew?'<i class="dexnew">はじめて！</i>':'')+esc(mv)+'！'+(fact&&fact!==mv&&fact.length<=24?'<em>'+esc(fact)+'</em>':'')+'</span>';   /* 技の元になった事実を添える（作品ラッシュ！ 登録作品45件 など） */ sb.append(c); setTimeout(()=>c.remove(),big?1100:850); }
     if(l.d>0){ const box=sb.querySelector('.sb.'+def); if(box){ if(!reduce){ box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
         const n=document.createElement('span'); n.className='dmgfly'+(big?' big':''); n.textContent='−'+l.d.toLocaleString('ja-JP'); box.append(n); setTimeout(()=>n.remove(),900); }
@@ -1075,7 +1083,7 @@ function startBattle(pair){
     else if(kd==='HASTE'){ add(A,'fxhaste','<i>ビュン！</i>加速！',1300); if(A){ A.classList.remove('fxfast'); void A.offsetWidth; A.classList.add('fxfast'); setTimeout(()=>A.classList.remove('fxfast'),1300); } }
     else if(kd==='SLOW'||kd==='BIND'){ const bd=kd==='BIND'; add(D,'fxslow'+(bd?' bind':''),bd?'<i>ギチッ</i>縛った！':'<i>ズーン…</i>鈍った…',1500); if(D){ const c=bd?'fxbound':'fxslowed'; D.classList.remove('fxbound','fxslowed'); void D.offsetWidth; D.classList.add(c); setTimeout(()=>D.classList.remove(c),1500); } }
     else if(an.type==='kurabe'&&kd==='K'){ const m=desc.match(/：(.+?) 対 (.+)$/); if(m){ const c=document.createElement('div'); c.className='fxcmp '+atk; c.innerHTML='<span class="w">'+esc(m[1])+'</span><span class="v">対</span><span class="l">'+esc(m[2])+'</span>'; sb.querySelectorAll('.fxcmp').forEach(e=>e.remove()); sb.append(c); setTimeout(()=>c.remove(),900); } } };
-  const step=()=>{ if(k===finIdx&&!held&&!reduce&&timer&&!(r.log[k].mv&&r.log[k].mv[9]!==undefined)){ held=true; clearInterval(timer); ring.classList.add('tension'); setTimeout(()=>{ ring.classList.remove('tension'); step(); timer=setInterval(step,window.__fnIv); },900); return; }
+  const step=()=>{ if(document.querySelector('.hsk')) return; if(k===finIdx&&!held&&!reduce&&timer&&!(r.log[k].mv&&r.log[k].mv[9]!==undefined)){ held=true; clearInterval(timer); ring.classList.add('tension'); setTimeout(()=>{ ring.classList.remove('tension'); step(); timer=setInterval(step,window.__fnIv); },900); return; }
     if(k>=items.length){ clearInterval(timer); stamp(); showResult(); resHold(follow); return; }   /* 最後まで自動で追っていたら、決着の判を見せてから結果へ送る */ items[k].classList.remove('hide'); items[k].classList.add('pop'); setHP(k); trSync(k); { const nw=dexRec(k); if(nw){ const b=items[k].querySelector('.bub'); if(b) b.insertAdjacentHTML('afterbegin','<span class="dexnewl">はじめて見た技</span>'); } fxHit(k,nw); } fxKind(k); if(follow&&k) items[k].scrollIntoView({block:'nearest',behavior:'smooth'}); k++; };
   const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let follow=true; const unf=()=>{ follow=false; }; ['wheel','touchmove','keydown'].forEach(ev=>addEventListener(ev,unf,{once:true,passive:true}));
@@ -1089,7 +1097,7 @@ function startBattle(pair){
     o.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); if(introT){ clearTimeout(introT); begin(); } }); document.body.append(o); introT=setTimeout(begin,1900); window.__introT=introT; }
   $('#spd').onclick=()=>{ const n=(spdGet()+1)%3; try{ localStorage.setItem(spdKey(),String(n)); }catch(_){} $('#spd').textContent='速さ：'+SPD_LB[n];
     window.__fnIv=reduce?350:spdIv(); if(timer&&current&&!current.shown&&k<items.length){ clearInterval(timer); timer=setInterval(step,window.__fnIv); } };
-  $('#skip').onclick=()=>{ { const p=document.querySelector('.reshold'); if(p){ p.remove(); const rs=$('#res'), fl=$('#fnl'); if(rs) rs.hidden=false; if(fl) fl.hidden=false; } }   /* 「結果を見る」が出ていれば、それも開く */ if(introT){ clearTimeout(introT); introT=null; window.__introT=null; introGone(); } clearInterval(timer); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); showResult(); if(live){ resHold(); return; } { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
+  $('#skip').onclick=()=>{ skGone(); { const p=document.querySelector('.reshold'); if(p){ p.remove(); const rs=$('#res'), fl=$('#fnl'); if(rs) rs.hidden=false; if(fl) fl.hidden=false; } }   /* 「結果を見る」が出ていれば、それも開く */ if(introT){ clearTimeout(introT); introT=null; window.__introT=null; introGone(); } clearInterval(timer); while(k<items.length){ items[k].classList.remove('hide'); dexRec(k); k++; } setHP(items.length-1); trSync(items.length-1,true); stamp(); showResult(); if(live){ resHold(); return; } { const rs=$('#res'); if(rs) rs.scrollIntoView({block:'start'}); } };
 }
 /* 実況の速さ（0 ゆっくり・1 ふつう・2 はやい） */
 const SPD_LB=['ゆっくり','ふつう','はやい'], SPD_IV=[1800,1000,500];
@@ -2172,7 +2180,7 @@ const ringEl=()=>document.getElementById('ring');
 const ringOn=()=>{ const r=ringEl(); return !!(r&&!r.hidden); };
 const ringBase=()=>{ const u=new URL(location.href); ['a','b','c','today','d','from'].forEach(k=>u.searchParams.delete(k)); return u.pathname+u.search; };
 // pop：戻る操作で閉じたとき（履歴はもう戻っている）
-function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); fellGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
+function ringClose(pop){ const r=ringEl(); if(!r||r.hidden) return; try{ clearInterval(timer); }catch(_){} try{ introGone(); fellGone(); skGone(); }catch(_){} r.hidden=true; r.classList.remove('lead'); document.title=RINGT0;
   if(HALLRET){ HALLRET=false; setTimeout(()=>openHall(),400); }
   { const L=current&&current.orig&&current.orig.live; if(L&&L.done){ const f=L.done; L.done=null; setTimeout(f,0); } }   // 大物との試合を閉じたら、カメラへ戻る
   if(pop) return; if(RINGPUSH){ RINGPUSH=false; RINGIGN=true; history.back(); } else { try{ history.replaceState(null,'',ringBase()); }catch(_){} } }
