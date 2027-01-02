@@ -274,7 +274,7 @@ async function getChallenge(env, req, id) {
 
 // 自由対戦の対戦数を足す。誰でも送れるので、1回に送れる数と回数に上限を付けて、極端な水増しだけ防ぐ
 const PLAYS_MAX = 30;                       // 1回に送れる対戦数
-const SRCS = ['mugen', 'plicy', 'waiwai', 'yt', 'x', 'search', 'direct', 'other'];   // 来た元の種類
+const SRCS = ['mugen', 'plicy', 'waiwai', 'tsukuge', 'gameyard', 'aipicks', 'yt', 'x', 'search', 'direct', 'other'];   // 来た元の種類
 const PLAYS_CL_10MIN = 120, PLAYS_IP_10MIN = 1200;   // 10分あたりに足せる対戦数（ブラウザ1つ／同じ回線全体）
 async function plays(env, req) {
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -291,9 +291,9 @@ async function plays(env, req) {
   const room = Math.min((cl ? PLAYS_CL_10MIN : PLAYS_MAX) - a.results[0].s, PLAYS_IP_10MIN - b.results[0].s);
   const add = Math.min(n, room);
   if (add <= 0) return json(env, req, { ok: false });
-  // 遊び方ごとの内訳（今日の一戦 t・あなたの代表戦 m・仲間図鑑から f・百科ダンジョン d・都道府県の応援 p・県ダービー y・ダークホースの観戦 h。残りが自由対戦）。合わせて add を超えないように
+  // 遊び方ごとの内訳（今日の一戦 t・あなたの代表戦 m・仲間図鑑から f・百科ダンジョン d・都道府県の応援 p・県ダービー y・ダークホースの観戦 h・まず1戦観る w。残りが自由対戦）。合わせて add を超えないように
   const kk = body.k && typeof body.k === 'object' ? body.k : {}; let left = add; const K = {};
-  for (const x of ['t', 'm', 'f', 'd', 'p', 'y', 'h']) { const v = Math.min(left, Math.max(0, Math.floor(Number(kk[x]) || 0))); K[x] = v; left -= v; }
+  for (const x of ['t', 'm', 'f', 'd', 'p', 'y', 'h', 'w']) { const v = Math.min(left, Math.max(0, Math.floor(Number(kk[x]) || 0))); K[x] = v; left -= v; }
   const st = env.DB.prepare("INSERT INTO stats (k, n) VALUES ('plays', ?) ON CONFLICT(k) DO UPDATE SET n = n + excluded.n").bind(add);
   try { await env.DB.batch([env.DB.prepare('INSERT INTO plays (n, at, iphash, client, kt, km, kf, kd) VALUES (?,?,?,?,?,?,?,?)').bind(add, now(), ih, cl, K.t, K.m, K.f, K.d), st]); }
   catch (_) { try { await env.DB.batch([env.DB.prepare('INSERT INTO plays (n, at, iphash, client, kt, km, kf) VALUES (?,?,?,?,?,?,?)').bind(add, now(), ih, cl, K.t, K.m, K.f), st]); }   // ダンジョンの列がまだないとき
@@ -301,7 +301,7 @@ async function plays(env, req) {
   try { await prefCount(env, req, body.r, add); } catch (_) {}   // 県対抗（表がまだないときなどは数えずに進む）
   { const dev = body.mob ? 'm' : 'd', src = SRCS.includes(body.s) ? body.s : 'other';
     const rs = Array.isArray(body.rs) ? body.rs : [], L = [];
-    for (const [x, v] of [['t', K.t], ['m', K.m], ['f', K.f], ['d', K.d], ['p', K.p], ['y', K.y], ['h', K.h], ['free', left]]) if (v > 0) L.push(bump(env, 'play', x, dev, src, '', v));
+    for (const [x, v] of [['t', K.t], ['m', K.m], ['f', K.f], ['d', K.d], ['p', K.p], ['y', K.y], ['h', K.h], ['w', K.w], ['free', left]]) if (v > 0) L.push(bump(env, 'play', x, dev, src, '', v));
     for (const v of [1, 2, 4, 10]) if (rs.includes(v)) L.push(bump(env, 'reach', v, dev, src, '', 1));
     await bumpAll(env, L); }
   return json(env, req, { ok: true, added: add });
@@ -392,14 +392,26 @@ async function prefBoardApi(env, req) {
 //   ev：visit 来訪（k＝new 初めて／d1 前日も／w 1週間以内／long 久しぶり、x＝入口）・ref 来た元のサイト（k＝サイト名）
 //       play 対戦（k＝t 今日の一戦／m 代表戦／f 図鑑から／d ダンジョン／p 都道府県の応援／y 県ダービー／h ダークホースの観戦／free。p・y・h は 2026-12-23 から分けた。それより前は free に入っている）・reach その日の節目（k＝1・2・4・10試合目）
 //       throne 王座戦の挑戦（k＝win／lose／draw／late。2026-12-23 から。対戦 play と節目 reach には入れない）
-//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・waiwai・yt・x・search・direct・other）。yt は YouTube（リンクの ?via=yt… か youtube.com などから）
+//       field 今日の王者への挑戦（k＝win／lose／draw／late。回数）
+//       step その日に初めてしたこと（ブラウザごとに1日1回。k は下の STEPS。2027-01-02 から）。play の w（まず1戦観る）も同じ日から分けた
+//   dev：m スマホ／d パソコン、src：来た元の種類（mugen・plicy・waiwai・tsukuge・gameyard・aipicks・yt・x・search・direct・other）。yt は YouTube（リンクの ?via=yt… か youtube.com などから）
 const jstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 function bump(env, ev, k, dev, src, x, n) {
   return env.DB.prepare('INSERT INTO daily_stats (day, ev, k, dev, src, x, n) VALUES (?,?,?,?,?,?,?) ON CONFLICT(day, ev, k, dev, src, x) DO UPDATE SET n = n + excluded.n')
     .bind(jstDay(), ev, String(k).slice(0, 80), dev, src, x || '', n);
 }
 async function bumpAll(env, list) { if (list.length) { try { await env.DB.batch(list); } catch (_) {} } }   // 表がまだないときなどは数えずに進む
-const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /^via-yt(-|$)/.test(h) || /(^|\.)(youtube\.com|youtu\.be)$|^com\.google\.android\.youtube$/.test(h) ? 'yt' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const srcOf = h => !h ? 'direct' : /freegame-mugen\.jp$/.test(h) ? 'mugen' : /(^|\.)plicy\.net$/.test(h) ? 'plicy' : /(^|\.)waiwai\.town$/.test(h) ? 'waiwai' : /^via-tsukuge$|(^|\.)tsukuge\.com$/.test(h) ? 'tsukuge' : /^via-gameyard$|(^|\.)play-game-yard\.com$/.test(h) ? 'gameyard' : /^via-aipicks$|(^|\.)aipicks\.jp$/.test(h) ? 'aipicks' : /^via-yt(-|$)/.test(h) || /(^|\.)(youtube\.com|youtu\.be)$|^com\.google\.android\.youtube$/.test(h) ? 'yt' : /(^|\.)(t\.co|x\.com|twitter\.com)$|^com\.twitter\.android$/.test(h) ? 'x' : /(google|bing|yahoo|duckduckgo)\./.test(h) ? 'search' : 'other';
+const BOT = /bot|crawl|spider|slurp|headless|lighthouse|python|curl|wget/i;
+// open 開いた・try カメラの入口を押した・cam カメラが映った・link 青いリンクを押した・shot「撮る」を押した・photo 写真を選んだ・fight／fight2／fight5 王者に1回・2回・5回以上挑んだ・watch「まず1戦観る」を観た・wf 観た日に王者にも挑んだ
+const STEPS = ['open', 'try', 'cam', 'link', 'shot', 'photo', 'fight', 'fight2', 'fight5', 'watch', 'wf'];
+// POST /api/step … {k:[したこと], mob, s} その日に初めてしたことを数える。二重に数えない印は端末の中だけにあり、だれのものかは受け取らない
+async function step(env, req) {
+  let b; try { b = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
+  const K = STEPS.filter(x => b && Array.isArray(b.k) && b.k.includes(x)); if (!K.length) return json(env, req, { error: 'bad' }, 400);
+  if (!BOT.test(req.headers.get('User-Agent') || '')) await bumpAll(env, K.map(x => bump(env, 'step', x, b.mob ? 'm' : 'd', SRCS.includes(b.s) ? b.s : 'other', '', 1)));
+  return json(env, req, { ok: true });
+}
 async function visit(env, req) {
   // 1日1回、ブラウザが送ってくる。ブラウザの番号は受け取っても使わない（古いページから届く分）
   let body; try { body = JSON.parse(await req.text()); } catch (_) { return json(env, req, { error: 'bad' }, 400); }
@@ -407,7 +419,7 @@ async function visit(env, req) {
   const land = ['top', 'today', 'pref', 'battle', 'c', 'hall', 'other'].includes(body.land) ? body.land : 'other';   // どこから入ったか
   const ret = ['new', 'd1', 'w', 'long'].includes(body.ret) ? body.ret : body.fresh ? 'new' : 'long';   // 初めて／前日も来た／1週間以内／久しぶり
   const dev = body.mob ? 'm' : 'd', src = srcOf(ref);
-  if (/bot|crawl|spider|slurp|headless|lighthouse|python|curl|wget/i.test(req.headers.get('User-Agent') || '')) return json(env, req, { ok: true });   // 名乗りが機械のものは数えない
+  if (BOT.test(req.headers.get('User-Agent') || '')) return json(env, req, { ok: true });   // 名乗りが機械のものは数えない
   if (body.open) return json(env, req, { ok: true });   // 「開かれた」（11/28〜12/2 に比べるため数えた）は数えない。古いページから届く分は受け取って捨てる
   await bumpAll(env, [bump(env, 'visit', ret, dev, src, land, 1), ...(ref ? [bump(env, 'ref', ref, dev, src, '', 1)] : [])]);
   return json(env, req, { ok: true });
@@ -1001,6 +1013,7 @@ export default {
       if (u.pathname === '/api/pref/ev' && req.method === 'POST') return await prefEvApi(env, req);
       if (u.pathname === '/api/pref' && req.method === 'GET') return await prefBoardApi(env, req);
       if (u.pathname === '/api/derby' && (req.method === 'GET' || req.method === 'POST')) return await derbyApi(env, req);
+      if (u.pathname === '/api/step' && req.method === 'POST') return await step(env, req);
       if (u.pathname === '/api/visit' && req.method === 'POST') return await visit(env, req);
       if (u.pathname === '/api/report' && req.method === 'POST') return await report(env, req, ctx);
       if (u.pathname === '/api/see' && req.method === 'POST') return await see(env, req, ctx);
